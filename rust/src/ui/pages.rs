@@ -680,12 +680,84 @@ fn amp_page(app: &mut App, p: &mut Painter, r: Rect) {
     } else {
         jwala_page(app, p, r);
     }
-    // the two heads, as a two-way switch at the top right of the page
-    let (bw, bh) = (118.0, 26.0);
-    let x = r.right() - 30.0 - 2.0 * bw - 6.0;
-    p.text_in(Font::Bold, 8.0, "HEAD", Rect::new(x - 60.0, r.y + 18.0, 52.0, bh), 1.0, 0.5, DIM);
-    button(app, p, Rect::new(x, r.y + 18.0, bw, bh), "JWALA", Hit::AmpModel(0), !k800, 9.0);
-    button(app, p, Rect::new(x + bw + 6.0, r.y + 18.0, bw, bh), "KESTREL K-800", Hit::AmpModel(1), k800, 9.0);
+    head_select(app, p, r, k800 as usize);
+}
+
+/// The heads offered by the amp page's HEAD dropdown: (name, blurb, faceplate image).
+const HEADS: [(&str, &str, &str); 2] = [
+    ("JWALA", "Four channels + acoustic sim", "amp_head.png"),
+    ("KESTREL K-800", "100 W master-volume lead", "kestrel_head.png"),
+];
+
+/// A head's faceplate shrunk to fit `b` (aspect kept, centred), on a dark well.
+fn head_thumb(app: &App, p: &mut Painter, b: Rect, img: &str) {
+    p.rrect(b, 3.0, rgb(16, 16, 18));
+    let (iw, ih) = app.tex_size(img);
+    let s = ((b.w - 4.0) / iw).min((b.h - 4.0) / ih);
+    let head = Rect::new(b.cx() - iw * s / 2.0, b.cy() - ih * s / 2.0, iw * s, ih * s);
+    p.image(app.tex(img), head);
+    if img == "amp_head.png" {
+        // the Jwala faceplate's knobs and lamps are drawn live on the page, not baked into the render
+        let at = |fx: f32| (head.x + head.w * fx, head.y + head.h * AMP_ROW_Y);
+        let (kd, ld) = (head.w * AMP_KNOB_D, head.w * AMP_LED_D);
+        let knob_t = app.tex("amp_knob.png");
+        for fx in AMP_KNOB_X {
+            let c = at(fx);
+            p.image(knob_t, Rect::centered(c.0, c.1, kd, kd));
+        }
+        for fx in AMP_CH_X.iter().chain(AMP_ACOUSTIC_X.iter()).chain([AMP_BRIGHT_X].iter()) {
+            amp_led(app, p, at(*fx), ld, None);
+        }
+        amp_led(app, p, at(AMP_CH_X[1]), ld, Some(("amp_led_red.png", rgb(255, 50, 40))));
+        amp_led(app, p, at(AMP_POWER_X), ld, Some(("amp_led_green.png", rgb(60, 255, 90))));
+    }
+}
+
+/// The HEAD dropdown at the top right of the amp page: the current head's thumbnail and name, opening into a
+/// list of every head with a larger thumbnail.
+fn head_select(app: &mut App, p: &mut Painter, r: Rect, cur: usize) {
+    let (bw, bh) = (236.0, 30.0);
+    let br = Rect::new(r.right() - 30.0 - bw, r.y + 16.0, bw, bh);
+    let open = app.head_menu;
+    p.text_in(Font::Bold, 8.0, "HEAD", Rect::new(br.x - 60.0, br.y, 52.0, bh), 1.0, 0.5, DIM);
+    let bg = if open { rgb(51, 51, 54) } else if hot(app, Hit::HeadMenu) { rgb(41, 41, 44) } else { rgb(27, 27, 30) };
+    p.rrect(br, 6.0, bg);
+    p.rrect_stroke(br, 6.0, 1.0, with_alpha(ACCENT, 110));
+    let (name, _, img) = HEADS[cur];
+    head_thumb(app, p, Rect::new(br.x + 4.0, br.y + 4.0, 56.0, bh - 8.0), img);
+    p.text_fit(Font::Bold, 9.5, name, Rect::new(br.x + 68.0, br.y, bw - 96.0, bh), 0.0, TEXT);
+    p.text_in(Font::Bold, 10.5, if open { "▴" } else { "▾" }, Rect::new(br.right() - 26.0, br.y, 20.0, bh), 0.5, 0.5, ACCENT);
+    app.hits.push((br, Hit::HeadMenu));
+    if !open {
+        return;
+    }
+
+    let row = 52.0;
+    let mw = 320.0;
+    let m = Rect::new(br.right() - mw, br.bottom() + 4.0, mw, HEADS.len() as f32 * row + 8.0);
+    p.rrect(Rect::new(m.x + 4.0, m.y + 6.0, m.w, m.h), 8.0, rgba(0, 0, 0, 120));
+    p.rrect(m, 8.0, rgb(27, 27, 30));
+    p.rrect_stroke(m, 8.0, 1.0, rgb(71, 71, 74));
+    app.hits.push((m, Hit::Block));
+    for (i, &(name, blurb, img)) in HEADS.iter().enumerate() {
+        let hit = Hit::AmpModel(i as u8);
+        let ir = Rect::new(m.x + 4.0, m.y + 4.0 + i as f32 * row, m.w - 8.0, row);
+        if i == cur {
+            p.rrect(ir, 5.0, rgb(44, 44, 48));
+            p.rrect_stroke(ir, 5.0, 1.0, with_alpha(ACCENT, 70));
+        } else if hot(app, hit) {
+            p.rrect(ir, 5.0, rgb(58, 58, 61));
+        }
+        head_thumb(app, p, Rect::new(ir.x + 6.0, ir.y + 6.0, 86.0, row - 12.0), img);
+        let tx = ir.x + 102.0;
+        let tw = ir.right() - tx - 22.0;
+        p.text_fit(Font::Bold, 9.5, name, Rect::new(tx, ir.y + 8.0, tw, 18.0), 0.0, if i == cur { rgb(255, 255, 255) } else { TEXT });
+        p.text_fit(Font::Regular, 7.5, blurb, Rect::new(tx, ir.y + 26.0, tw, 16.0), 0.0, DIM);
+        if i == cur {
+            p.text_in(Font::Bold, 9.5, "✓", Rect::new(ir.right() - 22.0, ir.y, 18.0, row), 0.5, 0.5, ACCENT);
+        }
+        app.hits.push((ir, hit));
+    }
 }
 
 fn jwala_page(app: &mut App, p: &mut Painter, r: Rect) {

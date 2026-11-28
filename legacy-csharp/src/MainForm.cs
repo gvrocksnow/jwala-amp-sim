@@ -149,6 +149,7 @@ public sealed class MainForm : Form
         {
             if (e.KeyCode == Keys.Space) { TogglePower(); e.Handled = true; }
             else if (e.KeyCode == Keys.T) { SetTuner(!model.Tuner.Active); e.Handled = true; }
+            else if (e.KeyCode == Keys.Escape && !tuner.Visible && pages[header.Page] is AmpPanel ap && ap.CloseHeadMenu()) e.Handled = true;
             else if (e.KeyCode == Keys.Escape && model.Tuner.Active) { SetTuner(false); e.Handled = true; }
             else if (e.KeyCode >= Keys.D1 && e.KeyCode <= Keys.D5) { ShowPage(e.KeyCode - Keys.D1); e.Handled = true; }
             else if (e.KeyCode == Keys.Left && e.Control) StepPreset(-1);
@@ -161,6 +162,8 @@ public sealed class MainForm : Form
     public void OpenTunerForScreenshot() => SetTuner(true);
     /// <summary>Dev aid: the amp page with the KESTREL K-800 head (HIGH input) selected.</summary>
     public void ShowKestrelForScreenshot() { model.Amp.Channel = Jwala.Dsp.Channel.K800High; ShowPage(1); }
+    /// <summary>Dev aid: the KESTREL K-800 amp page with its HEAD dropdown open.</summary>
+    public void ShowHeadMenuForScreenshot() { ShowKestrelForScreenshot(); ((AmpPanel)pages[1]).OpenHeadMenu(); }
 
     public void ShowPage(string name) => ShowPage(name.ToLowerInvariant() switch { "pedals" => 0, "amp" => 1, "cab" => 2, "eq" => 3, "effects" => 4, _ => 1 });
 

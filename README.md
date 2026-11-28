@@ -58,7 +58,7 @@ Click a footswitch to engage a pedal.
 
 ![The KESTREL K-800 head](docs/screenshots/k800.png)
 
-The **HEAD** switch at the top right of the amp page swaps the Jwala head for the **KESTREL K-800**, a 100 W single-channel master-volume lead head in the classic early-80s British style. Each head remembers its own channel.
+The **HEAD** dropdown at the top right of the amp page swaps the Jwala head for the **KESTREL K-800**, a 100 W single-channel master-volume lead head in the classic early-80s British style. Each head remembers its own channel.
 
 - **HIGH** and **LOW** input jacks are its channels: click one to plug in (LOW is 6 dB down).
 - **PRESENCE, BASS, MIDDLE, TREBLE, MASTER, PREAMP** and **VOLUME** (the rig's output level), a **BRIGHT** mini toggle, a **STANDBY** toggle that mutes the head, and a **POWER** toggle with the jewel lamp.

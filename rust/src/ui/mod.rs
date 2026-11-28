@@ -104,8 +104,10 @@ pub enum Hit {
     Save,
     Tuner,
     Channel(u8),
-    /// The head switch on the amp page: 0 Jwala, 1 KESTREL K-800.
+    /// A head in the amp page's HEAD dropdown: 0 Jwala, 1 KESTREL K-800.
     AmpModel(u8),
+    /// Opens/closes the amp page's HEAD dropdown.
+    HeadMenu,
     Bright,
     /// The KESTREL K-800's STANDBY toggle.
     Standby,
@@ -239,6 +241,8 @@ pub struct App {
     drag: Option<Drag>,
     last_click: Option<(Instant, Hit)>,
     pub menu: Option<Menu>,
+    /// The amp page's HEAD dropdown is open.
+    pub head_menu: bool,
     pub dialog: Option<Dialog>,
     pub preset_name: String,
     pub dirty: bool,
@@ -320,6 +324,7 @@ impl App {
             drag: None,
             last_click: None,
             menu: None,
+            head_menu: false,
             dialog: None,
             preset_name: if preset_name.is_empty() { "Classic Crunch".into() } else { preset_name },
             dirty: false,
@@ -386,7 +391,7 @@ impl App {
             (a.host.running(), a.host.status(), a.error.clone(), a.pending.as_ref().map(|p| format!("{p:?}")), a.asio_inputs.len()).hash(&mut h);
         }
         (self.page, self.tuner_open, self.preset_name.as_str(), self.dirty).hash(&mut h);
-        (format!("{:?}{:?}", self.hot, self.pressed), self.menu.as_ref().map(|m| (m.items.len(), m.scroll))).hash(&mut h);
+        (format!("{:?}{:?}", self.hot, self.pressed), self.menu.as_ref().map(|m| (m.items.len(), m.scroll)), self.head_menu).hash(&mut h);
         (self.dialog.as_ref().map(|d| d.text.clone()), self.message.as_ref().map(|m| m.0.clone())).hash(&mut h);
         self.params.persisted.read().unwrap().editor_size.hash(&mut h);
         h.finish()
@@ -811,6 +816,10 @@ impl App {
             self.menu = None;
             return;
         }
+        if self.head_menu && !matches!(hit, Some(Hit::AmpModel(_) | Hit::HeadMenu | Hit::Block)) {
+            self.head_menu = false;
+            return;
+        }
         let Some(hit) = hit else { return };
         let now = Instant::now();
         let double = matches!(self.last_click, Some((t, h)) if h == hit && now.duration_since(t) < Duration::from_millis(400));
@@ -884,7 +893,9 @@ impl App {
                 self.set_int(&p.channel, c as i32);
                 self.changed();
             }
+            Hit::HeadMenu => self.head_menu = !self.head_menu,
             Hit::AmpModel(m) => {
+                self.head_menu = false;
                 let cur = p.channel.value();
                 let k800 = crate::spec::is_k800(cur);
                 if (m == 1) != k800 {
@@ -1131,6 +1142,7 @@ impl App {
             }
             Key::Character(c) if c == " " && self.audio.is_some() => self.toggle_power(),
             Key::Escape if self.menu.is_some() => self.menu = None,
+            Key::Escape if self.head_menu => self.head_menu = false,
             Key::Escape if self.tuner_open => self.set_tuner(false),
             Key::ArrowLeft if ctrl => self.step_preset(-1),
             Key::ArrowRight if ctrl => self.step_preset(1),

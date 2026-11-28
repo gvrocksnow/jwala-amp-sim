@@ -70,13 +70,128 @@ sealed class AmpPanel : WidgetSurface
         g.DrawEllipse(pen, Centered(c, d, d));
     }
 
-    /// <summary>The two heads, as a two-way switch at the top right of the page.</summary>
-    void ArrangeHeadSwitch(Rectangle r)
+    /// <summary>The heads offered by the HEAD dropdown: (name, blurb, faceplate image).</summary>
+    static readonly (string Name, string Blurb, string Img)[] Heads =
     {
-        const float bw = 118, bh = 26;
-        float x = r.Right - 30 - 2 * bw - 6;
-        W.Add(new ButtonWidget { Bounds = new RectangleF(x, r.Y + 18, bw, bh), Text = "JWALA", FontSize = 9, Active = () => !K800, Click = (_, _) => SwitchHead(false) });
-        W.Add(new ButtonWidget { Bounds = new RectangleF(x + bw + 6, r.Y + 18, bw, bh), Text = "KESTREL K-800", FontSize = 9, Active = () => K800, Click = (_, _) => SwitchHead(true) });
+        ("JWALA", "Four channels + acoustic sim", "amp_head.png"),
+        ("KESTREL K-800", "100 W master-volume lead", "kestrel_head.png"),
+    };
+    /// <summary>The HEAD dropdown is open.</summary>
+    bool headMenu;
+
+    /// <summary>The HEAD dropdown's button at the top right of the page.</summary>
+    static RectangleF HeadButton(Rectangle r) => new(r.Right - 30 - 236, r.Y + 16, 236, 30);
+
+    /// <summary>Dev aid (screenshots): opens the HEAD dropdown.</summary>
+    public void OpenHeadMenu() { headMenu = true; Relayout(); }
+
+    /// <summary>Closes the HEAD dropdown (Esc); false if it wasn't open.</summary>
+    public bool CloseHeadMenu()
+    {
+        if (!headMenu) return false;
+        headMenu = false;
+        Relayout();
+        return true;
+    }
+
+    /// <summary>A head's faceplate shrunk to fit `b` (aspect kept, centred), on a dark well.</summary>
+    void HeadThumb(Graphics g, RectangleF b, string img)
+    {
+        using (var well = Gfx.Round(b, 3))
+        using (var wb = new SolidBrush(Color.FromArgb(16, 16, 18))) g.FillPath(wb, well);
+        var im = Assets.Image(img);
+        float s = Math.Min((b.Width - 4) / im.Width, (b.Height - 4) / im.Height);
+        var h = new RectangleF(b.X + b.Width / 2 - im.Width * s / 2, b.Y + b.Height / 2 - im.Height * s / 2, im.Width * s, im.Height * s);
+        g.DrawImage(im, h);
+        if (img != "amp_head.png") return;
+        // the Jwala faceplate's knobs and lamps are drawn live on the page, not baked into the render
+        PointF at(float fx) => new(h.X + h.Width * fx, h.Y + h.Height * RowY);
+        float kd = h.Width * KnobD, ld = h.Width * LedD;
+        var knob = Assets.Image("amp_knob.png");
+        foreach (var fx in KnobX) g.DrawImage(knob, Centered(at(fx), kd, kd));
+        foreach (var fx in ChX.Concat(AcousticX).Append(BrightX)) Led(g, Centered(at(fx), ld, ld), null, false);
+        Led(g, Centered(at(ChX[1]), ld, ld), ("amp_led_red.png", Color.FromArgb(255, 50, 40)), false);
+        Led(g, Centered(at(PowerX), ld, ld), ("amp_led_green.png", Color.FromArgb(60, 255, 90)), false);
+    }
+
+    /// <summary>The HEAD dropdown: the current head's thumbnail and name, opening into a list of every head with a
+    /// larger thumbnail. Added last, so the open list is over the page and takes its clicks.</summary>
+    void ArrangeHeadSelect(Rectangle r)
+    {
+        int cur = K800 ? 1 : 0;
+        var br = HeadButton(r);
+        W.Add(new CustomWidget
+        {
+            Bounds = br,
+            OnPaint = (g, b, hot, _) =>
+            {
+                using (var path = Gfx.Round(b, 6))
+                {
+                    using (var bg = new SolidBrush(headMenu ? Color.FromArgb(51, 51, 54) : hot ? Color.FromArgb(41, 41, 44) : Color.FromArgb(27, 27, 30))) g.FillPath(bg, path);
+                    using (var pen = new Pen(Color.FromArgb(110, Gfx.Accent), 1)) g.DrawPath(pen, path);
+                }
+                var (name, _, img) = Heads[cur];
+                HeadThumb(g, new RectangleF(b.X + 4, b.Y + 4, 56, b.Height - 8), img);
+                using (var f = Fonts.Get("Segoe UI", 9.5f, FontStyle.Bold))
+                using (var tb = new SolidBrush(Gfx.Text))
+                    g.DrawString(name, f, tb, new RectangleF(b.X + 68, b.Y, b.Width - 96, b.Height), Gfx.Format(StringAlignment.Near, StringAlignment.Center, true, StringTrimming.EllipsisCharacter));
+                using (var af = Fonts.Get("Segoe UI", 10.5f, FontStyle.Bold))
+                using (var ab = new SolidBrush(Gfx.Accent))
+                    Gfx.DrawText(g, headMenu ? "▴" : "▾", af, ab, new RectangleF(b.Right - 26, b.Y, 20, b.Height));
+            },
+            OnDown = (_, _) => { headMenu = !headMenu; Relayout(); },
+        });
+        if (!headMenu) return;
+
+        // a click anywhere else closes the list
+        W.Add(new CustomWidget { Bounds = r, OnPaint = (_, _, _, _) => { }, OnDown = (_, _) => CloseHeadMenu() });
+        const float row = 52, mw = 320;
+        var mr = new RectangleF(br.Right - mw, br.Bottom + 4, mw, Heads.Length * row + 8);
+        W.Add(new CustomWidget
+        {
+            Bounds = mr, Reach = 8,
+            OnPaint = (g, b, _, _) =>
+            {
+                using (var sp = Gfx.Round(new RectangleF(b.X + 4, b.Y + 6, b.Width, b.Height), 8))
+                using (var sb = new SolidBrush(Color.FromArgb(120, 0, 0, 0))) g.FillPath(sb, sp);
+                using var path = Gfx.Round(b, 8);
+                using (var bg = new SolidBrush(Color.FromArgb(27, 27, 30))) g.FillPath(bg, path);
+                using (var pen = new Pen(Color.FromArgb(71, 71, 74), 1)) g.DrawPath(pen, path);
+            },
+        });
+        for (int i = 0; i < Heads.Length; i++)
+        {
+            int idx = i;
+            var (name, blurb, img) = Heads[i];
+            W.Add(new CustomWidget
+            {
+                Bounds = new RectangleF(mr.X + 4, mr.Y + 4 + i * row, mr.Width - 8, row),
+                OnPaint = (g, ir, hot, _) =>
+                {
+                    bool sel = idx == cur;
+                    if (sel || hot)
+                        using (var path = Gfx.Round(ir, 5))
+                        {
+                            using (var bg = new SolidBrush(sel ? Color.FromArgb(44, 44, 48) : Color.FromArgb(58, 58, 61))) g.FillPath(bg, path);
+                            if (sel) using (var pen = new Pen(Color.FromArgb(70, Gfx.Accent), 1)) g.DrawPath(pen, path);
+                        }
+                    HeadThumb(g, new RectangleF(ir.X + 6, ir.Y + 6, 86, row - 12), img);
+                    float tx = ir.X + 102, tw = ir.Right - tx - 22;
+                    var fmt = Gfx.Format(StringAlignment.Near, StringAlignment.Center, true, StringTrimming.EllipsisCharacter);
+                    using (var f = Fonts.Get("Segoe UI", 9.5f, FontStyle.Bold))
+                    using (var tb = new SolidBrush(sel ? Color.White : Gfx.Text))
+                        g.DrawString(name, f, tb, new RectangleF(tx, ir.Y + 8, tw, 18), fmt);
+                    using (var f = Fonts.Get("Segoe UI", 7.5f))
+                    using (var tb = new SolidBrush(Gfx.Dim))
+                        g.DrawString(blurb, f, tb, new RectangleF(tx, ir.Y + 26, tw, 16), fmt);
+                    if (sel)
+                        using (var f = Fonts.Get("Segoe UI", 9.5f, FontStyle.Bold))
+                        using (var ab = new SolidBrush(Gfx.Accent))
+                            Gfx.DrawText(g, "✓", f, ab, new RectangleF(ir.Right - 22, ir.Y, 18, row));
+                },
+                OnDown = (_, _) => { headMenu = false; SwitchHead(idx == 1); Relayout(); },
+            });
+        }
     }
 
     void SwitchHead(bool k800)
@@ -194,14 +309,13 @@ sealed class AmpPanel : WidgetSurface
         W.Add(new CustomWidget { Bounds = jw, OnPaint = (_, _, _, _) => { }, OnDown = (_, _) => PowerClicked?.Invoke() });
     }
 
-    /// <summary>"HEAD" beside the head switch.</summary>
+    /// <summary>"HEAD" beside the head dropdown.</summary>
     static void HeadLabel(Graphics g, Rectangle r)
     {
-        const float bw = 118, bh = 26;
-        float x = r.Right - 30 - 2 * bw - 6;
+        var br = HeadButton(r);
         using var hf = Fonts.Get("Segoe UI", 8f, FontStyle.Bold);
         using var hb = new SolidBrush(Gfx.Dim);
-        g.DrawString("HEAD", hf, hb, new RectangleF(x - 60, r.Y + 18, 52, bh), Gfx.Format(StringAlignment.Far, StringAlignment.Center, true));
+        g.DrawString("HEAD", hf, hb, new RectangleF(br.X - 60, br.Y, 52, br.Height), Gfx.Format(StringAlignment.Far, StringAlignment.Center, true));
     }
 
     void PaintKestrelStatic(Graphics g)
@@ -235,8 +349,12 @@ sealed class AmpPanel : WidgetSurface
 
     protected override void Arrange(Rectangle r)
     {
-        ArrangeHeadSwitch(r);
-        if (K800) { ArrangeKestrel(r); return; }
+        if (K800) ArrangeKestrel(r); else ArrangeJwala(r);
+        ArrangeHeadSelect(r);
+    }
+
+    void ArrangeJwala(Rectangle r)
+    {
         var headImg = Assets.Image("amp_head.png");
         var cabImg = Assets.Image("amp_cab.png");
         // the head as wide as fits (the cab is 15% wider), leaving room for the title above

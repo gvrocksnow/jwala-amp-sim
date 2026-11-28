@@ -4,6 +4,11 @@ All notable changes to Jwala are recorded here, newest first.
 
 ## [Unreleased]
 
+### Changed
+- **HEAD dropdown (Rust and C#):** the amp page's head switch is now a dropdown at the top right, showing the current head's thumbnail and name and opening into a list of every head with a larger thumbnail and a one-line description. A click outside it or **Esc** closes it.
+- **K-800 head art (Rust and C#):** the top of the box no longer shows above the front edge; only the handle stands on it, like the Jwala head's.
+- **C# dev aid:** `Jwala.exe --screenshot out.png headmenu` shows the amp page with the HEAD dropdown open.
+
 ## [0.4.0] - 2026-11-28
 
 ### Added
