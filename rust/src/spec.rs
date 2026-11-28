@@ -92,12 +92,27 @@ pub const ACOUSTIC_KNOB_NAMES: [&str; 7] = ["BODY", "BASS", "MID", "TREBLE", "AI
 /// The acoustic channel's switches (see `dsp::acoustic`), as printed under their LEDs.
 pub const ACOUSTIC_SWITCHES: [&str; 3] = ["DECAY", "ATTACK", "DYNAMIC"];
 
-pub const CHANNELS: [&str; 5] = ["CLEAN", "CRUNCH", "LEAD", "ACOUSTIC", "LEAD II"];
+pub const CHANNELS: [&str; 7] = ["CLEAN", "CRUNCH", "LEAD", "ACOUSTIC", "LEAD II", "K-800 HIGH", "K-800 LOW"];
+/// The highest channel number.
+pub const LAST_CHANNEL: i32 = CHANNELS.len() as i32 - 1;
 /// Index of the ACOUSTIC channel.
 pub const ACOUSTIC: i32 = 3;
 /// Index of the LEAD II channel (the circuit-level high-gain preamp, see `dsp::amp_hg`). It comes
 /// after ACOUSTIC so saved presets keep their channel numbers.
 pub const HIGAIN: i32 = 4;
+/// The KESTREL K-800 head (see `dsp::amp_k800`), a second amp on the amp page. Its HIGH and LOW
+/// input jacks are its channels; they come after the Jwala head's so saved presets keep theirs.
+pub const K800_HIGH: i32 = 5;
+pub const K800_LOW: i32 = 6;
+
+/// Whether `channel` is one of the KESTREL K-800's.
+pub fn is_k800(channel: i32) -> bool {
+    channel >= K800_HIGH
+}
+
+/// The K-800's faceplate knobs, left to right, as `AMP_KNOBS` indices with their labels. It has no
+/// DEPTH; its PREAMP is the GAIN knob.
+pub const K800_KNOBS: [(usize, &str); 6] = [(4, "PRESENCE"), (1, "BASS"), (2, "MIDDLE"), (3, "TREBLE"), (6, "MASTER"), (0, "PREAMP")];
 
 pub const CAB_KNOBS: [ParamSpec; 4] = [
     p("MIC POS", 0.3, |v| (if v < 0.15 { "CAP" } else if v < 0.6 { "CAP EDGE" } else { "CONE" }).into()),

@@ -104,7 +104,11 @@ pub enum Hit {
     Save,
     Tuner,
     Channel(u8),
+    /// The head switch on the amp page: 0 Jwala, 1 KESTREL K-800.
+    AmpModel(u8),
     Bright,
+    /// The KESTREL K-800's STANDBY toggle.
+    Standby,
     /// The acoustic channel's DECAY / ATTACK / DYNAMIC switch.
     Acoustic(u8),
     CabOn,
@@ -219,6 +223,9 @@ pub struct App {
     atlas: text::Atlas,
     pub page: usize,
     pub tuner_open: bool,
+    /// The last channel used on each head, restored when the amp page switches back to it.
+    jwala_channel: i32,
+    k800_channel: i32,
     pub tuner: Tuner,
     pub needle: f64,
     pub strobe_phase: f64,
@@ -299,6 +306,8 @@ impl App {
             atlas: text::Atlas::default(),
             page: 0,
             tuner_open: false,
+            jwala_channel: 1,
+            k800_channel: crate::spec::K800_HIGH,
             tuner: Tuner::default(),
             needle: 0.0,
             strobe_phase: 0.0,
@@ -875,8 +884,26 @@ impl App {
                 self.set_int(&p.channel, c as i32);
                 self.changed();
             }
+            Hit::AmpModel(m) => {
+                let cur = p.channel.value();
+                let k800 = crate::spec::is_k800(cur);
+                if (m == 1) != k800 {
+                    // remember where this head was, go back to where the other one was
+                    if k800 {
+                        self.k800_channel = cur;
+                    } else {
+                        self.jwala_channel = cur;
+                    }
+                    self.set_int(&p.channel, if m == 1 { self.k800_channel } else { self.jwala_channel });
+                    self.changed();
+                }
+            }
             Hit::Bright => {
                 self.set_bool(&p.bright, !p.bright.value());
+                self.changed();
+            }
+            Hit::Standby => {
+                self.set_bool(&p.standby, !p.standby.value());
                 self.changed();
             }
             Hit::Acoustic(i) => {

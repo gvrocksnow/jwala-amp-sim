@@ -13,7 +13,7 @@ static FILES: &[(&str, &[u8])] = assets![
     "logo_header.png",
     "backdrop.jpg", "faceplate.jpg", "grille.jpg", "tolex.jpg",
     "jewel.png", "knob.png", "pedal_knob.png",
-    "amp_head.png", "amp_cab.png", "amp_knob.png", "amp_led_green.png", "amp_led_red.png", "amp_led_off.png",
+    "amp_head.png", "kestrel_head.png", "kestrel_standby_off.png", "kestrel_power_off.png", "kestrel_jewel_off.png", "amp_cab.png", "amp_knob.png", "amp_led_green.png", "amp_led_red.png", "amp_led_off.png",
     "cab_412.png", "cab_212.png", "cab_112.png", "cab_mic.png",
     "eq_panel.png", "eq_thumb.png",
     "tuner_glass.jpg", "tuner_sheen.jpg",

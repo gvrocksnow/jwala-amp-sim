@@ -30,6 +30,8 @@ pub struct TubeParams {
     pub decay: BoolParam,
     pub attack: BoolParam,
     pub dynamic: BoolParam,
+    /// The KESTREL K-800's STANDBY switch.
+    pub standby: BoolParam,
     pub cab_on: BoolParam,
     pub cab_model: IntParam,
     pub cab: Vec<FloatParam>,
@@ -71,12 +73,13 @@ impl Default for TubeParams {
         TubeParams {
             globals: spec::GLOBALS.iter().map(|p| knob("Global", p)).collect(),
             amp: spec::AMP_KNOBS.iter().map(|p| knob("Amp", p)).collect(),
-            channel: IntParam::new("Amp Channel", 1, IntRange::Linear { min: 0, max: 4 })
-                .with_value_to_string(Arc::new(|v| spec::CHANNELS[v.clamp(0, 4) as usize].to_string())),
+            channel: IntParam::new("Amp Channel", 1, IntRange::Linear { min: 0, max: spec::LAST_CHANNEL })
+                .with_value_to_string(Arc::new(|v| spec::CHANNELS[v.clamp(0, spec::LAST_CHANNEL) as usize].to_string())),
             bright: BoolParam::new("Amp Bright", false),
             decay: BoolParam::new("Amp Decay", false),
             attack: BoolParam::new("Amp Attack", false),
             dynamic: BoolParam::new("Amp Dynamic", false),
+            standby: BoolParam::new("Amp Standby", false),
             cab_on: BoolParam::new("Cab On", true),
             cab_model: IntParam::new("Cab Model", 0, IntRange::Linear { min: 0, max: 3 })
                 .with_value_to_string(Arc::new(|v| spec::CAB_MODELS[v.clamp(0, 3) as usize].to_string())),
@@ -151,6 +154,7 @@ impl TubeParams {
                 decay: self.decay.value(),
                 attack: self.attack.value(),
                 dynamic: self.dynamic.value(),
+                standby: self.standby.value(),
             },
             cab: CabState {
                 enabled: self.cab_on.value(),
@@ -186,6 +190,7 @@ impl TubeParams {
         d.insert("amp.DECAY".into(), self.decay.value() as i32 as f32);
         d.insert("amp.ATTACK".into(), self.attack.value() as i32 as f32);
         d.insert("amp.DYNAMIC".into(), self.dynamic.value() as i32 as f32);
+        d.insert("amp.STANDBY".into(), self.standby.value() as i32 as f32);
         d.insert("cab.ON".into(), self.cab_on.value() as i32 as f32);
         d.insert("cab.MODEL".into(), self.cab_model.value() as f32);
         for (p, s) in self.cab.iter().zip(&spec::CAB_KNOBS) {
@@ -218,6 +223,7 @@ impl TubeParams {
         v.push(("amp.DECAY".into(), self.decay.as_ptr(), "Amp".into()));
         v.push(("amp.ATTACK".into(), self.attack.as_ptr(), "Amp".into()));
         v.push(("amp.DYNAMIC".into(), self.dynamic.as_ptr(), "Amp".into()));
+        v.push(("amp.STANDBY".into(), self.standby.as_ptr(), "Amp".into()));
         v.push(("cab.ON".into(), self.cab_on.as_ptr(), "Cab".into()));
         v.push(("cab.MODEL".into(), self.cab_model.as_ptr(), "Cab".into()));
         for (p, s) in self.cab.iter().zip(&spec::CAB_KNOBS) {

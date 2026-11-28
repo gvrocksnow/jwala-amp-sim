@@ -9,15 +9,15 @@ Jwala is a guitar amp simulator with a full signal chain: pedals, a tube amp, a 
 ## Features at a glance
 
 - **Signal chain:** Pedals → Amp → Cab → EQ → Effects, one page per stage.
-- **Amp:** four tube channels (Clean, Crunch, Lead, and a circuit-modelled high-gain **Lead II**), plus an **acoustic-guitar simulator** for electric DI.
+- **Amp:** four tube channels (Clean, Crunch, Lead, and a circuit-modelled high-gain **Lead II**), plus an **acoustic-guitar simulator** for electric DI. A second head, the **KESTREL K-800**, is a circuit-modelled single-channel British master-volume lead head with an EL34 power amp.
 - **4 drive and dynamics pedals:** compressor, overdrive, distortion and fuzz.
 - **Cabinet:** 3 built-in speaker models or your own impulse response, with a mic you drag across the speaker.
 - **9-band graphic EQ** with analog-matched bands and a live response curve.
 - **5 stereo effects:** doubler, chorus, phaser, tape echo and a shimmer reverb. Delay and reverb tails keep ringing when switched off.
 - **Chromatic tuner** with strobe and adjustable A4 reference.
-- **14 factory presets**, user presets, and the last state restored on launch.
+- **16 factory presets**, user presets, and the last state restored on launch.
 - **In-app updates:** the standalone finds new releases and updates itself and your installed plugins.
-- **Plugin parameters are host-automatable**, and the DSP runs at **4x oversampling** for the drive stages (8x on Lead II).
+- **Plugin parameters are host-automatable**, and the DSP runs at **4x oversampling** for the drive stages (8x on Lead II and the K-800).
 - Builds for **Windows, macOS and Linux** (the macOS and Linux builds compile in CI but haven't been tested).
 
 ## The rig
@@ -53,6 +53,17 @@ Click a footswitch to engage a pedal.
   - **DECAY**: shortens the electric's long sustain, the way a real acoustic top absorbs string energy.
   - **ATTACK**: reshapes the first 20 ms of each pick (less pickup spike, more string zing).
   - **DYNAMIC**: harder picking sounds brighter.
+
+#### KESTREL K-800
+
+![The KESTREL K-800 head](docs/screenshots/k800.png)
+
+The **HEAD** switch at the top right of the amp page swaps the Jwala head for the **KESTREL K-800**, a 100 W single-channel master-volume lead head in the classic early-80s British style. Each head remembers its own channel.
+
+- **HIGH** and **LOW** input jacks are its channels: click one to plug in (LOW is 6 dB down).
+- **PRESENCE, BASS, MIDDLE, TREBLE, MASTER, PREAMP** and **VOLUME** (the rig's output level), a **BRIGHT** mini toggle, a **STANDBY** toggle that mutes the head, and a **POWER** toggle with the jewel lamp.
+- The preamp is modelled at circuit level in real volts, like Lead II: a first 12AX7 stage, a treble peaker and a bright cap on the PREAMP pot (a big treble lift at low settings that fades as it comes up), a cold-clipper stage for its asymmetric crunch, a third gain stage, and a cathode follower that clips on one side into the tone stack.
+- Its EL34 power amp breaks up earlier and more gradually than Lead II's, and runs only a few dB of feedback, so the 4x12's low thump and upper-mid bark come through. It runs at 8x oversampling.
 
 ### Cabinet
 
@@ -90,7 +101,7 @@ Shows the note, a cents needle, a strobe and the nearest standard-tuning string.
 
 ## Presets
 
-14 factory presets: **Init, Glass Clean, Ambient Shimmer, Classic Crunch, Blues Lead, Lead II Rhythm, Lead II Solo, Aggro Lush, Fuzz Wall, Rodent Grunge, Acoustic 1, Acoustic 2, Acoustic 3, Acoustic Lake**.
+16 factory presets: **Init, Glass Clean, Ambient Shimmer, Classic Crunch, Blues Lead, Lead II Rhythm, K-800 Crunch, K-800 Boosted Lead, Lead II Solo, Aggro Lush, Fuzz Wall, Rodent Grunge, Acoustic 1, Acoustic 2, Acoustic 3, Acoustic Lake**.
 
 **SAVE** stores your own presets as JSON in `%AppData%\Jwala\presets\`. **Ctrl+←/→** steps through presets.
 
@@ -172,12 +183,12 @@ Jwala.exe --render in.wav out.wav "Classic Crunch" amp.GAIN=0.7 ir=my_cab.wav
 - **Framework:** [nih-plug](https://github.com/robbert-vdh/nih-plug) for VST3/CLAP. The DSP in `rust/src/dsp/` is independent of the plugin layer.
 - **UI:** a custom **wgpu** renderer. One instanced shader draws every primitive (rounded rects, mipmapped images, glyph-atlas text, glows, lines); pedal and knob soft shadows are real GPU blur passes, cached until the layout changes.
 - **Fonts:** embedded (in the C# version too), so the UI looks the same on every platform: Selawik (Segoe UI's open substitute) and Arimo Bold (for Arial Bold), both SIL OFL, with DejaVu Sans for symbols. Licences are in `assets/fonts/`. The "Jwala" title is a pre-rendered Segoe Script image (`assets/logo_*.png`); regenerate it on Windows with `cargo test --lib bake_logo -- --ignored --nocapture`.
-- **Amp DSP:** 4x oversampled pedals, preamp, tone stack and power amp (8x for Lead II, whose triodes use the Koren plate-current model); the tone stack uses the Yeh & Smith circuit discretization.
+- **Amp DSP:** 4x oversampled pedals, preamp, tone stack and power amp (8x for Lead II and the K-800, whose triodes use the Koren plate-current model); the tone stack uses the Yeh & Smith circuit discretization. The circuit-level power amp takes its part values from a voicing: cold-biased beam tetrodes under heavy feedback for Lead II, EL34s with light feedback for the K-800.
 - **Reverb:** a 16-line Hadamard feedback delay network with allpass diffusers, slowly wandering line lengths and a phase-aligned octave-up grain shifter for the shimmer.
 - **EQ:** the band gains are fitted with the Välimäki & Liski cascade graphic-EQ method.
 - **Cab:** a zero-latency partitioned convolver (direct head plus FFT partitions sharing one input FFT).
 - **Acoustic sim:** corrects the magnetic pickup's coil resonance, adds string sparkle with a level-independent 2nd-harmonic exciter, then convolves with a synthetic modal body IR plus air-cavity and top-plate resonators. Its tone was matched against a real acoustic recording.
-- `legacy-csharp/` holds the original C# / .NET 8 / NAudio version of the app. It's kept in step with the Rust version (Lead II, the high-quality pedals, EQ and cab), and offline renders from the two match to float rounding for every factory preset.
+- `legacy-csharp/` holds the original C# / .NET 8 / NAudio version of the app. It's kept in step with the Rust version (Lead II, the KESTREL K-800, the high-quality pedals, EQ and cab), and offline renders from the two match to float rounding for every factory preset.
 - See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 
 ## License

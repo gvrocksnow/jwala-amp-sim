@@ -283,7 +283,7 @@ fn header(app: &mut App, p: &mut Painter, w: f32) {
             }
         } else {
             let s = if i == 1 {
-                let ch = spec::CHANNELS[app.params.channel.value().clamp(0, 4) as usize];
+                let ch = spec::CHANNELS[app.params.channel.value().clamp(0, spec::LAST_CHANNEL) as usize];
                 if app.params.bright.value() { format!("{ch} · BRIGHT") } else { ch.to_string() }
             } else if !app.params.cab_on.value() {
                 "BYPASSED".to_string()
@@ -671,7 +671,24 @@ fn amp_led(app: &App, p: &mut Painter, c: (f32, f32), d: f32, lit: Option<(&str,
     }
 }
 
+/// The amp page: the Jwala head, or the KESTREL K-800 when one of its inputs is the channel, and the
+/// selector between the two.
 fn amp_page(app: &mut App, p: &mut Painter, r: Rect) {
+    let k800 = spec::is_k800(app.params.channel.value());
+    if k800 {
+        kestrel_page(app, p, r);
+    } else {
+        jwala_page(app, p, r);
+    }
+    // the two heads, as a two-way switch at the top right of the page
+    let (bw, bh) = (118.0, 26.0);
+    let x = r.right() - 30.0 - 2.0 * bw - 6.0;
+    p.text_in(Font::Bold, 8.0, "HEAD", Rect::new(x - 60.0, r.y + 18.0, 52.0, bh), 1.0, 0.5, DIM);
+    button(app, p, Rect::new(x, r.y + 18.0, bw, bh), "JWALA", Hit::AmpModel(0), !k800, 9.0);
+    button(app, p, Rect::new(x + bw + 6.0, r.y + 18.0, bw, bh), "KESTREL K-800", Hit::AmpModel(1), k800, 9.0);
+}
+
+fn jwala_page(app: &mut App, p: &mut Painter, r: Rect) {
     const PRINT: Color = [232.0 / 255.0, 230.0 / 255.0, 222.0 / 255.0, 0.92];
     let l = amp_layout(app, r);
     let (head, cab) = (l.head, l.cab);
@@ -819,6 +836,150 @@ fn amp_page(app: &mut App, p: &mut Painter, r: Rect) {
             p.ellipse_stroke(Rect::centered(c.0, c.1, ld * 1.7, ld * 1.7), 1.2, with_alpha(PRINT, 120));
         }
         app.hits.push((Rect::centered(c.0, c.1 + ld * 0.6, ld * 1.8, ld * 3.2), Hit::Power));
+    }
+}
+
+// ------------------------------------------------------------------ KESTREL K-800
+
+// The faceplate is the concept render itself (tools/gen_kestrel_panel.py, cut by tools/cut_kestrel.py), with
+// every knob, jack, toggle and the jewel as drawn; the page only adds what moves. Positions are fractions of
+// kestrel_head.png, as printed by tools/cut_kestrel.py.
+/// PRESENCE BASS MIDDLE TREBLE MASTER PREAMP VOLUME.
+const K_KNOB_X: [f32; 7] = [0.2912, 0.3587, 0.4243, 0.4910, 0.5550, 0.6188, 0.6804];
+const K_KNOB_Y: f32 = 0.7142;
+const K_KNOB_D: f32 = 0.0521;
+const K_JACK_HIGH: (f32, f32) = (0.0991, 0.7302);
+const K_BRIGHT: (f32, f32) = (0.1623, 0.7290);
+const K_JACK_LOW: (f32, f32) = (0.2239, 0.7370);
+const K_STANDBY: (f32, f32) = (0.7376, 0.7540);
+const K_POWER: (f32, f32) = (0.8077, 0.7324);
+const K_JEWEL: (f32, f32) = (0.8862, 0.7052);
+/// Patches of the render with the switch in its other position (both toggles down, jewel unlit).
+const K_STANDBY_PATCH: [f32; 4] = [0.7129, 0.6361, 0.7629, 0.8243];
+const K_POWER_PATCH: [f32; 4] = [0.7803, 0.6723, 0.8351, 0.7925];
+const K_JEWEL_PATCH: [f32; 4] = [0.8599, 0.6485, 0.9125, 0.7619];
+/// Jack bore diameter, as a fraction of the head's width.
+const K_JACK_D: f32 = 0.0135;
+/// The head's width relative to the Jwala head's (it is a taller box).
+const K_WIDTH: f32 = 0.9;
+
+/// The knob under each of the seven knobs: VOLUME is the rig's OUTPUT level.
+fn k800_knob(i: usize) -> Knob {
+    if i < spec::K800_KNOBS.len() { Knob::Amp(spec::K800_KNOBS[i].0) } else { Knob::Global(2) }
+}
+
+fn kestrel_page(app: &mut App, p: &mut Painter, r: Rect) {
+    let (kw0, kh0) = app.tex_size("kestrel_head.png");
+    let (cw0, ch0) = app.tex_size("amp_cab.png");
+    let hw = ((r.w - 100.0) / AMP_CAB_W).min(1400.0).max(600.0);
+    let kw = hw * K_WIDTH;
+    let head = Rect::new(r.x + (r.w - kw) / 2.0, r.y + 96.0, kw, kw * kh0 / kw0);
+    let cw = hw * AMP_CAB_W;
+    let cab = Rect::new(r.x + (r.w - cw) / 2.0, head.bottom() - head.h * 0.004, cw, cw * ch0 / cw0);
+    let at = |f: (f32, f32)| (head.x + head.w * f.0, head.y + head.h * f.1);
+    let patch = |b: [f32; 4]| Rect::new(head.x + head.w * b[0], head.y + head.h * b[1], head.w * (b[2] - b[0]), head.h * (b[3] - b[1]));
+
+    p.fill(r, SLATE);
+    p.text(Font::Semibold, 15.0, "AMPLIFIER", 30.0, r.y + 20.0, rgb(240, 242, 245));
+    p.text(Font::Regular, 9.0, "KESTREL K-800: a 100 W single-channel master-volume lead head — click a jack for the HIGH or LOW input, drag knobs (Shift = fine, double-click = reset)", 33.0, r.y + 52.0, rgba(205, 210, 220, 150));
+
+    let u = kw / 1.6;
+    let key = layout_key(r, 8);
+    let (head_t, cab_t) = (app.tex("kestrel_head.png"), app.tex("amp_cab.png"));
+    p.shadow(
+        2,
+        key,
+        [
+            ShadowTerm { dx: u * 0.012, dy: u * 0.006, blur: u * 0.01, strength: 0.6 },
+            ShadowTerm { dx: u * 0.07, dy: u * 0.035, blur: u * 0.05, strength: 0.5 },
+            ShadowTerm { dx: u * 0.16, dy: u * 0.08, blur: u * 0.16, strength: 0.4 },
+        ],
+        |op| {
+            op.image(cab_t, cab);
+            op.image(head_t, head);
+        },
+        None,
+    );
+    p.image(cab_t, cab);
+    p.image(head_t, head);
+    let ring = |p: &mut Painter, c: (f32, f32), d: f32| p.ellipse_stroke(Rect::centered(c.0, c.1, d, d), 1.4, rgba(255, 255, 255, 110));
+
+    // the knobs are the render's own; a pointer shows where each is set
+    let kd = kw * K_KNOB_D;
+    for (i, fx) in K_KNOB_X.iter().enumerate() {
+        let k = k800_knob(i);
+        let c = at((*fx, K_KNOB_Y));
+        let v = app.params.knob(k).value();
+        let ang = (-150.0 + 300.0 * v - 90.0f32).to_radians();
+        let (p0, p1) = (kd * 0.12, kd * 0.47);
+        let (x0, y0, x1, y1) = (c.0 + ang.cos() * p0, c.1 + ang.sin() * p0, c.0 + ang.cos() * p1, c.1 + ang.sin() * p1);
+        let w = (kd * 0.045).max(1.6);
+        p.line(x0, y0, x1, y1, w + 2.0, rgba(0, 0, 0, 170));
+        p.line(x0, y0, x1, y1, w, rgb(250, 248, 240));
+        let kr = Rect::centered(c.0, c.1, kd, kd);
+        if hot(app, Hit::Knob(k)) {
+            ring(p, c, kd * 1.12);
+        }
+        app.hits.push((kr.inflate(6.0, 6.0), Hit::Knob(k)));
+    }
+
+    // input jacks: the selected one has the guitar's plug in it
+    let ch = app.params.channel.value();
+    let jd = kw * K_JACK_D;
+    for (j, pos) in [K_JACK_HIGH, K_JACK_LOW].into_iter().enumerate() {
+        let c = at(pos);
+        let chan = spec::K800_HIGH + j as i32;
+        if ch == chan {
+            // a chrome sleeve filling the bore, the plug's black barrel inside it
+            let jr = Rect::centered(c.0, c.1, jd * 1.3, jd * 1.3);
+            p.ellipse(jr.inflate(jd * 0.12, jd * 0.12), rgba(0, 0, 0, 120));
+            p.grad(jr, jr.w * 0.5, rgb(236, 236, 234), rgb(112, 112, 116));
+            p.grad(jr.inflate(-jd * 0.28, -jd * 0.28), jd * 0.4, rgb(78, 78, 82), rgb(10, 10, 12));
+        }
+        if hot(app, Hit::Channel(chan as u8)) {
+            ring(p, c, jd * 2.6);
+        }
+        app.hits.push((Rect::centered(c.0, c.1, jd * 2.6, jd * 2.6), Hit::Channel(chan as u8)));
+    }
+
+    // BRIGHT: the mini toggle's lever, up when on
+    let c = at(K_BRIGHT);
+    let bright = app.params.bright.value();
+    let (lw, ll) = (jd * 0.32, jd * 0.95);
+    let lever = if bright { Rect::new(c.0 - lw / 2.0, c.1 - ll, lw, ll) } else { Rect::new(c.0 - lw / 2.0, c.1, lw, ll) };
+    p.rrect(lever.inflate(1.0, 1.0), lw * 0.6, rgba(0, 0, 0, 120));
+    p.grad(lever, lw * 0.5, rgb(246, 246, 244), rgb(128, 128, 132));
+    p.ellipse(Rect::centered(c.0, c.1, lw * 1.5, lw * 1.5), rgb(150, 150, 154));
+    if hot(app, Hit::Bright) {
+        ring(p, c, jd * 2.6);
+    }
+    app.hits.push((Rect::centered(c.0, c.1, jd * 2.6, jd * 2.6), Hit::Bright));
+
+    // STANDBY (the big black toggle) and POWER (the chrome one): the render has both up, the patches down
+    if app.params.standby.value() {
+        p.image(app.tex("kestrel_standby_off.png"), patch(K_STANDBY_PATCH));
+    }
+    let on = app.audio.is_none() || app.audio_running();
+    if !on {
+        p.image(app.tex("kestrel_power_off.png"), patch(K_POWER_PATCH));
+        p.image(app.tex("kestrel_jewel_off.png"), patch(K_JEWEL_PATCH));
+    } else {
+        let jc = at(K_JEWEL);
+        let g = kw * 0.05;
+        p.glow(Rect::centered(jc.0, jc.1, g, g), rgba(255, 40, 30, 90), rgba(255, 40, 30, 0), 0.15);
+    }
+    let sb = patch(K_STANDBY_PATCH);
+    if hot(app, Hit::Standby) {
+        ring(p, at(K_STANDBY), sb.w * 0.9);
+    }
+    app.hits.push((sb, Hit::Standby));
+    if app.audio.is_some() {
+        let pw = patch(K_POWER_PATCH);
+        if hot(app, Hit::Power) {
+            ring(p, at(K_POWER), pw.w * 0.9);
+        }
+        app.hits.push((pw, Hit::Power));
+        app.hits.push((patch(K_JEWEL_PATCH), Hit::Power));
     }
 }
 

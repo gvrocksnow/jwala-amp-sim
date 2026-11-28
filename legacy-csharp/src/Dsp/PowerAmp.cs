@@ -2,10 +2,42 @@ using System;
 
 namespace Jwala.Dsp;
 
+/// <summary>Everything that makes one power amp differ from another (see PowerAmp).</summary>
+public sealed record Voicing(
+    // Phase inverter: volts of drive per unit of error, the most it can swing per side, and the
+    // mismatch between its two sides (what leaves some even harmonics after the push-pull).
+    double PiGain, double PiSwing, double PiBalance,
+    // Power valve bias and cutoff (volts below the cathode), the exponent of the plate current above
+    // cutoff, and the sharpness of the knee where the valves run out of plate voltage.
+    double Bias, double Cutoff, double Law, double Knee,
+    // Speaker load: mid-band volts per unit of valve current, the resonance bump and the inductive rise.
+    double Load, double SpkResHz, double SpkResQ, double SpkRes, double SpkRiseHz, double SpkRise,
+    // Fraction of the output fed back to the phase inverter; how much of it PRESENCE and DEPTH can take
+    // away, and where they act.
+    double Feedback, double ToneRange, double PresenceHz, double DepthHz,
+    // Supply droop at full continuous current; output transformer bandwidth; output level; input level
+    // into the phase inverter.
+    double Sag, double OtHz, double OutTrim, double Drive)
+{
+    /// <summary>LEAD II: two 6L6-style beam tetrodes biased cold (8 V between bias and cutoff, about 5% of
+    /// peak current at idle, so there is a crossover region), a square knee, heavy feedback.</summary>
+    public static readonly Voicing LeadII = new(190, 70, 0.95, 52, 60, 1.5, 4, 1.15, 100, 1.5, 1.5, 4000, 2, 0.75, 0.8, 1200, 250, 0.10, 18000, 0.78, 1.0);
+
+    /// <summary>EL34s as in a British 100 W master-volume head (the KESTREL K-800). Against LeadII:
+    /// true pentodes with a short grid base (biased around -37 V, cut off near -46 V), so the phase
+    /// inverter drives them much further, into grid current and blocking, and they idle warmer (about
+    /// 10% of peak current); a softer plate knee, so they compress gradually; much less feedback (a few
+    /// dB, from the 4 ohm tap through 100k), a low damping factor that lets the 4x12's low resonance and
+    /// upper-mid rise through on the speaker (the thump and the mid-forward bark), with Drive bringing the
+    /// breakup back to about 3 dB before LEAD II's; a transformer that rolls off from 8 kHz; a stiff
+    /// solid-state supply; the presence network acting higher up.</summary>
+    public static readonly Voicing EL34 = new(190, 70, 0.95, 37, 46, 1.4, 2.6, 1.15, 90, 1.4, 2.6, 3000, 3.0, 0.12, 0.85, 1600, 250, 0.08, 8000, 0.93, 0.2);
+}
+
 /// <summary>
-/// The LEAD II power amp: phase inverter, a cold-biased push-pull pair, output transformer and
+/// The circuit-level power amp: phase inverter, a push-pull pair, output transformer and
 /// speaker load, wrapped in a global negative-feedback loop that holds the PRESENCE and DEPTH
-/// controls.
+/// controls. Its part values come from a Voicing: LeadII or EL34 (the KESTREL K-800's).
 ///
 /// Power valves are current sources, so without feedback the voltage on the speaker follows
 /// its impedance: a bump at the cabinet resonance and a rise towards the treble. Feedback
@@ -23,26 +55,6 @@ namespace Jwala.Dsp;
 /// </summary>
 public sealed class PowerAmp
 {
-    // Phase inverter: volts of drive per unit of error, and the most it can swing per side.
-    const double PiGain = 190, PiSwing = 70;
-    // One side of the phase inverter has a little less gain than the other, as in a real
-    // long-tailed pair; the mismatch is what leaves some even harmonics after the push-pull.
-    const double PiBalance = 0.95;
-    // Power valve bias and cutoff (volts below the cathode). The 8 V between them is a cold
-    // bias: about 5% of peak current at idle, so there is a crossover region.
-    const double Bias = 52, Cutoff = 60;
-    // Speaker load: mid-band volts per unit of valve current, the height of the resonance bump
-    // and of the inductive rise above it.
-    const double Load = 1.15, SpkResHz = 100, SpkResQ = 1.5, SpkRes = 1.5, SpkRiseHz = 4000, SpkRise = 2;
-    // Fraction of the output fed back to the phase inverter.
-    const double Feedback = 0.75;
-    // The most of that feedback PRESENCE and DEPTH can take away, and where they act.
-    const double ToneRange = 0.8, PresenceHz = 1200, DepthHz = 250;
-    // Supply droop at full continuous current.
-    const double Sag = 0.10;
-    // Output level: this stage clips squarer than the other channels' power stage, so at the same
-    // peak it is louder; this brings it back to their loudness.
-    const double OutTrim = 0.78;
     // Range and size of the valve table: drive at one grid, in volts either side of zero.
     const double TabU = 160;
     const int TabN = 4096;
@@ -66,10 +78,15 @@ public sealed class PowerAmp
         return (x * r, r * r * r);
     }
 
-    /// <summary>(soft clip to +-1, its slope), sharp knee: the valves running out of plate voltage.</summary>
-    static (double, double) ClipHard(double x)
+    /// <summary>(soft clip to +-1, its slope), knee sharpness <paramref name="n"/>: the valves running out of plate voltage.</summary>
+    static (double, double) ClipKnee(double x, double n)
     {
-        double x2 = x * x, iq = 1 / (1 + x2 * x2), r = Math.Sqrt(Math.Sqrt(iq));
+        if (n == 4)
+        {
+            double x2 = x * x, iq4 = 1 / (1 + x2 * x2), r4 = Math.Sqrt(Math.Sqrt(iq4));
+            return (x * r4, r4 * iq4);
+        }
+        double iq = 1 / (1 + Math.Pow(Math.Abs(x), n)), r = Math.Pow(iq, 1 / n);
         return (x * r, r * iq);
     }
 
@@ -102,16 +119,17 @@ public sealed class PowerAmp
 
     /// <summary>One power valve against the drive <paramref name="u"/> arriving at its grid: plate current
     /// as a fraction of its peak, and volts by which the grid was driven past the point where it conducts.</summary>
-    static (double I, double Over) Valve(double u)
+    static (double I, double Over) Valve(double u, Voicing v)
     {
         // the grid cannot go above the cathode: past that it conducts and clamps
-        double over = Softplus(u - Bias, 1.5);
-        // three-halves power law above cutoff
-        double s = Softplus(u - over - Bias + Cutoff, 2);
-        return (Math.Pow(s / Cutoff, 1.5), over);
+        double over = Softplus(u - v.Bias, 1.5);
+        // a power law above cutoff
+        double s = Softplus(u - over - v.Bias + v.Cutoff, 2);
+        return (Math.Pow(s / v.Cutoff, v.Law), over);
     }
 
     readonly double fs;
+    readonly Voicing V;
     Band spkRes;
     Pole spkRise, pres, dep;
     double kp, kd;
@@ -136,16 +154,20 @@ public sealed class PowerAmp
     // the forward path's results for the last error voltage tried
     double fy, fdy, fOver0, fOver1, fI0, fI1;
 
+    /// <summary>The LEAD II power amp.</summary>
     /// <param name="fs">The rate Process is called at (the oversampled rate).</param>
-    public PowerAmp(double fs)
+    public PowerAmp(double fs) : this(fs, Voicing.LeadII) { }
+
+    public PowerAmp(double fs, Voicing v)
     {
         this.fs = fs;
+        V = v;
         double t = 1 / fs;
-        spkRes.Set(fs, SpkResHz, SpkResQ);
-        spkRise.Set(fs, SpkRiseHz);
-        pres.Set(fs, PresenceHz);
-        dep.Set(fs, DepthHz);
-        ot.SetLowPass(fs, 18000);
+        spkRes.Set(fs, v.SpkResHz, v.SpkResQ);
+        spkRise.Set(fs, v.SpkRiseHz);
+        pres.Set(fs, v.PresenceHz);
+        dep.Set(fs, v.DepthHz);
+        ot.SetLowPass(fs, v.OtHz);
         // 22 nF fed from ~91k charges in 2 ms and leaks through the 220k grid resistor in 4.8 ms
         capCharge = t / 0.002;
         capLeak = t / 0.0048;
@@ -154,8 +176,8 @@ public sealed class PowerAmp
         fluxLeak = t * 2 * Math.PI * 8;
         // the core starts to saturate around a full-level 45 Hz sine
         fluxSat = 1 / (2 * Math.PI * 45);
-        idle = 2 * Valve(0).I;
-        for (int i = 0; i <= TabN; i++) (tabI[i], tabO[i]) = Valve(-TabU + i * TabStep);
+        idle = 2 * Valve(0, v).I;
+        for (int i = 0; i <= TabN; i++) (tabI[i], tabO[i]) = Valve(-TabU + i * TabStep, v);
     }
 
     public void Reset()
@@ -186,8 +208,8 @@ public sealed class PowerAmp
     /// <summary>PRESENCE and DEPTH, 0..1.</summary>
     public void Set(double presence, double depth)
     {
-        kp = ToneRange * Math.Clamp(presence, 0, 1);
-        kd = ToneRange * Math.Clamp(depth, 0, 1);
+        kp = V.ToneRange * Math.Clamp(presence, 0, 1);
+        kd = V.ToneRange * Math.Clamp(depth, 0, 1);
     }
 
     /// <summary>What the supply droop leaves of the preamp's rail (1.0 at rest).</summary>
@@ -198,15 +220,15 @@ public sealed class PowerAmp
     /// <paramref name="headroom"/> is what the sagging supply leaves, <paramref name="screen"/> what that leaves of the valves' current.</summary>
     void Forward(double ev, double z0, double sz, double headroom, double invHeadroom, double screen)
     {
-        var (d, dd) = ClipSoft(ev * (PiGain / PiSwing));
-        d *= PiSwing; dd *= PiGain;
+        var (d, dd) = ClipSoft(ev * (V.PiGain / V.PiSwing));
+        d *= V.PiSwing; dd *= V.PiGain;
         // drive at each grid, less what has collected on its coupling cap
         double i0 = Lookup(d - vc0, out fOver0, out double di0);
-        double i1 = Lookup(-PiBalance * d - vc1, out fOver1, out double di1);
+        double i1 = Lookup(-V.PiBalance * d - vc1, out fOver1, out double di1);
         fI0 = screen * i0; fI1 = screen * i1;
-        double di = screen * di0 * dd + PiBalance * screen * di1 * dd;
+        double di = screen * di0 * dd + V.PiBalance * screen * di1 * dd;
         double v = z0 * (fI0 - fI1) + sz;
-        var (c, dc) = ClipHard(v * invHeadroom);
+        var (c, dc) = ClipKnee(v * invHeadroom, V.Knee);
         // a core near saturation only resists being pushed further the same way
         double keep = c * flux > 0 ? 1 - loss : 1;
         fy = headroom * c * keep;
@@ -219,18 +241,18 @@ public sealed class PowerAmp
         // the filters around the loop, each as gain * input + state term
         var (gb, sb) = spkRes.Peek();
         var (gh, sh) = spkRise.Peek();
-        double z0 = Load * (1 + SpkRes * gb + SpkRise * (1 - gh));
-        double sz = Load * (SpkRes * sb - SpkRise * sh);
+        double z0 = V.Load * (1 + V.SpkRes * gb + V.SpkRise * (1 - gh));
+        double sz = V.Load * (V.SpkRes * sb - V.SpkRise * sh);
         var (gp, sp) = pres.Peek();
         var (gd, sd) = dep.Peek();
-        double g0 = Feedback * (1 - kp * (1 - gp) - kd * gd);
-        double sg = Feedback * (kp * sp - kd * sd);
+        double g0 = V.Feedback * (1 - kp * (1 - gp) - kd * gd);
+        double sg = V.Feedback * (kp * sp - kd * sd);
 
         // error = input - feedback: e + g0 * y(e) = x - sg. The left side rises with e, so
         // Newton is kept inside a bracket and falls back to bisection.
         // screens sag with the supply, and the valves pass less current for the same grid voltage
         double headroom = 1 - droop, invHeadroom = 1 / headroom, screen = headroom * Math.Sqrt(headroom);
-        double target = x - sg;
+        double target = x * V.Drive - sg;
         double lo = target - g0 * OutMax, hi = target + g0 * OutMax;
         // start from where the last two solutions were heading
         double ev = Math.Clamp(2 * e - e1, lo, hi);
@@ -257,7 +279,7 @@ public sealed class PowerAmp
         vc0 += capCharge * fOver0 - capLeak * vc0;
         vc1 += capCharge * fOver1 - capLeak * vc1;
         // the supply sags with the current drawn beyond idle
-        double draw = Sag * Math.Max(fI0 + fI1 - idle, 0);
+        double draw = V.Sag * Math.Max(fI0 + fI1 - idle, 0);
         droop += droopK * (draw - droop);
         droopSlow += droopSlowK * (droop - droopSlow);
         // the transformer core integrates the output; near saturation it takes some of it back
@@ -265,6 +287,6 @@ public sealed class PowerAmp
         double fl = Math.Abs(flux / fluxSat);
         loss = Math.Min(0.2 * fl * fl * fl, 0.6);
 
-        return ot.LowPass(y) * OutTrim;
+        return ot.LowPass(y) * V.OutTrim;
     }
 }

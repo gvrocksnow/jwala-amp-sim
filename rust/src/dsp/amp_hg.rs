@@ -55,26 +55,26 @@ fn grid_current(vgk: f64) -> f64 {
 
 /// One stage's parts. Resistances in ohms, capacitances in farads; 0 means "not fitted".
 #[derive(Clone, Copy)]
-struct Circuit {
+pub(super) struct Circuit {
     /// Supply, plate load, cathode resistor and its bypass cap.
-    vb: f64,
-    rp: f64,
-    rk: f64,
-    ck: f64,
+    pub(super) vb: f64,
+    pub(super) rp: f64,
+    pub(super) rk: f64,
+    pub(super) ck: f64,
     /// Input network: source impedance, coupling cap (0 = direct), series resistor,
     /// shunt to ground, grid stopper, grid-to-ground (Miller) capacitance.
-    ro: f64,
-    cc: f64,
-    rs: f64,
-    rg: f64,
-    rgs: f64,
-    cm: f64,
+    pub(super) ro: f64,
+    pub(super) cc: f64,
+    pub(super) rs: f64,
+    pub(super) rg: f64,
+    pub(super) rgs: f64,
+    pub(super) cm: f64,
     /// Low-pass on the plate (a plate bypass cap), Hz; 0 = none.
-    plate_lp: f64,
+    pub(super) plate_lp: f64,
 }
 
-struct Stage {
-    c: Circuit,
+pub(super) struct Stage {
+    pub(super) c: Circuit,
     /// Backward-Euler companions: cathode network resistance, Ck/T, T/Cc, Cm/T.
     ak: f64,
     ck_t: f64,
@@ -87,7 +87,7 @@ struct Stage {
     k_th: f64,
     rth2: f64,
     /// Operating point.
-    ip_q: f64,
+    pub(super) ip_q: f64,
     vk_q: f64,
     /// [plate current on the load line, grid current] against grid-to-cathode volts.
     tab: Vec<[f64; 2]>,
@@ -100,7 +100,7 @@ struct Stage {
 }
 
 impl Stage {
-    fn new(fs: f64, c: Circuit) -> Self {
+    pub(super) fn new(fs: f64, c: Circuit) -> Self {
         let t = 1.0 / fs;
         let ck_t = c.ck / t;
         let ak = 1.0 / (1.0 / c.rk + ck_t);
@@ -168,7 +168,7 @@ impl Stage {
 
     /// Sets the attenuator in front of the grid: `rs` in series after the coupling cap,
     /// `rg` from there to ground.
-    fn set_input(&mut self, rs: f64, rg: f64) {
+    pub(super) fn set_input(&mut self, rs: f64, rg: f64) {
         let rc = self.c.ro + rs + self.cc_t;
         let rth = rc * rg / (rc + rg) + self.c.rgs;
         self.inv_rc = 1.0 / rc;
@@ -176,7 +176,7 @@ impl Stage {
         self.rth2 = 1.0 / (self.cm_t + 1.0 / rth);
     }
 
-    fn reset(&mut self) {
+    pub(super) fn reset(&mut self) {
         self.vk = self.vk_q;
         self.vc = 0.0;
         self.vg = 0.0;
@@ -212,7 +212,7 @@ impl Stage {
 
     /// Takes the previous stage's plate signal in volts, returns this plate's signal in volts.
     #[inline]
-    fn process(&mut self, vin: f64) -> f64 {
+    pub(super) fn process(&mut self, vin: f64) -> f64 {
         // everything in front of the grid, reduced to a source `vth` behind a resistance `r`
         let e = vin - self.vc;
         let r = self.rth2;

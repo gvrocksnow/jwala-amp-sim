@@ -2,8 +2,17 @@ using System;
 
 namespace Jwala.Dsp;
 
-/// <summary>LEAD II comes after Acoustic so saved presets keep their channel numbers.</summary>
-public enum Channel { Clean = 0, Crunch = 1, Lead = 2, Acoustic = 3, LeadII = 4 }
+/// <summary>LEAD II comes after Acoustic so saved presets keep their channel numbers. K800High and K800Low are
+/// the KESTREL K-800 head's HIGH and LOW input jacks, a second amp on the amp page.</summary>
+public enum Channel { Clean = 0, Crunch = 1, Lead = 2, Acoustic = 3, LeadII = 4, K800High = 5, K800Low = 6 }
+
+public static class Channels
+{
+    /// <summary>Display names, by channel number.</summary>
+    public static readonly string[] Names = { "CLEAN", "CRUNCH", "LEAD", "ACOUSTIC", "LEAD II", "K-800 HIGH", "K-800 LOW" };
+    public static bool IsK800(Channel c) => c >= Channel.K800High;
+    public static string Name(Channel c) => Names[Math.Clamp((int)c, 0, Names.Length - 1)];
+}
 
 /// <summary>Amp head knobs plus the global input/gate/output controls.</summary>
 public sealed class AmpParams
@@ -17,6 +26,8 @@ public sealed class AmpParams
     public volatile bool Bright;
     /// <summary>Acoustic-channel switches (see Dsp/Acoustic.cs).</summary>
     public volatile bool Decay, Attack, Dynamic;
+    /// <summary>The K-800's STANDBY switch: the head is muted while it is on.</summary>
+    public volatile bool Standby;
 
     public Param[] HeadKnobs => new[] { Gain, Bass, Middle, Treble, Presence, Depth, Master };
     public Param[] Globals => new[] { Input, Gate, Output };
@@ -65,7 +76,8 @@ sealed class TriodeStage
 /// (drives/fuzz) run inside the same oversampled region so they don't alias either.
 /// Channel.Acoustic swaps the tube stages for the acoustic-guitar simulator; Channel.LeadII
 /// swaps the preamp stages for the circuit-level one in HiGain and the power stage for the
-/// one in PowerAmp, with its own tone stack values, all at 8x.
+/// one in PowerAmp, with its own tone stack values, all at 8x. Channel.K800High / K800Low are the KESTREL
+/// K-800 head: its own circuit-level preamp (K800), the JCM800 tone stack and the EL34 power amp, also at 8x.
 /// </summary>
 public sealed class AmpEngine
 {
@@ -95,6 +107,18 @@ public sealed class AmpEngine
     readonly HalfBandDoubler x2 = new();
     /// <summary>Level out of LEAD II's tone stack into its power amp.</summary>
     const double HgToneMakeup = 3.2;
+    /// <summary>The KESTREL K-800: preamp, tone stack, power amp input high-pass and power amp, at 8x.</summary>
+    readonly K800 k800;
+    readonly ToneStack kTone;
+    Biquad kHp;
+    readonly PowerAmp kPa;
+    /// <summary>The K-800's output, ramped down while STANDBY is on.</summary>
+    double kOperate = 1;
+    /// <summary>Level out of the K-800's tone stack into its power amp.</summary>
+    const double K800ToneMakeup = 4.0;
+    /// <summary>The K-800 has no DEPTH control: its EL34 power amp's light feedback already lets the 4x12's
+    /// low resonance through.</summary>
+    const double K800Depth = 0.0;
 
     public AmpEngine(double sampleRate, AmpParams p, SampleEffect[] osPedals)
     {
@@ -111,6 +135,10 @@ public sealed class AmpEngine
         pa = new PowerAmp(fsOs * 2);
         hgTone = new ToneStack(fsOs * 2, ToneStack.SLO);
         hgHp.HighPass(fsOs * 2, 35, 0.7);
+        k800 = new K800(fsOs * 2);
+        kTone = new ToneStack(fsOs * 2, ToneStack.JCM800);
+        kHp.HighPass(fsOs * 2, 35, 0.7);
+        kPa = new PowerAmp(fsOs * 2, Voicing.EL34);
     }
 
     static double Db(double db) => Math.Pow(10, db / 20);
@@ -170,9 +198,16 @@ public sealed class AmpEngine
         acousticBlock = false;
         var chNow = p.Channel;
         bool isHg = chNow == Channel.LeadII;
+        bool isK = Channels.IsK800(chNow);
+        if (isK && chNow > Channel.K800Low) chNow = Channel.K800Low;
         if (chNow != lastCh || p.Bright != lastBright)
         {
-            if (isHg)
+            if (isK)
+            {
+                // HIGH <-> LOW is only a different jack: the amp keeps running
+                if (!Channels.IsK800(lastCh)) { k800.Reset(); kPa.Reset(); kHp.Reset(); x2.Reset(); }
+            }
+            else if (isHg)
             {
                 if (lastCh != Channel.LeadII) { hg.Reset(); pa.Reset(); hgHp.Reset(); x2.Reset(); }
             }
@@ -187,6 +222,12 @@ public sealed class AmpEngine
             pa.Set(p.Presence.Value, p.Depth.Value);
             hgTone.Set(p.Treble.Value, p.Middle.Value, p.Bass.Value);
         }
+        if (isK)
+        {
+            k800.Set(p.Gain.Value, chNow == Channel.K800Low, p.Bright, buf.Length, SampleRate);
+            kPa.Set(p.Presence.Value, K800Depth);
+            kTone.Set(p.Treble.Value, p.Middle.Value, p.Bass.Value);
+        }
         tone.Set(p.Treble.Value, p.Middle.Value, p.Bass.Value);
         if (p.Presence.Value != lastPres || p.Depth.Value != lastRes)
         {
@@ -199,7 +240,7 @@ public sealed class AmpEngine
         double g = p.Gain.Value;
         double gainDb = lastCh switch { Channel.Clean => -10 + 30 * g, Channel.Crunch => -6 + 34 * g, _ => 34 * g };
         // DI level (~0.1-0.3 peak) -> grid volts scale; LEAD II takes real volts at its input jack
-        double tGain = isHg ? HiGain.InputVolts : Db(gainDb) * 4.0;
+        double tGain = isHg || isK ? HiGain.InputVolts : Db(gainDb) * 4.0;
         double tMaster = Db(-16 + 26 * p.Master.Value); // power amp drive
         double chMakeup = lastCh == Channel.Clean ? 1.6 : 1.0;
         const double toneMakeup = 3.2;
@@ -209,12 +250,19 @@ public sealed class AmpEngine
         {
             sGain += smooth * (tGain - sGain);
             sMaster += smooth * (tMaster - sMaster);
+            kOperate += smooth * ((p.Standby ? 0.0 : 1.0) - kOperate);
             os.Up(buf[n], ob);
             for (int k = 0; k < Oversampler.Factor; k++)
             {
                 double v = ob[k];
                 for (int e = 0; e < osPedals.Length; e++) v = osPedals[e].Run(v);
                 v *= sGain;
+                if (isK)
+                {
+                    var (k0, k1) = x2.Up(v);
+                    ob[k] = x2.Down(KSample(k0), KSample(k1)) * kOperate;
+                    continue;
+                }
                 if (isHg)
                 {
                     // the whole amp at twice the rate of the region around it
@@ -243,6 +291,14 @@ public sealed class AmpEngine
             }
             buf[n] = (float)os.Down(ob);
         }
+    }
+
+    /// <summary>One K-800 sample at its 8x rate: preamp, tone stack, power amp.</summary>
+    double KSample(double w)
+    {
+        double t = k800.Process(w) * kPa.Rail;
+        t = kTone.Process(t) * K800ToneMakeup;
+        return kPa.Process(kHp.Process(t) * sMaster);
     }
 
     /// <summary>One LEAD II sample at its 8x rate: preamp, tone stack, power amp.</summary>

@@ -204,6 +204,9 @@ sealed class KnobWidget : Widget
     /// <summary>The page bakes this knob's shadow into its background layer (SoftShadows), so draw none.</summary>
     public bool ShadowBaked;
     public bool Ticks; public Color TickColor = Color.FromArgb(26, 26, 29);
+    /// <summary>Where the pointer starts and ends along the radius, and its width, as fractions of the knob's
+    /// diameter. With no Img the knob is part of the page's background and only the pointer is drawn.</summary>
+    public float PointerFrom = 0.1f, PointerTo = 0.44f, PointerWidth = 0.035f;
     PointF start; float startVal; bool dragging;
 
     public KnobWidget(Param p, Image img) { P = p; Img = img; }
@@ -228,11 +231,11 @@ sealed class KnobWidget : Widget
         if (!ShadowBaked)
             using (var sh = new SolidBrush(Color.FromArgb(110, 0, 0, 0)))
                 g.FillEllipse(sh, b.X + b.Width * 0.04f, b.Y + b.Height * 0.09f, b.Width, b.Height);
-        g.DrawImage(Img, b);
+        if (Img != null) g.DrawImage(Img, b);
         double ang = (-150 + 300 * P.Value - 90) * Math.PI / 180;
-        float p0 = b.Width * 0.1f, p1 = b.Width * 0.44f;
+        float p0 = b.Width * PointerFrom, p1 = b.Width * PointerTo;
         float x0 = cx + (float)Math.Cos(ang) * p0, y0 = cy + (float)Math.Sin(ang) * p0, x1 = cx + (float)Math.Cos(ang) * p1, y1 = cy + (float)Math.Sin(ang) * p1;
-        float w = Math.Max(1.6f, b.Width * 0.035f);
+        float w = Math.Max(1.6f, b.Width * PointerWidth);
         using (var pen = new Pen(Color.FromArgb(150, 0, 0, 0), w + 2.5f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawLine(pen, x0, y0, x1, y1);
         using (var pen = new Pen(Pointer, w) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawLine(pen, x0, y0, x1, y1);
 

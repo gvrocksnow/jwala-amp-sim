@@ -37,11 +37,196 @@ sealed class AmpPanel : WidgetSurface
     static readonly string[] KnobNames = { "GAIN", "BASS", "MID", "TREBLE", "PRESENCE", "DEPTH", "MASTER" };
     /// <summary>The same knobs on the ACOUSTIC channel (see Dsp/Acoustic.cs).</summary>
     static readonly string[] AcousticKnobNames = { "BODY", "BASS", "MID", "TREBLE", "AIR", "RESO", "LEVEL" };
-    static readonly string[] Channels = { "CLEAN", "CRUNCH", "LEAD", "ACOUSTIC", "LEAD II" };
     /// <summary>The acoustic channel's switches (see Dsp/Acoustic.cs), as printed under their LEDs.</summary>
     static readonly string[] AcousticSwitches = { "DECAY", "ATTACK", "DYNAMIC" };
 
+    // ---- KESTREL K-800 (a port of the Rust amp page's kestrel_page)
+    // The faceplate is the concept render itself (tools/gen_kestrel_panel.py, cut by tools/cut_kestrel.py), with every
+    // knob, jack, toggle and the jewel as drawn; the page only adds what moves. Positions are fractions of
+    // kestrel_head.png, as printed by tools/cut_kestrel.py.
+    /// <summary>PRESENCE BASS MIDDLE TREBLE MASTER PREAMP VOLUME.</summary>
+    static readonly float[] KKnobX = { 0.2912f, 0.3587f, 0.4243f, 0.4910f, 0.5550f, 0.6188f, 0.6804f };
+    const float KKnobY = 0.7142f, KKnobD = 0.0521f;
+    static readonly PointF KJackHigh = new(0.0991f, 0.7302f), KBright = new(0.1623f, 0.7290f), KJackLow = new(0.2239f, 0.7370f),
+        KStandby = new(0.7376f, 0.7540f), KPower = new(0.8077f, 0.7324f), KJewel = new(0.8862f, 0.7052f);
+    /// <summary>Patches of the render with the switch in its other position (both toggles down, jewel unlit).</summary>
+    static readonly float[] KStandbyPatch = { 0.7129f, 0.6361f, 0.7629f, 0.8243f }, KPowerPatch = { 0.7803f, 0.6723f, 0.8351f, 0.7925f },
+        KJewelPatch = { 0.8599f, 0.6485f, 0.9125f, 0.7619f };
+    /// <summary>Jack bore diameter, and the head's width relative to the Jwala head's (it is a taller box).</summary>
+    const float KJackD = 0.0135f, KWidth = 0.9f;
+    /// <summary>The last channel used on each head, restored when the head switch goes back to it.</summary>
+    Channel jwalaChannel = Channel.Crunch, k800Channel = Channel.K800High;
+
+    bool K800 => Channels.IsK800(m.Amp.Channel);
+
     public AmpPanel(RigModel m) { this.m = m; BackColor = Slate; }
+
+    PointF KAt(PointF f) => new(head.X + head.Width * f.X, head.Y + head.Height * f.Y);
+    RectangleF KPatch(float[] b) => new(head.X + head.Width * b[0], head.Y + head.Height * b[1], head.Width * (b[2] - b[0]), head.Height * (b[3] - b[1]));
+    static readonly Color Ring = Color.FromArgb(110, 255, 255, 255);
+    static void HoverRing(Graphics g, PointF c, float d)
+    {
+        using var pen = new Pen(Ring, 1.4f);
+        g.DrawEllipse(pen, Centered(c, d, d));
+    }
+
+    /// <summary>The two heads, as a two-way switch at the top right of the page.</summary>
+    void ArrangeHeadSwitch(Rectangle r)
+    {
+        const float bw = 118, bh = 26;
+        float x = r.Right - 30 - 2 * bw - 6;
+        W.Add(new ButtonWidget { Bounds = new RectangleF(x, r.Y + 18, bw, bh), Text = "JWALA", FontSize = 9, Active = () => !K800, Click = (_, _) => SwitchHead(false) });
+        W.Add(new ButtonWidget { Bounds = new RectangleF(x + bw + 6, r.Y + 18, bw, bh), Text = "KESTREL K-800", FontSize = 9, Active = () => K800, Click = (_, _) => SwitchHead(true) });
+    }
+
+    void SwitchHead(bool k800)
+    {
+        if (k800 == K800) return;
+        // remember where this head was, go back to where the other one was
+        if (K800) k800Channel = m.Amp.Channel; else jwalaChannel = m.Amp.Channel;
+        m.Amp.Channel = k800 ? k800Channel : jwalaChannel;
+        Relayout();
+    }
+
+    void ArrangeKestrel(Rectangle r)
+    {
+        var headImg = Assets.Image("kestrel_head.png");
+        var cabImg = Assets.Image("amp_cab.png");
+        float hw = Math.Max(600, Math.Min(1400, (r.Width - 100) / CabW));
+        float kw = hw * KWidth;
+        head = new RectangleF(r.X + (r.Width - kw) / 2, r.Y + 96, kw, kw * headImg.Height / headImg.Width);
+        float cw = hw * CabW;
+        cab = new RectangleF(r.X + (r.Width - cw) / 2, head.Bottom - head.Height * 0.004f, cw, cw * cabImg.Height / cabImg.Width);
+
+        // the knobs are the render's own; a pointer shows where each is set. VOLUME is the rig's OUTPUT level.
+        float kd = kw * KKnobD;
+        var knobs = new[] { m.Amp.Presence, m.Amp.Bass, m.Amp.Middle, m.Amp.Treble, m.Amp.Master, m.Amp.Gain, m.Amp.Output };
+        for (int i = 0; i < knobs.Length; i++)
+            W.Add(new KnobWidget(knobs[i], null) { Bounds = Centered(KAt(new PointF(KKnobX[i], KKnobY)), kd, kd), ShadowBaked = true, PointerFrom = 0.12f, PointerTo = 0.47f, PointerWidth = 0.045f });
+
+        // input jacks: the selected one has the guitar's plug in it
+        float jd = kw * KJackD;
+        foreach (var (pos, ch) in new[] { (KJackHigh, Channel.K800High), (KJackLow, Channel.K800Low) })
+        {
+            var c = KAt(pos);
+            W.Add(new CustomWidget
+            {
+                Bounds = Centered(c, jd * 2.6f, jd * 2.6f),
+                OnPaint = (g, _, hot, _) =>
+                {
+                    if (m.Amp.Channel == ch)
+                    {
+                        // a chrome sleeve filling the bore, the plug's black barrel inside it
+                        var jr = Centered(c, jd * 1.3f, jd * 1.3f);
+                        using (var sh = new SolidBrush(Color.FromArgb(120, 0, 0, 0))) g.FillEllipse(sh, RectangleF.Inflate(jr, jd * 0.12f, jd * 0.12f));
+                        using (var sl = new LinearGradientBrush(jr, Color.FromArgb(236, 236, 234), Color.FromArgb(112, 112, 116), 90f)) g.FillEllipse(sl, jr);
+                        var br = RectangleF.Inflate(jr, -jd * 0.28f, -jd * 0.28f);
+                        using (var bb = new LinearGradientBrush(br, Color.FromArgb(78, 78, 82), Color.FromArgb(10, 10, 12), 90f)) g.FillEllipse(bb, br);
+                    }
+                    if (hot) HoverRing(g, c, jd * 2.6f);
+                },
+                OnDown = (_, _) => m.Amp.Channel = ch,
+            });
+        }
+
+        // BRIGHT: the mini toggle's lever, up when on
+        {
+            var c = KAt(KBright);
+            W.Add(new CustomWidget
+            {
+                Bounds = Centered(c, jd * 2.6f, jd * 2.6f),
+                OnPaint = (g, _, hot, _) =>
+                {
+                    float lw = jd * 0.32f, ll = jd * 0.95f;
+                    var lever = m.Amp.Bright ? new RectangleF(c.X - lw / 2, c.Y - ll, lw, ll) : new RectangleF(c.X - lw / 2, c.Y, lw, ll);
+                    using (var sh = Gfx.Round(RectangleF.Inflate(lever, 1, 1), lw * 0.6f))
+                    using (var shb = new SolidBrush(Color.FromArgb(120, 0, 0, 0))) g.FillPath(shb, sh);
+                    using (var lp = Gfx.Round(lever, lw * 0.5f))
+                    using (var lb = new LinearGradientBrush(RectangleF.Inflate(lever, 0, 1), Color.FromArgb(246, 246, 244), Color.FromArgb(128, 128, 132), 90f)) g.FillPath(lb, lp);
+                    using (var hb = new SolidBrush(Color.FromArgb(150, 150, 154))) g.FillEllipse(hb, Centered(c, lw * 1.5f, lw * 1.5f));
+                    if (hot) HoverRing(g, c, jd * 2.6f);
+                },
+                OnDown = (_, _) => m.Amp.Bright = !m.Amp.Bright,
+            });
+        }
+
+        // STANDBY (the big black toggle): the render has it up, the patch down
+        var sb = KPatch(KStandbyPatch);
+        W.Add(new CustomWidget
+        {
+            Bounds = sb,
+            OnPaint = (g, b, hot, _) =>
+            {
+                if (m.Amp.Standby) g.DrawImage(Assets.Image("kestrel_standby_off.png"), b);
+                if (hot) HoverRing(g, KAt(KStandby), b.Width * 0.9f);
+            },
+            OnDown = (_, _) => m.Amp.Standby = !m.Amp.Standby,
+        });
+
+        // POWER (the chrome toggle) and the jewel: the audio switch
+        var pw = KPatch(KPowerPatch);
+        var jw = KPatch(KJewelPatch);
+        power = RectangleF.Union(pw, jw);
+        W.Add(new CustomWidget
+        {
+            Bounds = power,
+            Hit = pw,
+            OnPaint = (g, _, hot, _) =>
+            {
+                if (!PowerOn())
+                {
+                    g.DrawImage(Assets.Image("kestrel_power_off.png"), pw);
+                    g.DrawImage(Assets.Image("kestrel_jewel_off.png"), jw);
+                }
+                else
+                {
+                    var jc = KAt(KJewel);
+                    var gr = Centered(jc, kw * 0.05f, kw * 0.05f);
+                    using var gp = new GraphicsPath();
+                    gp.AddEllipse(gr);
+                    using var pb = new PathGradientBrush(gp) { CenterColor = Color.FromArgb(90, 255, 40, 30), SurroundColors = new[] { Color.FromArgb(0, 255, 40, 30) }, FocusScales = new PointF(0.15f, 0.15f) };
+                    g.FillEllipse(pb, gr);
+                }
+                if (hot) HoverRing(g, KAt(KPower), pw.Width * 0.9f);
+            },
+            OnDown = (_, _) => PowerClicked?.Invoke(),
+        });
+        W.Add(new CustomWidget { Bounds = jw, OnPaint = (_, _, _, _) => { }, OnDown = (_, _) => PowerClicked?.Invoke() });
+    }
+
+    /// <summary>"HEAD" beside the head switch.</summary>
+    static void HeadLabel(Graphics g, Rectangle r)
+    {
+        const float bw = 118, bh = 26;
+        float x = r.Right - 30 - 2 * bw - 6;
+        using var hf = Fonts.Get("Segoe UI", 8f, FontStyle.Bold);
+        using var hb = new SolidBrush(Gfx.Dim);
+        g.DrawString("HEAD", hf, hb, new RectangleF(x - 60, r.Y + 18, 52, bh), Gfx.Format(StringAlignment.Far, StringAlignment.Center, true));
+    }
+
+    void PaintKestrelStatic(Graphics g)
+    {
+        var r = View;
+        using (var bg = new SolidBrush(Slate)) g.FillRectangle(bg, r);
+        using (var tf = Fonts.Get("Segoe UI Semibold", 15f))
+        using (var tb = new SolidBrush(Color.FromArgb(240, 242, 245)))
+            g.DrawString("AMPLIFIER", tf, tb, 30, 20, Gfx.Typo);
+        using (var sf = Fonts.Get("Segoe UI", 9f))
+        using (var sbr = new SolidBrush(Color.FromArgb(150, 205, 210, 220)))
+            g.DrawString("KESTREL K-800: a 100 W single-channel master-volume lead head — click a jack for the HIGH or LOW input, drag knobs (Shift = fine, double-click = reset)", sf, sbr, 33, 52, Gfx.Typo);
+        HeadLabel(g, r);
+        var headImg = Assets.Image("kestrel_head.png");
+        var cabImg = Assets.Image("amp_cab.png");
+        float u = head.Width / 1.6f;
+        SoftShadows.Cast(g, r.Size, og => { og.DrawImage(cabImg, cab); og.DrawImage(headImg, head); }, null, new[]
+        {
+            new SoftShadows.Term(u * 0.012f, u * 0.006f, u * 0.01f, 0.6f),
+            new SoftShadows.Term(u * 0.07f, u * 0.035f, u * 0.05f, 0.5f),
+            new SoftShadows.Term(u * 0.16f, u * 0.08f, u * 0.16f, 0.4f),
+        });
+        g.DrawImage(cabImg, cab);
+        g.DrawImage(headImg, head);
+    }
 
     PointF At(float fx, float fy) => new(head.X + head.Width * fx, head.Y + head.Height * fy);
     static RectangleF Centered(PointF c, float w, float h) => new(c.X - w / 2, c.Y - h / 2, w, h);
@@ -50,6 +235,8 @@ sealed class AmpPanel : WidgetSurface
 
     protected override void Arrange(Rectangle r)
     {
+        ArrangeHeadSwitch(r);
+        if (K800) { ArrangeKestrel(r); return; }
         var headImg = Assets.Image("amp_head.png");
         var cabImg = Assets.Image("amp_cab.png");
         // the head as wide as fits (the cab is 15% wider), leaving room for the title above
@@ -168,6 +355,7 @@ sealed class AmpPanel : WidgetSurface
 
     protected override void PaintStatic(Graphics g)
     {
+        if (K800) { PaintKestrelStatic(g); return; }
         var r = View;
         using (var bg = new SolidBrush(Slate)) g.FillRectangle(bg, r);
         using (var tf = Fonts.Get("Segoe UI Semibold", 15f))
@@ -176,6 +364,7 @@ sealed class AmpPanel : WidgetSurface
         using (var sf = Fonts.Get("Segoe UI", 9f))
         using (var sb = new SolidBrush(Color.FromArgb(150, 205, 210, 220)))
             g.DrawString("Four tube channels plus an acoustic-guitar simulator — click a channel LED to switch, drag knobs (Shift = fine, double-click = reset)", sf, sb, 33, 52, Gfx.Typo);
+        HeadLabel(g, r);
 
         // soft shadows like the pedal pages: the stack on the slate, then the knobs and LEDs on the faceplate
         var headImg = Assets.Image("amp_head.png");
@@ -217,7 +406,7 @@ sealed class AmpPanel : WidgetSurface
         for (int i = 0; i < ChX.Length; i++)
         {
             var c = At(ChX[i], RowY);
-            g.DrawString(Channels[ChOrder[i]], small, ink, new RectangleF(c.X - 40, c.Y + ld * 0.8f, 80, lf * 2), Gfx.CenterNoWrap);
+            g.DrawString(Jwala.Dsp.Channels.Names[ChOrder[i]], small, ink, new RectangleF(c.X - 40, c.Y + ld * 0.8f, 80, lf * 2), Gfx.CenterNoWrap);
         }
         float c0 = At(ChX[0], RowY).X, c3 = At(ChX[4], RowY).X;
         g.DrawString("CHANNEL", font, ink, new RectangleF(c0, labelY, c3 - c0, lf * 2), Gfx.CenterNoWrap);

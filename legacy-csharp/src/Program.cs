@@ -34,7 +34,9 @@ static class Program
         using var f = new MainForm(autoStart: false) { StartPosition = FormStartPosition.Manual, Location = new System.Drawing.Point(-3000, 0) };
         if (size != null && size.Split('x') is [var sw, var sh]) f.ClientSize = new System.Drawing.Size(int.Parse(sw), int.Parse(sh));
         f.Show(); Application.DoEvents();
-        if (page == "tuner") f.OpenTunerForScreenshot(); else if (page != null) f.ShowPage(page);
+        if (page == "tuner") f.OpenTunerForScreenshot();
+        else if (page == "kestrel") f.ShowKestrelForScreenshot();
+        else if (page != null) f.ShowPage(page);
         Application.DoEvents();
         using var bmp = new System.Drawing.Bitmap(f.Width, f.Height);
         f.DrawToBitmap(bmp, new System.Drawing.Rectangle(0, 0, f.Width, f.Height));

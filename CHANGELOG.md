@@ -4,6 +4,23 @@ All notable changes to Jwala are recorded here, newest first.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-28
+
+### Added
+- **KESTREL K-800 amp head (Rust and C#):** a second head on the amp page, chosen with the new **HEAD** switch at the top right (JWALA / KESTREL K-800; each head remembers its own channel). A 100 W single-channel master-volume lead head in the 2203 circuit family, modelled at circuit level at 8x oversampling: a 2.7k / 0.68 µF first 12AX7 stage, the 470k + 470 pF treble peaker and 1 nF bright cap on the 1M PREAMP pot (a big treble lift at low PREAMP that fades as it comes up), a cold-clipper stage (unbypassed 10k cathode) for the asymmetric, 2nd-harmonic crunch, an 820R third stage, a DC-coupled cathode follower that cuts off on one side, and the JCM800 tone stack.
+- **K-800 controls:** **HIGH** and **LOW** input jacks (its channels: click one to plug in; LOW is 6 dB down), a **BRIGHT** mini toggle, PRESENCE, BASS, MIDDLE, TREBLE, MASTER, PREAMP and VOLUME (the rig's OUTPUT), a **STANDBY** toggle that mutes the head with a short fade (new parameter `amp.STANDBY`, saved with presets and host-automatable), and a **POWER** toggle and jewel lamp (audio on/off). Its channels are `amp.CHANNEL` 5 and 6, so existing presets keep their channel numbers.
+- **EL34 power amp voicing (K-800):** warmer-biased pentodes with a short grid base, so it breaks up about 3 dB earlier than LEAD II's power amp and more gradually (a softer plate knee); only a few dB of feedback, so the 4x12's low resonance and upper-mid rise come through (+3.7 dB at 90 Hz and +5.2 dB at 3 kHz over 500 Hz, against +1.0 and +3.5 for LEAD II); a transformer that rolls off from 8 kHz; a stiff solid-state supply; PRESENCE in the feedback loop.
+- **K-800 faceplate:** the concept render itself (every knob, jack, toggle and the jewel as drawn), with pointers on the knobs, a plug in the selected jack, the BRIGHT lever, and the toggles' down positions and the unlit jewel cut from the same art.
+- **Factory presets:** **K-800 Crunch** and **K-800 Boosted Lead** (GREEN DRIVE as a clean boost).
+- **C# dev aid:** `Jwala.exe --screenshot out.png kestrel` shows the amp page with the K-800 selected.
+
+### Changed
+- **Power amp (Rust and C#):** its part values now come from a voicing (`power_amp::LEAD_II` / `EL34`, C# `Voicing.LeadII` / `EL34`). LEAD II's values are unchanged, so it sounds exactly as before.
+- **Cab page art (Rust and C#):** the 4x12, 2x12 and 1x12 baffles are smooth black plastic instead of woven grille cloth, and the speaker frames no longer have chrome screws. The plastic is done in the image and keeps the cloth's light; the frames are then cleaned with Qwen Image 2.1 edits of each speaker, of which only the frame ring is pasted back, so the cones, surrounds, piping and tolex are the original pixels.
+
+### Version
+- Bumped to 0.4.0 in `rust/Cargo.toml` and `legacy-csharp/src/Jwala.csproj`.
+
 ## [0.3.4] - 2026-11-20
 
 ### Added

@@ -56,9 +56,9 @@ public sealed class HiGain
     /// <param name="Ck">Cathode bypass cap.</param><param name="Ro">Source impedance.</param><param name="Cc">Coupling cap (0 = direct).</param>
     /// <param name="Rs">Series resistor.</param><param name="Rg">Shunt to ground.</param><param name="Rgs">Grid stopper.</param>
     /// <param name="Cm">Grid-to-ground (Miller) capacitance.</param><param name="PlateLp">Low-pass on the plate (a plate bypass cap), Hz; 0 = none.</param>
-    readonly record struct Circuit(double Vb, double Rp, double Rk, double Ck, double Ro, double Cc, double Rs, double Rg, double Rgs, double Cm, double PlateLp);
+    internal readonly record struct Circuit(double Vb, double Rp, double Rk, double Ck, double Ro, double Cc, double Rs, double Rg, double Rgs, double Cm, double PlateLp);
 
-    sealed class Stage
+    internal sealed class Stage
     {
         readonly Circuit c;
         // Backward-Euler companions: cathode network resistance, Ck/T, T/Cc, Cm/T.

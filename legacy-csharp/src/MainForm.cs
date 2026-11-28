@@ -159,6 +159,8 @@ public sealed class MainForm : Form
     }
 
     public void OpenTunerForScreenshot() => SetTuner(true);
+    /// <summary>Dev aid: the amp page with the KESTREL K-800 head (HIGH input) selected.</summary>
+    public void ShowKestrelForScreenshot() { model.Amp.Channel = Jwala.Dsp.Channel.K800High; ShowPage(1); }
 
     public void ShowPage(string name) => ShowPage(name.ToLowerInvariant() switch { "pedals" => 0, "amp" => 1, "cab" => 2, "eq" => 3, "effects" => 4, _ => 1 });
 

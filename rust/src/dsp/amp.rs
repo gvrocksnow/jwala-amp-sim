@@ -2,14 +2,17 @@
 //! (drives/fuzz) run inside the same oversampled region so they don't alias either.
 //! Channel 3 (ACOUSTIC) swaps the tube stages for the acoustic-guitar simulator; channel 4
 //! (LEAD II) swaps the preamp stages for the circuit-level one in `amp_hg` and the power stage
-//! for the one in `power_amp`, with its own tone stack values, all at 8x.
+//! for the one in `power_amp`, with its own tone stack values, all at 8x. Channels 5 and 6 are the
+//! KESTREL K-800 head's HIGH and LOW inputs: its own circuit-level preamp (`amp_k800`), the
+//! JCM800 tone stack and its own power amp, also at 8x.
 
 use super::acoustic::AcousticSim;
 use super::amp_hg::{self, HiGain};
+use super::amp_k800::K800;
 use super::filters::{Biquad, OnePole, ToneStack};
 use super::oversampler::{Doubler, Oversampler, FACTOR};
 use super::pedals::Stomp;
-use super::power_amp::PowerAmp;
+use super::power_amp::{self, PowerAmp};
 use super::state::AmpState;
 
 fn db(db: f64) -> f64 {
@@ -93,14 +96,35 @@ pub struct AmpEngine {
     /// LEAD II's tone stack and power amp input high-pass, at its 8x rate.
     hg_tone: ToneStack,
     hg_hp: Biquad,
-    /// The 2x stage that takes LEAD II from the 4x region up to 8x and back.
+    /// The 2x stage that takes LEAD II (or the K-800) from the 4x region up to 8x and back.
     x2: Doubler,
+    /// The KESTREL K-800: preamp, tone stack, power amp input high-pass and power amp, at 8x.
+    k800: K800,
+    k_tone: ToneStack,
+    k_hp: Biquad,
+    k_pa: PowerAmp,
+    /// The K-800's output, ramped down while STANDBY is on.
+    k_operate: f64,
 }
 
 /// The LEAD II channel (`spec::HIGAIN`).
 const HIGAIN: u8 = 4;
 /// Level out of LEAD II's tone stack into its power amp.
 const HG_TONE_MAKEUP: f64 = 3.2;
+/// The K-800's HIGH input (LOW is the next channel).
+const K800_HIGH: u8 = 5;
+/// Level out of the K-800's tone stack into its power amp.
+const K800_TONE_MAKEUP: f64 = 4.0;
+/// The K-800 has no DEPTH control: its EL34 power amp's light feedback already lets the 4x12's
+/// low resonance through.
+const K800_DEPTH: f64 = 0.0;
+
+/// The power amp input's coupling high-pass, at the 8x rate.
+fn hg_hp_k(fs: f64) -> Biquad {
+    let mut b = Biquad::default();
+    b.high_pass(fs, 35.0, 0.7);
+    b
+}
 
 impl AmpEngine {
     pub fn new(sample_rate: f64, max_block: usize) -> Self {
@@ -137,6 +161,11 @@ impl AmpEngine {
             hg_tone: ToneStack::with_parts(fs_os * 2.0, ToneStack::SLO),
             hg_hp,
             x2: Doubler::new(),
+            k800: K800::new(fs_os * 2.0),
+            k_tone: ToneStack::with_parts(fs_os * 2.0, ToneStack::JCM800),
+            k_hp: hg_hp_k(fs_os * 2.0),
+            k_pa: PowerAmp::with_voicing(fs_os * 2.0, power_amp::EL34),
+            k_operate: 1.0,
         }
     }
 
@@ -192,9 +221,18 @@ impl AmpEngine {
             return;
         }
         let hg = p.channel == HIGAIN;
-        let ch = if hg { HIGAIN } else { p.channel.min(2) };
+        let k = p.channel >= K800_HIGH;
+        let ch = if hg || k { p.channel.min(K800_HIGH + 1) } else { p.channel.min(2) };
         if ch as i32 != self.last_ch || p.bright != self.last_bright {
-            if hg {
+            if k {
+                // HIGH <-> LOW is only a different jack: the amp keeps running
+                if self.last_ch < K800_HIGH as i32 {
+                    self.k800.reset();
+                    self.k_pa.reset();
+                    self.k_hp.reset();
+                    self.x2 = Doubler::new();
+                }
+            } else if hg {
                 if self.last_ch != HIGAIN as i32 {
                     self.hg.reset();
                     self.pa.reset();
@@ -214,6 +252,11 @@ impl AmpEngine {
             self.pa.set(p.presence as f64, p.depth as f64);
             self.hg_tone.set(p.treble as f64, p.middle as f64, p.bass as f64);
         }
+        if k {
+            self.k800.set(p.gain as f64, ch == K800_HIGH + 1, p.bright, buf.len(), self.fs_os / FACTOR as f64);
+            self.k_pa.set(p.presence as f64, K800_DEPTH);
+            self.k_tone.set(p.treble as f64, p.middle as f64, p.bass as f64);
+        }
         self.tone.set(p.treble as f64, p.middle as f64, p.bass as f64);
         if p.presence as f64 != self.last_pres || p.depth as f64 != self.last_res {
             self.last_pres = p.presence as f64;
@@ -229,7 +272,7 @@ impl AmpEngine {
             _ => 34.0 * g,
         };
         // DI level (~0.1-0.3 peak) -> grid volts scale; LEAD II takes real volts at its input jack
-        let t_gain = if hg { amp_hg::INPUT_VOLTS } else { db(gain_db) * 4.0 };
+        let t_gain = if hg || k { amp_hg::INPUT_VOLTS } else { db(gain_db) * 4.0 };
         let t_master = db(-16.0 + 26.0 * p.master as f64); // power amp drive
         let ch_makeup = if ch == 0 { 1.6 } else { 1.0 };
         const TONE_MAKEUP: f64 = 3.2;
@@ -238,6 +281,7 @@ impl AmpEngine {
         for s in buf.iter_mut() {
             self.s_gain += self.smooth * (t_gain - self.s_gain);
             self.s_master += self.smooth * (t_master - self.s_master);
+            self.k_operate += self.smooth * ((if p.standby { 0.0 } else { 1.0 }) - self.k_operate);
             self.os.up(*s as f64, &mut ob);
             for o in ob.iter_mut() {
                 let mut v = *o;
@@ -245,6 +289,16 @@ impl AmpEngine {
                     v = e.run(v, *on);
                 }
                 v *= self.s_gain;
+                if k {
+                    let mut pair = self.x2.up(v);
+                    for w in pair.iter_mut() {
+                        let t = self.k800.process(*w) * self.k_pa.rail();
+                        let t = self.k_tone.process(t) * K800_TONE_MAKEUP;
+                        *w = self.k_pa.process(self.k_hp.process(t) * self.s_master);
+                    }
+                    *o = self.x2.down(pair[0], pair[1]) * self.k_operate;
+                    continue;
+                }
                 if hg {
                     // the whole amp at twice the rate of the region around it
                     let mut pair = self.x2.up(v);
