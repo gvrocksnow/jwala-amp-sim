@@ -16,7 +16,7 @@ All notable changes to Jwala are recorded here, newest first.
 
 ### Changed
 - **Power amp (Rust and C#):** its part values now come from a voicing (`power_amp::LEAD_II` / `EL34`, C# `Voicing.LeadII` / `EL34`). LEAD II's values are unchanged, so it sounds exactly as before.
-- **Cab page art (Rust and C#):** the 4x12, 2x12 and 1x12 baffles are smooth black plastic instead of woven grille cloth, and the speaker frames no longer have chrome screws. The plastic is done in the image and keeps the cloth's light; the frames are then cleaned with Qwen Image 2.1 edits of each speaker, of which only the frame ring is pasted back, so the cones, surrounds, piping and tolex are the original pixels.
+- **Cab page art (Rust and C#):** the 4x12, 2x12 and 1x12 baffles are smooth black plastic instead of woven grille cloth, and the speaker frames no longer have chrome screws. The plastic is done in the image with smooth, even light, so the speaker frames sit almost flush with only a thin contact shade, and the cabinet's outer frame casts a soft shadow onto it; the frames are then cleaned with Qwen Image 2.1 edits of each speaker, of which only the frame ring is pasted back, so the cones, surrounds, piping and tolex are the original pixels.
 
 ### Version
 - Bumped to 0.4.0 in `rust/Cargo.toml` and `legacy-csharp/src/Jwala.csproj`.
