@@ -240,7 +240,8 @@ sealed class AmpPanel : WidgetSurface
                     }
                     if (hot) HoverRing(g, c, jd * 2.6f);
                 },
-                OnDown = (_, _) => m.Amp.Channel = ch,
+                // the plug moves from the other jack: repaint the page, not just this jack
+                OnDown = (_, s) => { m.Amp.Channel = ch; s.Invalidate(); },
             });
         }
 
