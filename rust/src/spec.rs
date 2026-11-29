@@ -101,13 +101,30 @@ pub const ACOUSTIC: i32 = 3;
 /// after ACOUSTIC so saved presets keep their channel numbers.
 pub const HIGAIN: i32 = 4;
 /// The KESTREL K-800 head (see `dsp::amp_k800`), a second amp on the amp page. Its HIGH and LOW
-/// input jacks are its channels; they come after the Jwala head's so saved presets keep theirs.
+/// input jacks are its channels; they come after the Onyx head's so saved presets keep theirs.
 pub const K800_HIGH: i32 = 5;
 pub const K800_LOW: i32 = 6;
 
 /// Whether `channel` is one of the KESTREL K-800's.
 pub fn is_k800(channel: i32) -> bool {
     channel >= K800_HIGH
+}
+
+/// The amp page's heads, in the HEAD dropdown's order.
+pub const HEAD_ONYX: usize = 0;
+pub const HEAD_K800: usize = 1;
+/// The WREN acoustic head: the ACOUSTIC channel, split out of the Onyx head into a head of its own.
+pub const HEAD_WREN: usize = 2;
+
+/// The head that plays `channel`.
+pub fn head_of(channel: i32) -> usize {
+    if is_k800(channel) {
+        HEAD_K800
+    } else if channel == ACOUSTIC {
+        HEAD_WREN
+    } else {
+        HEAD_ONYX
+    }
 }
 
 /// The K-800's faceplate knobs, left to right, as `AMP_KNOBS` indices with their labels. It has no

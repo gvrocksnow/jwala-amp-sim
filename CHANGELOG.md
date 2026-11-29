@@ -4,9 +4,16 @@ All notable changes to Jwala are recorded here, newest first.
 
 ## [Unreleased]
 
+### Added
+- **WREN acoustic head (Rust and C#):** the ACOUSTIC channel now has a head of its own, the third entry in the **HEAD** dropdown. It has a light ash wood cabinet (only the leather handle shows above the front edge), a fine grey mesh grille and a chrome script logo, with seven textured wood knobs (BODY, BASS, MID, TREBLE, AIR, RESO, LEVEL), chrome mini toggles for **DECAY**, **ATTACK**, **DYNAMIC** and **BRIGHT**, and a bright blue **POWER** lamp with a halo. The sound is unchanged: it is still channel 3, so saved presets load as before.
+- **WREN cabinet (Rust and C#):** the WREN head stands on a matching cabinet instead of the black one: light ash wood, brass corners, cream piping, rubber feet and the head's own grille cloth.
+- **C# dev aid:** `Jwala.exe --screenshot out.png wren` shows the amp page with the WREN head.
+
 ### Changed
+- **ONYX (Rust and C#):** the original amp head, until now called JWALA in the **HEAD** dropdown, is now **ONYX**; Jwala remains the app's name.
+- **ONYX head (Rust and C#):** the ACOUSTIC LED and the DECAY / ATTACK / DYNAMIC switches have moved to the WREN; the panel now has four channel LEDs, and the knobs are spread out over the freed space.
 - **HEAD dropdown (Rust and C#):** the amp page's head switch is now a dropdown at the top right, showing the current head's thumbnail and name and opening into a list of every head with a larger thumbnail and a one-line description. A click outside it or **Esc** closes it.
-- **K-800 head art (Rust and C#):** the top of the box no longer shows above the front edge; only the handle stands on it, like the Jwala head's.
+- **K-800 head art (Rust and C#):** the top of the box no longer shows above the front edge; only the handle stands on it, like the ONYX head's.
 - **C# dev aid:** `Jwala.exe --screenshot out.png headmenu` shows the amp page with the HEAD dropdown open.
 
 ## [0.4.0] - 2026-11-28

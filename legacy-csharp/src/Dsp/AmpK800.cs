@@ -24,7 +24,7 @@ namespace Jwala.Dsp;
 /// - The tone stack (ToneStack.JCM800), MASTER, and the EL34 power amp (in AmpEngine).
 ///
 /// The panel's BRIGHT mini toggle adds a treble lift after the first stage (+5 dB above about
-/// 2.2 kHz), as on the Jwala head.
+/// 2.2 kHz), as on the Onyx head.
 /// </summary>
 public sealed class K800
 {

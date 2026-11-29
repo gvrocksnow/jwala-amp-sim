@@ -104,14 +104,14 @@ pub enum Hit {
     Save,
     Tuner,
     Channel(u8),
-    /// A head in the amp page's HEAD dropdown: 0 Jwala, 1 KESTREL K-800.
+    /// A head in the amp page's HEAD dropdown (`spec::HEAD_*`): 0 Onyx, 1 KESTREL K-800, 2 WREN.
     AmpModel(u8),
     /// Opens/closes the amp page's HEAD dropdown.
     HeadMenu,
     Bright,
     /// The KESTREL K-800's STANDBY toggle.
     Standby,
-    /// The acoustic channel's DECAY / ATTACK / DYNAMIC switch.
+    /// The WREN (acoustic channel)'s DECAY / ATTACK / DYNAMIC switch.
     Acoustic(u8),
     CabOn,
     CabModel(u8),
@@ -226,7 +226,7 @@ pub struct App {
     pub page: usize,
     pub tuner_open: bool,
     /// The last channel used on each head, restored when the amp page switches back to it.
-    jwala_channel: i32,
+    onyx_channel: i32,
     k800_channel: i32,
     pub tuner: Tuner,
     pub needle: f64,
@@ -310,7 +310,7 @@ impl App {
             atlas: text::Atlas::default(),
             page: 0,
             tuner_open: false,
-            jwala_channel: 1,
+            onyx_channel: 1,
             k800_channel: crate::spec::K800_HIGH,
             tuner: Tuner::default(),
             needle: 0.0,
@@ -896,16 +896,22 @@ impl App {
             Hit::HeadMenu => self.head_menu = !self.head_menu,
             Hit::AmpModel(m) => {
                 self.head_menu = false;
+                use crate::spec::{head_of, ACOUSTIC, HEAD_ONYX, HEAD_K800};
                 let cur = p.channel.value();
-                let k800 = crate::spec::is_k800(cur);
-                if (m == 1) != k800 {
-                    // remember where this head was, go back to where the other one was
-                    if k800 {
-                        self.k800_channel = cur;
-                    } else {
-                        self.jwala_channel = cur;
+                let head = head_of(cur);
+                if m as usize != head {
+                    // remember where this head was, go back to where the other one was (the WREN has one channel)
+                    match head {
+                        HEAD_ONYX => self.onyx_channel = cur,
+                        HEAD_K800 => self.k800_channel = cur,
+                        _ => {}
                     }
-                    self.set_int(&p.channel, if m == 1 { self.k800_channel } else { self.jwala_channel });
+                    let to = match m as usize {
+                        HEAD_ONYX => self.onyx_channel,
+                        HEAD_K800 => self.k800_channel,
+                        _ => ACOUSTIC,
+                    };
+                    self.set_int(&p.channel, to);
                     self.changed();
                 }
             }

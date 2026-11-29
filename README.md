@@ -9,7 +9,7 @@ Jwala is a guitar amp simulator with a full signal chain: pedals, a tube amp, a 
 ## Features at a glance
 
 - **Signal chain:** Pedals → Amp → Cab → EQ → Effects, one page per stage.
-- **Amp:** four tube channels (Clean, Crunch, Lead, and a circuit-modelled high-gain **Lead II**), plus an **acoustic-guitar simulator** for electric DI. A second head, the **KESTREL K-800**, is a circuit-modelled single-channel British master-volume lead head with an EL34 power amp.
+- **Amp:** three heads. **ONYX** has four tube channels (Clean, Crunch, Lead, and a circuit-modelled high-gain **Lead II**). The **KESTREL K-800** is a circuit-modelled single-channel British master-volume lead head with an EL34 power amp. **WREN** is an **acoustic-guitar simulator** for electric DI.
 - **4 drive and dynamics pedals:** compressor, overdrive, distortion and fuzz.
 - **Cabinet:** 3 built-in speaker models or your own impulse response, with a mic you drag across the speaker.
 - **9-band graphic EQ** with analog-matched bands and a live response curve.
@@ -41,29 +41,40 @@ Click a footswitch to engage a pedal.
 
 ### Amplifier
 
-| Tube channels | Acoustic channel |
-|---|---|
-| ![Amp on the Crunch channel](docs/screenshots/amp.png) | ![Amp on the Acoustic channel](docs/screenshots/acoustic.png) |
+The **HEAD** dropdown at the top right of the amp page picks the head: **ONYX**, **KESTREL K-800** or **WREN**.
+
+#### ONYX
+
+![Amp on the Crunch channel](docs/screenshots/amp.png)
 
 - **Clean / Crunch / Lead** channels with 2, 3 or 4 triode stages. Each stage has asymmetric grid-conduction clipping and dynamic bias shift, so the amp responds to how hard you pick.
 - **GAIN, BASS, MID, TREBLE** (a Marshall-style tone stack), **PRESENCE, DEPTH, MASTER** (drives the push-pull power amp, with supply sag) and a **BRIGHT** switch.
 - The **Lead** channel is voiced for a smooth, even high-gain sound: low notes stay tight and the treble comes from the harmonics rather than from fizz.
 - The **Lead II** channel models a high-gain preamp at circuit level: five cascaded 12AX7 stages in real volts, where blocking distortion and bias shift come from the capacitor states. It feeds a push-pull power amp with an output transformer, speaker load and a negative-feedback loop that **PRESENCE** and **DEPTH** act on, so the amp loosens and brightens when pushed. It runs at 8x oversampling.
-- The **Acoustic** channel turns an electric DI into an acoustic guitar. The knobs become **BODY, BASS, MID, TREBLE, AIR, RESO, LEVEL**, the cab's speaker is bypassed, and the guitar is heard through a spaced stereo pair of room mics. Three switches shape the strings:
-  - **DECAY**: shortens the electric's long sustain, the way a real acoustic top absorbs string energy.
-  - **ATTACK**: reshapes the first 20 ms of each pick (less pickup spike, more string zing).
-  - **DYNAMIC**: harder picking sounds brighter.
 
 #### KESTREL K-800
 
 ![The KESTREL K-800 head](docs/screenshots/k800.png)
 
-The **HEAD** dropdown at the top right of the amp page swaps the Jwala head for the **KESTREL K-800**, a 100 W single-channel master-volume lead head in the classic early-80s British style. Each head remembers its own channel.
+A 100 W single-channel master-volume lead head in the classic early-80s British style. ONYX and the KESTREL each remember their own channel.
 
 - **HIGH** and **LOW** input jacks are its channels: click one to plug in (LOW is 6 dB down).
 - **PRESENCE, BASS, MIDDLE, TREBLE, MASTER, PREAMP** and **VOLUME** (the rig's output level), a **BRIGHT** mini toggle, a **STANDBY** toggle that mutes the head, and a **POWER** toggle with the jewel lamp.
 - The preamp is modelled at circuit level in real volts, like Lead II: a first 12AX7 stage, a treble peaker and a bright cap on the PREAMP pot (a big treble lift at low settings that fades as it comes up), a cold-clipper stage for its asymmetric crunch, a third gain stage, and a cathode follower that clips on one side into the tone stack.
 - Its EL34 power amp breaks up earlier and more gradually than Lead II's, and runs only a few dB of feedback, so the 4x12's low thump and upper-mid bark come through. It runs at 8x oversampling.
+
+#### WREN
+
+![The WREN acoustic head](docs/screenshots/acoustic.png)
+
+The acoustic channel's own head: it turns an electric DI into an acoustic guitar. It's a light ash wood head with a fine grey grille, on a matching cabinet with brass corners, cream piping and rubber feet.
+
+- **BODY, BASS, MID, TREBLE, AIR, RESO** and **LEVEL** knobs, a **BRIGHT** toggle and a **POWER** lamp.
+- The cab's speaker is bypassed, and the guitar is heard through a spaced stereo pair of room mics.
+- Three toggles shape the strings:
+  - **DECAY**: shortens the electric's long sustain, the way a real acoustic top absorbs string energy.
+  - **ATTACK**: reshapes the first 20 ms of each pick (less pickup spike, more string zing).
+  - **DYNAMIC**: harder picking sounds brighter.
 
 ### Cabinet
 

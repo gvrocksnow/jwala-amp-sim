@@ -21,7 +21,7 @@
 //!   its feedback loop (in `amp.rs`).
 //!
 //! The panel's BRIGHT mini toggle adds a treble lift after the first stage (a bright cap's worth,
-//! +5 dB above about 2.2 kHz), as on the Jwala head.
+//! +5 dB above about 2.2 kHz), as on the Onyx head.
 
 use super::amp_hg::{Circuit, Stage};
 use super::filters::{Biquad, OnePole};

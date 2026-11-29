@@ -18,18 +18,16 @@ sealed class AmpPanel : WidgetSurface
     static readonly Color Slate = Color.FromArgb(42, 45, 50);
     static readonly Color Print = Color.FromArgb(235, 232, 230, 222);
 
-    // Control positions on the amp head as fractions of amp_head.png (measured by tools/cut_amp.py on the
-    // Qwen Image 2.1 render made from concepts/rect_C_2.png; knobs since packed closer to make room for the
-    // acoustic switches).
-    static readonly float[] KnobX = { 0.2751f, 0.3501f, 0.4251f, 0.5001f, 0.5751f, 0.6501f, 0.7251f };
+    // Control positions on the amp head as fractions of amp_head.png (the faceplate render from concepts/rect_C_2.png,
+    // cut by tools/cut_amp.py, is plain: every control is drawn live, so they can sit anywhere along the row).
+    static readonly float[] KnobX = { 0.2850f, 0.3650f, 0.4450f, 0.5250f, 0.6050f, 0.6850f, 0.7650f };
     const float RowY = 0.4131f, KnobD = 0.056f, LedD = 0.019f;
-    /// <summary>CLEAN, CRUNCH, LEAD, LEAD II, ACOUSTIC on the left; the acoustic channel's DECAY, ATTACK and DYNAMIC
-    /// switches, BRIGHT and POWER on the right.</summary>
-    static readonly float[] ChX = { 0.060f, 0.10175f, 0.1435f, 0.18525f, 0.227f };
+    /// <summary>CLEAN, CRUNCH, LEAD, LEAD II on the left; BRIGHT and POWER on the right. (The ACOUSTIC channel has its
+    /// own head, the WREN.)</summary>
+    static readonly float[] ChX = { 0.060f, 0.1150f, 0.1700f, 0.2250f };
     /// <summary>The channel behind each of those LEDs: LEAD II sits beside LEAD, though it is numbered last.</summary>
-    static readonly int[] ChOrder = { 0, 1, 2, 4, 3 };
-    static readonly float[] AcousticX = { 0.785f, 0.821f, 0.857f };
-    const float BrightX = 0.899f, PowerX = 0.937f;
+    static readonly int[] ChOrder = { 0, 1, 2, 4 };
+    const float BrightX = 0.855f, PowerX = 0.920f;
     /// <summary>Cabinet width relative to the head in the stack render.</summary>
     const float CabW = 1.15f;
 
@@ -37,7 +35,7 @@ sealed class AmpPanel : WidgetSurface
     static readonly string[] KnobNames = { "GAIN", "BASS", "MID", "TREBLE", "PRESENCE", "DEPTH", "MASTER" };
     /// <summary>The same knobs on the ACOUSTIC channel (see Dsp/Acoustic.cs).</summary>
     static readonly string[] AcousticKnobNames = { "BODY", "BASS", "MID", "TREBLE", "AIR", "RESO", "LEVEL" };
-    /// <summary>The acoustic channel's switches (see Dsp/Acoustic.cs), as printed under their LEDs.</summary>
+    /// <summary>The acoustic channel's switches (see Dsp/Acoustic.cs), as printed over the WREN's toggles.</summary>
     static readonly string[] AcousticSwitches = { "DECAY", "ATTACK", "DYNAMIC" };
 
     // ---- KESTREL K-800 (a port of the Rust amp page's kestrel_page)
@@ -52,12 +50,39 @@ sealed class AmpPanel : WidgetSurface
     /// <summary>Patches of the render with the switch in its other position (both toggles down, jewel unlit).</summary>
     static readonly float[] KStandbyPatch = { 0.7129f, 0.6361f, 0.7629f, 0.8243f }, KPowerPatch = { 0.7803f, 0.6723f, 0.8351f, 0.7925f },
         KJewelPatch = { 0.8599f, 0.6485f, 0.9125f, 0.7619f };
-    /// <summary>Jack bore diameter, and the head's width relative to the Jwala head's (it is a taller box).</summary>
+    /// <summary>Jack bore diameter, and the head's width relative to the Onyx head's (it is a taller box).</summary>
     const float KJackD = 0.0135f, KWidth = 0.9f;
     /// <summary>The last channel used on each head, restored when the head switch goes back to it.</summary>
-    Channel jwalaChannel = Channel.Crunch, k800Channel = Channel.K800High;
+    Channel onyxChannel = Channel.Crunch, k800Channel = Channel.K800High;
 
-    bool K800 => Channels.IsK800(m.Amp.Channel);
+    // ---- WREN (a port of the Rust amp page's wren_page): the acoustic channel's head. The faceplate is the concept
+    // render (concepts/acoustic_W3wren_3mesh_802.png) with its control panel cleared and the lit power lamp kept;
+    // tools/cut_wren.py cuts it and one of the render's wood knobs, and prints these positions as fractions of
+    // wren_head.png.
+    /// <summary>BODY BASS MID TREBLE AIR RESO LEVEL.</summary>
+    static readonly float[] WKnobX = { 0.3040f, 0.3737f, 0.4433f, 0.5130f, 0.5826f, 0.6523f, 0.7220f };
+    /// <summary>DECAY ATTACK DYNAMIC, mini toggles left of the knobs; BRIGHT between the knobs and the lamp.</summary>
+    static readonly float[] WSwitchX = { 0.1279f, 0.1799f, 0.2318f };
+    const float WBrightX = 0.7878f, WRowY = 0.8034f;
+    /// <summary>The wood knob's width, and wren_knob.png's (tools/cut_wren_knob.py: the sprite is centred on the knob's
+    /// cap, with the skirt above it), as fractions of the head's width; and the pointer's end, inside the cap.</summary>
+    const float WKnobD = 0.0428f, WKnobTexD = 0.054f, WPointerTo = 0.33f;
+    static readonly PointF WLamp = new(0.8613f, 0.7981f);
+    /// <summary>The lamp unlit (wren_lamp_off.png), over the render's lit lamp.</summary>
+    static readonly float[] WLampPatch = { 0.8309f, 0.7361f, 0.8904f, 0.8577f };
+    /// <summary>The lamp lit with its halo (wren_lamp_on.png).</summary>
+    static readonly float[] WLampOnPatch = { 0.8189f, 0.7115f, 0.9025f, 0.8823f };
+    /// <summary>The head's width relative to the Onyx head's (it is a taller box).</summary>
+    const float WWidth = 0.88f;
+    /// <summary>A toggle's nut, across the flats, as a fraction of the head's width; and the nut's width in its sprites
+    /// (wren_toggle_up.png / _down.png, printed by tools/cut_wren_toggle.py).</summary>
+    const float WToggleD = 0.030f, WToggleNut = 0.4167f;
+    static readonly Color WPrint = Color.FromArgb(235, 58, 52, 46);
+
+    const int HeadOnyx = 0, HeadK800 = 1, HeadWren = 2;
+    /// <summary>The head that plays the current channel.</summary>
+    int CurHead => Channels.IsK800(m.Amp.Channel) ? HeadK800 : m.Amp.Channel == Channel.Acoustic ? HeadWren : HeadOnyx;
+    bool K800 => CurHead == HeadK800;
 
     public AmpPanel(RigModel m) { this.m = m; BackColor = Slate; }
 
@@ -73,8 +98,9 @@ sealed class AmpPanel : WidgetSurface
     /// <summary>The heads offered by the HEAD dropdown: (name, blurb, faceplate image).</summary>
     static readonly (string Name, string Blurb, string Img)[] Heads =
     {
-        ("JWALA", "Four channels + acoustic sim", "amp_head.png"),
+        ("ONYX", "Four tube channels", "amp_head.png"),
         ("KESTREL K-800", "100 W master-volume lead", "kestrel_head.png"),
+        ("WREN", "Acoustic guitar simulator", "wren_head.png"),
     };
     /// <summary>The HEAD dropdown is open.</summary>
     bool headMenu;
@@ -103,13 +129,21 @@ sealed class AmpPanel : WidgetSurface
         float s = Math.Min((b.Width - 4) / im.Width, (b.Height - 4) / im.Height);
         var h = new RectangleF(b.X + b.Width / 2 - im.Width * s / 2, b.Y + b.Height / 2 - im.Height * s / 2, im.Width * s, im.Height * s);
         g.DrawImage(im, h);
+        if (img == "wren_head.png")
+        {
+            // the WREN's knobs are drawn live too
+            var wk = Assets.Image("wren_knob.png");
+            float wd = h.Width * WKnobTexD;
+            foreach (var fx in WKnobX) g.DrawImage(wk, Centered(new PointF(h.X + h.Width * fx, h.Y + h.Height * WRowY), wd, wd));
+            return;
+        }
         if (img != "amp_head.png") return;
-        // the Jwala faceplate's knobs and lamps are drawn live on the page, not baked into the render
+        // the Onyx faceplate's knobs and lamps are drawn live on the page, not baked into the render
         PointF at(float fx) => new(h.X + h.Width * fx, h.Y + h.Height * RowY);
         float kd = h.Width * KnobD, ld = h.Width * LedD;
         var knob = Assets.Image("amp_knob.png");
         foreach (var fx in KnobX) g.DrawImage(knob, Centered(at(fx), kd, kd));
-        foreach (var fx in ChX.Concat(AcousticX).Append(BrightX)) Led(g, Centered(at(fx), ld, ld), null, false);
+        foreach (var fx in ChX.Append(BrightX)) Led(g, Centered(at(fx), ld, ld), null, false);
         Led(g, Centered(at(ChX[1]), ld, ld), ("amp_led_red.png", Color.FromArgb(255, 50, 40)), false);
         Led(g, Centered(at(PowerX), ld, ld), ("amp_led_green.png", Color.FromArgb(60, 255, 90)), false);
     }
@@ -118,7 +152,7 @@ sealed class AmpPanel : WidgetSurface
     /// larger thumbnail. Added last, so the open list is over the page and takes its clicks.</summary>
     void ArrangeHeadSelect(Rectangle r)
     {
-        int cur = K800 ? 1 : 0;
+        int cur = CurHead;
         var br = HeadButton(r);
         W.Add(new CustomWidget
         {
@@ -189,17 +223,19 @@ sealed class AmpPanel : WidgetSurface
                         using (var ab = new SolidBrush(Gfx.Accent))
                             Gfx.DrawText(g, "✓", f, ab, new RectangleF(ir.Right - 22, ir.Y, 18, row));
                 },
-                OnDown = (_, _) => { headMenu = false; SwitchHead(idx == 1); Relayout(); },
+                OnDown = (_, _) => { headMenu = false; SwitchHead(idx); Relayout(); },
             });
         }
     }
 
-    void SwitchHead(bool k800)
+    void SwitchHead(int to)
     {
-        if (k800 == K800) return;
-        // remember where this head was, go back to where the other one was
-        if (K800) k800Channel = m.Amp.Channel; else jwalaChannel = m.Amp.Channel;
-        m.Amp.Channel = k800 ? k800Channel : jwalaChannel;
+        int cur = CurHead;
+        if (to == cur) return;
+        // remember where this head was, go back to where the other one was (the WREN has one channel)
+        if (cur == HeadK800) k800Channel = m.Amp.Channel;
+        else if (cur == HeadOnyx) onyxChannel = m.Amp.Channel;
+        m.Amp.Channel = to switch { HeadK800 => k800Channel, HeadWren => Channel.Acoustic, _ => onyxChannel };
         Relayout();
     }
 
@@ -310,6 +346,113 @@ sealed class AmpPanel : WidgetSurface
         W.Add(new CustomWidget { Bounds = jw, OnPaint = (_, _, _, _) => { }, OnDown = (_, _) => PowerClicked?.Invoke() });
     }
 
+    void ArrangeWren(Rectangle r)
+    {
+        var headImg = Assets.Image("wren_head.png");
+        var cabImg = Assets.Image("wren_cab.png");
+        float hw = Math.Max(600, Math.Min(1400, (r.Width - 100) / CabW));
+        float ww = hw * WWidth;
+        head = new RectangleF(r.X + (r.Width - ww) / 2, r.Y + 96, ww, ww * headImg.Height / headImg.Width);
+        float cw = hw * CabW;
+        cab = new RectangleF(r.X + (r.Width - cw) / 2, head.Bottom - head.Height * 0.004f, cw, cw * cabImg.Height / cabImg.Width);
+
+        // the render's wood knob, drawn live with a pointer and printed ticks
+        float kd = ww * WKnobTexD;
+        var knobImg = Assets.Image("wren_knob.png");
+        var knobs = m.Amp.HeadKnobs;
+        for (int i = 0; i < knobs.Length; i++)
+            W.Add(new KnobWidget(knobs[i], knobImg) { Bounds = Centered(At(WKnobX[i], WRowY), kd, kd), Ticks = true, TickColor = Color.FromArgb(170, WPrint), ShadowBaked = true, PointerTo = WPointerTo });
+
+        // mini toggles: DECAY ATTACK DYNAMIC, and BRIGHT (the chrome toggle render, bat up when on)
+        float nut = ww * WToggleD, sd = nut / 1.25f;
+        void Toggle(float fx, Func<bool> get, Action flip)
+        {
+            var c = At(fx, WRowY);
+            W.Add(new CustomWidget
+            {
+                Bounds = Centered(c, sd * 3, sd * 3),
+                OnPaint = (g, _, hot, _) =>
+                {
+                    float ts = nut / WToggleNut;
+                    g.DrawImage(Assets.Image(get() ? "wren_toggle_up.png" : "wren_toggle_down.png"), Centered(c, ts, ts));
+                    if (hot) using (var pen = new Pen(Color.FromArgb(140, WPrint), 1.4f)) g.DrawEllipse(pen, Centered(c, sd * 3, sd * 3));
+                },
+                OnDown = (_, _) => flip(),
+            });
+        }
+        Toggle(WSwitchX[0], () => m.Amp.Decay, () => m.Amp.Decay = !m.Amp.Decay);
+        Toggle(WSwitchX[1], () => m.Amp.Attack, () => m.Amp.Attack = !m.Amp.Attack);
+        Toggle(WSwitchX[2], () => m.Amp.Dynamic, () => m.Amp.Dynamic = !m.Amp.Dynamic);
+        Toggle(WBrightX, () => m.Amp.Bright, () => m.Amp.Bright = !m.Amp.Bright);
+
+        // power: the lamp lit and glowing, or put out
+        var lc = At(WLamp.X, WLamp.Y);
+        var lamp = Centered(lc, ww * 0.05f, ww * 0.05f);
+        var patch = KPatch(WLampPatch);
+        var lit = KPatch(WLampOnPatch);
+        power = lit;
+        W.Add(new CustomWidget
+        {
+            Bounds = lit,
+            Hit = lamp,
+            OnPaint = (g, _, hot, _) =>
+            {
+                if (PowerOn()) g.DrawImage(Assets.Image("wren_lamp_on.png"), lit);
+                else g.DrawImage(Assets.Image("wren_lamp_off.png"), patch);
+                if (hot) using (var pen = new Pen(Color.FromArgb(140, WPrint), 1.4f)) g.DrawEllipse(pen, lamp);
+            },
+            OnDown = (_, _) => PowerClicked?.Invoke(),
+        });
+    }
+
+    void PaintWrenStatic(Graphics g)
+    {
+        var r = View;
+        using (var bg = new SolidBrush(Slate)) g.FillRectangle(bg, r);
+        using (var tf = Fonts.Get("Segoe UI Semibold", 15f))
+        using (var tb = new SolidBrush(Color.FromArgb(240, 242, 245)))
+            g.DrawString("AMPLIFIER", tf, tb, 30, 20, Gfx.Typo);
+        using (var sf = Fonts.Get("Segoe UI", 9f))
+        using (var sbr = new SolidBrush(Color.FromArgb(150, 205, 210, 220)))
+            g.DrawString("WREN: turns a magnetic-pickup DI into a miked acoustic guitar — drag knobs (Shift = fine, double-click = reset), flip the toggles", sf, sbr, 33, 52, Gfx.Typo);
+        HeadLabel(g, r);
+        var headImg = Assets.Image("wren_head.png");
+        var cabImg = Assets.Image("wren_cab.png");
+        float u = head.Width / 1.6f;
+        SoftShadows.Cast(g, r.Size, og => { og.DrawImage(cabImg, cab); og.DrawImage(headImg, head); }, null, new[]
+        {
+            new SoftShadows.Term(u * 0.012f, u * 0.006f, u * 0.01f, 0.6f),
+            new SoftShadows.Term(u * 0.07f, u * 0.035f, u * 0.05f, 0.5f),
+            new SoftShadows.Term(u * 0.16f, u * 0.08f, u * 0.16f, 0.4f),
+        });
+        g.DrawImage(cabImg, cab);
+        g.DrawImage(headImg, head);
+
+        // the knobs' shadows on the panel
+        float kd = head.Width * WKnobTexD, skirt = head.Width * WKnobD;
+        SoftShadows.Cast(g, r.Size, og =>
+        {
+            using var black = new SolidBrush(Color.Black);
+            foreach (var fx in WKnobX) og.FillEllipse(black, Centered(At(fx, WRowY), skirt, skirt));
+        }, og => og.DrawImage(headImg, head), new[]
+        {
+            new SoftShadows.Term(kd * 0.05f, kd * 0.06f, kd * 0.04f, 0.55f),
+            new SoftShadows.Term(kd * 0.14f, kd * 0.18f, kd * 0.14f, 0.4f),
+            new SoftShadows.Term(kd * 0.3f, kd * 0.36f, kd * 0.32f, 0.25f),
+        }, down: 1);
+
+        // printing on the panel: labels above the controls, dark on the cream
+        float lf = Math.Clamp(head.Width / 140f, 6f, 9.5f);
+        float labelY = head.Y + head.Height * WRowY - kd * 0.66f - lf * 2.4f;
+        using var font = Fonts.Get("Arial", lf, FontStyle.Bold);
+        using var ink = new SolidBrush(WPrint);
+        void Label(float fx, string s) => g.DrawString(s, font, ink, new RectangleF(At(fx, WRowY).X - 60, labelY, 120, lf * 2), Gfx.CenterNoWrap);
+        for (int i = 0; i < WKnobX.Length; i++) Label(WKnobX[i], AcousticKnobNames[i]);
+        for (int i = 0; i < WSwitchX.Length; i++) Label(WSwitchX[i], AcousticSwitches[i]);
+        Label(WBrightX, "BRIGHT");
+        Label(WLamp.X, "POWER");
+    }
+
     /// <summary>"HEAD" beside the head dropdown.</summary>
     static void HeadLabel(Graphics g, Rectangle r)
     {
@@ -350,11 +493,16 @@ sealed class AmpPanel : WidgetSurface
 
     protected override void Arrange(Rectangle r)
     {
-        if (K800) ArrangeKestrel(r); else ArrangeJwala(r);
+        switch (CurHead)
+        {
+            case HeadK800: ArrangeKestrel(r); break;
+            case HeadWren: ArrangeWren(r); break;
+            default: ArrangeOnyx(r); break;
+        }
         ArrangeHeadSelect(r);
     }
 
-    void ArrangeJwala(Rectangle r)
+    void ArrangeOnyx(Rectangle r)
     {
         var headImg = Assets.Image("amp_head.png");
         var cabImg = Assets.Image("amp_cab.png");
@@ -394,42 +542,12 @@ sealed class AmpPanel : WidgetSurface
                     if (on && ch == 1)
                         using (var core = new SolidBrush(Color.FromArgb(210, 255, 190, 70)))
                             g.FillEllipse(core, Centered(c, ld * 0.55f, ld * 0.55f));
-                    // acoustic is blue: cool the green lamp's core
-                    if (on && ch == 3)
-                        using (var core = new SolidBrush(Color.FromArgb(210, 130, 200, 255)))
-                            g.FillEllipse(core, Centered(c, ld * 0.55f, ld * 0.55f));
                     // lead II is magenta: push the red lamp's core towards violet
                     if (on && ch == 4)
                         using (var core = new SolidBrush(Color.FromArgb(210, 255, 130, 220)))
                             g.FillEllipse(core, Centered(c, ld * 0.55f, ld * 0.55f));
                 },
-                // the knob labels change with the acoustic channel, so repaint the faceplate
                 OnDown = (_, _) => { m.Amp.Channel = (Channel)ch; Relayout(); },
-            });
-        }
-
-        // the acoustic channel's switches, blue like its lamp
-        for (int i = 0; i < AcousticX.Length; i++)
-        {
-            int sw = i;
-            var c = At(AcousticX[i], RowY);
-            W.Add(new CustomWidget
-            {
-                Bounds = Centered(c, ld, ld), Reach = ld * 2.5f, Hit = Centered(new PointF(c.X, c.Y + ld * 0.6f), ld * 1.8f, ld * 3.2f),
-                OnPaint = (g, b, hot, _) =>
-                {
-                    bool on = sw switch { 0 => m.Amp.Decay, 1 => m.Amp.Attack, _ => m.Amp.Dynamic };
-                    Led(g, b, on ? ("amp_led_green.png", Color.FromArgb(90, 180, 255)) : null, hot);
-                    if (on)
-                        using (var core = new SolidBrush(Color.FromArgb(210, 130, 200, 255)))
-                            g.FillEllipse(core, Centered(c, ld * 0.55f, ld * 0.55f));
-                },
-                OnDown = (_, _) =>
-                {
-                    if (sw == 0) m.Amp.Decay = !m.Amp.Decay;
-                    else if (sw == 1) m.Amp.Attack = !m.Amp.Attack;
-                    else m.Amp.Dynamic = !m.Amp.Dynamic;
-                },
             });
         }
 
@@ -475,6 +593,7 @@ sealed class AmpPanel : WidgetSurface
     protected override void PaintStatic(Graphics g)
     {
         if (K800) { PaintKestrelStatic(g); return; }
+        if (CurHead == HeadWren) { PaintWrenStatic(g); return; }
         var r = View;
         using (var bg = new SolidBrush(Slate)) g.FillRectangle(bg, r);
         using (var tf = Fonts.Get("Segoe UI Semibold", 15f))
@@ -482,7 +601,7 @@ sealed class AmpPanel : WidgetSurface
             g.DrawString("AMPLIFIER", tf, tb, 30, 20, Gfx.Typo);
         using (var sf = Fonts.Get("Segoe UI", 9f))
         using (var sb = new SolidBrush(Color.FromArgb(150, 205, 210, 220)))
-            g.DrawString("Four tube channels plus an acoustic-guitar simulator — click a channel LED to switch, drag knobs (Shift = fine, double-click = reset)", sf, sb, 33, 52, Gfx.Typo);
+            g.DrawString("ONYX: four tube channels — click a channel LED to switch, drag knobs (Shift = fine, double-click = reset)", sf, sb, 33, 52, Gfx.Typo);
         HeadLabel(g, r);
 
         // soft shadows like the pedal pages: the stack on the slate, then the knobs and LEDs on the faceplate
@@ -503,7 +622,7 @@ sealed class AmpPanel : WidgetSurface
         {
             foreach (var k in W.OfType<KnobWidget>()) og.DrawImage(k.Img, k.Bounds);
             using var black = new SolidBrush(Color.Black);
-            foreach (var fx in ChX.Concat(AcousticX).Append(BrightX).Append(PowerX))
+            foreach (var fx in ChX.Append(BrightX).Append(PowerX))
                 og.FillEllipse(black, Centered(At(fx, RowY), ld * 1.1f, ld * 1.1f));
         }, og => og.DrawImage(headImg, head), new[]
         {
@@ -520,26 +639,14 @@ sealed class AmpPanel : WidgetSurface
         using var ink = new SolidBrush(Print);
         void Label(float x, string s) => g.DrawString(s, font, ink, new RectangleF(x - 60, labelY, 120, lf * 2), Gfx.CenterNoWrap);
 
-        var names = m.Amp.Channel == Channel.Acoustic ? AcousticKnobNames : KnobNames;
-        for (int i = 0; i < KnobX.Length; i++) Label(At(KnobX[i], RowY).X, names[i]);
+        for (int i = 0; i < KnobX.Length; i++) Label(At(KnobX[i], RowY).X, KnobNames[i]);
         for (int i = 0; i < ChX.Length; i++)
         {
             var c = At(ChX[i], RowY);
             g.DrawString(Jwala.Dsp.Channels.Names[ChOrder[i]], small, ink, new RectangleF(c.X - 40, c.Y + ld * 0.8f, 80, lf * 2), Gfx.CenterNoWrap);
         }
-        float c0 = At(ChX[0], RowY).X, c3 = At(ChX[4], RowY).X;
+        float c0 = At(ChX[0], RowY).X, c3 = At(ChX[3], RowY).X;
         g.DrawString("CHANNEL", font, ink, new RectangleF(c0, labelY, c3 - c0, lf * 2), Gfx.CenterNoWrap);
-        // the acoustic channel's switches: dimmed print while another channel is selected
-        using (var acInk = new SolidBrush(m.Amp.Channel == Channel.Acoustic ? Print : Color.FromArgb(110, Print)))
-        {
-            for (int i = 0; i < AcousticX.Length; i++)
-            {
-                var c = At(AcousticX[i], RowY);
-                g.DrawString(AcousticSwitches[i], small, acInk, new RectangleF(c.X - 40, c.Y + ld * 0.8f, 80, lf * 2), Gfx.CenterNoWrap);
-            }
-            float a0 = At(AcousticX[0], RowY).X, a2 = At(AcousticX[2], RowY).X;
-            g.DrawString("ACOUSTIC", font, acInk, new RectangleF(a0 - 20, labelY, a2 - a0 + 40, lf * 2), Gfx.CenterNoWrap);
-        }
         foreach (var (fx, name) in new[] { (BrightX, "BRIGHT"), (PowerX, "POWER") })
         {
             var c = At(fx, RowY);

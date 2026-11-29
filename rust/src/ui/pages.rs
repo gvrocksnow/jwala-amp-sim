@@ -104,6 +104,8 @@ struct KnobLook {
     ticks: Option<Color>,
     /// The page bakes the shadow (pedal pages), so draw none here.
     baked_shadow: bool,
+    /// Where the pointer ends, as a fraction of the knob image's width.
+    pointer_to: f32,
 }
 
 fn knob(app: &mut App, p: &mut Painter, r: Rect, k: Knob, img: TexId, look: KnobLook) {
@@ -122,7 +124,7 @@ fn knob(app: &mut App, p: &mut Painter, r: Rect, k: Knob, img: TexId, look: Knob
     }
     p.image(img, r);
     let ang = (-150.0 + 300.0 * v - 90.0f32).to_radians();
-    let (p0, p1) = (r.w * 0.1, r.w * 0.44);
+    let (p0, p1) = (r.w * 0.1, r.w * look.pointer_to);
     let (x0, y0, x1, y1) = (cx + ang.cos() * p0, cy + ang.sin() * p0, cx + ang.cos() * p1, cy + ang.sin() * p1);
     let w = (r.w * 0.035).max(1.6);
     p.line(x0, y0, x1, y1, w + 2.5, rgba(0, 0, 0, 150));
@@ -221,7 +223,7 @@ fn header(app: &mut App, p: &mut Painter, w: f32) {
     for i in (0..3).rev() {
         x -= 58.0;
         let r = Rect::new(x + 12.0, 7.0, 34.0, 34.0);
-        knob(app, p, r, Knob::Global(i), pk, KnobLook { ticks: None, baked_shadow: false });
+        knob(app, p, r, Knob::Global(i), pk, KnobLook { pointer_to: 0.44, ticks: None, baked_shadow: false });
         p.text_in(Font::ArialBold, 6.5, spec::GLOBALS[i].name, Rect::new(r.x - 14.0, r.bottom() + 2.0, r.w + 28.0, 12.0), 0.5, 0.5, DIM);
     }
     let sh = &app.shared;
@@ -493,7 +495,7 @@ fn pedal_page(app: &mut App, p: &mut Painter, area: Rect, post: bool) {
         for k in 0..sp.params.len() {
             let (cx, cy) = knob_center(sp, b, k);
             let kn = if post { Knob::Post(i, k) } else { Knob::Pre(i, k) };
-            knob(app, p, Rect::centered(cx, cy, ks, ks), kn, img, KnobLook { ticks: None, baked_shadow: true });
+            knob(app, p, Rect::centered(cx, cy, ks, ks), kn, img, KnobLook { pointer_to: 0.44, ticks: None, baked_shadow: true });
         }
 
         let fs_img = app.tex(&format!("footswitch_{}.png", sp.id));
@@ -624,21 +626,20 @@ fn tolex_box(app: &App, p: &mut Painter, r: Rect, scale: f32) {
     }
 }
 
-// Control positions on the amp head as fractions of amp_head.png (measured by tools/cut_amp.py on the
-// Qwen Image 2.1 render made from concepts/rect_C_2.png; knobs since packed closer to make room for
-// the acoustic switches).
-const AMP_KNOB_X: [f32; 7] = [0.2751, 0.3501, 0.4251, 0.5001, 0.5751, 0.6501, 0.7251];
+// Control positions on the amp head as fractions of amp_head.png (the faceplate render from
+// concepts/rect_C_2.png, cut by tools/cut_amp.py, is plain: every control is drawn live, so they can sit
+// anywhere along the row).
+const AMP_KNOB_X: [f32; 7] = [0.2850, 0.3650, 0.4450, 0.5250, 0.6050, 0.6850, 0.7650];
 const AMP_ROW_Y: f32 = 0.4131;
 const AMP_KNOB_D: f32 = 0.056;
 const AMP_LED_D: f32 = 0.019;
-/// CLEAN, CRUNCH, LEAD, LEAD II, ACOUSTIC on the left; the acoustic channel's DECAY, ATTACK and
-/// DYNAMIC switches, BRIGHT and POWER on the right.
-const AMP_CH_X: [f32; 5] = [0.060, 0.10175, 0.1435, 0.18525, 0.227];
+/// CLEAN, CRUNCH, LEAD, LEAD II on the left; BRIGHT and POWER on the right. (The ACOUSTIC channel has
+/// its own head, the WREN.)
+const AMP_CH_X: [f32; 4] = [0.060, 0.1150, 0.1700, 0.2250];
 /// The channel behind each of those LEDs: LEAD II sits beside LEAD, though it is numbered last.
-const AMP_CH_ORDER: [usize; 5] = [0, 1, 2, 4, 3];
-const AMP_ACOUSTIC_X: [f32; 3] = [0.785, 0.821, 0.857];
-const AMP_BRIGHT_X: f32 = 0.899;
-const AMP_POWER_X: f32 = 0.937;
+const AMP_CH_ORDER: [usize; 4] = [0, 1, 2, 4];
+const AMP_BRIGHT_X: f32 = 0.855;
+const AMP_POWER_X: f32 = 0.920;
 /// Cabinet width relative to the head in the stack render.
 const AMP_CAB_W: f32 = 1.15;
 
@@ -671,22 +672,23 @@ fn amp_led(app: &App, p: &mut Painter, c: (f32, f32), d: f32, lit: Option<(&str,
     }
 }
 
-/// The amp page: the Jwala head, or the KESTREL K-800 when one of its inputs is the channel, and the
-/// selector between the two.
+/// The amp page: the head that plays the current channel (the Onyx, the KESTREL K-800 when one of its
+/// inputs is the channel, the WREN on the acoustic channel), and the selector between them.
 fn amp_page(app: &mut App, p: &mut Painter, r: Rect) {
-    let k800 = spec::is_k800(app.params.channel.value());
-    if k800 {
-        kestrel_page(app, p, r);
-    } else {
-        jwala_page(app, p, r);
+    let head = spec::head_of(app.params.channel.value());
+    match head {
+        spec::HEAD_K800 => kestrel_page(app, p, r),
+        spec::HEAD_WREN => wren_page(app, p, r),
+        _ => onyx_page(app, p, r),
     }
-    head_select(app, p, r, k800 as usize);
+    head_select(app, p, r, head);
 }
 
-/// The heads offered by the amp page's HEAD dropdown: (name, blurb, faceplate image).
-const HEADS: [(&str, &str, &str); 2] = [
-    ("JWALA", "Four channels + acoustic sim", "amp_head.png"),
+/// The heads offered by the amp page's HEAD dropdown, in `spec::HEAD_*` order: (name, blurb, faceplate image).
+const HEADS: [(&str, &str, &str); 3] = [
+    ("ONYX", "Four tube channels", "amp_head.png"),
     ("KESTREL K-800", "100 W master-volume lead", "kestrel_head.png"),
+    ("WREN", "Acoustic guitar simulator", "wren_head.png"),
 ];
 
 /// A head's faceplate shrunk to fit `b` (aspect kept, centred), on a dark well.
@@ -697,7 +699,7 @@ fn head_thumb(app: &App, p: &mut Painter, b: Rect, img: &str) {
     let head = Rect::new(b.cx() - iw * s / 2.0, b.cy() - ih * s / 2.0, iw * s, ih * s);
     p.image(app.tex(img), head);
     if img == "amp_head.png" {
-        // the Jwala faceplate's knobs and lamps are drawn live on the page, not baked into the render
+        // the Onyx faceplate's knobs and lamps are drawn live on the page, not baked into the render
         let at = |fx: f32| (head.x + head.w * fx, head.y + head.h * AMP_ROW_Y);
         let (kd, ld) = (head.w * AMP_KNOB_D, head.w * AMP_LED_D);
         let knob_t = app.tex("amp_knob.png");
@@ -705,11 +707,18 @@ fn head_thumb(app: &App, p: &mut Painter, b: Rect, img: &str) {
             let c = at(fx);
             p.image(knob_t, Rect::centered(c.0, c.1, kd, kd));
         }
-        for fx in AMP_CH_X.iter().chain(AMP_ACOUSTIC_X.iter()).chain([AMP_BRIGHT_X].iter()) {
+        for fx in AMP_CH_X.iter().chain([AMP_BRIGHT_X].iter()) {
             amp_led(app, p, at(*fx), ld, None);
         }
         amp_led(app, p, at(AMP_CH_X[1]), ld, Some(("amp_led_red.png", rgb(255, 50, 40))));
         amp_led(app, p, at(AMP_POWER_X), ld, Some(("amp_led_green.png", rgb(60, 255, 90))));
+    } else if img == "wren_head.png" {
+        // the WREN's knobs too
+        let knob_t = app.tex("wren_knob.png");
+        let kd = head.w * W_KNOB_TEX_D;
+        for fx in W_KNOB_X {
+            p.image(knob_t, Rect::centered(head.x + head.w * fx, head.y + head.h * W_ROW_Y, kd, kd));
+        }
     }
 }
 
@@ -760,7 +769,7 @@ fn head_select(app: &mut App, p: &mut Painter, r: Rect, cur: usize) {
     }
 }
 
-fn jwala_page(app: &mut App, p: &mut Painter, r: Rect) {
+fn onyx_page(app: &mut App, p: &mut Painter, r: Rect) {
     const PRINT: Color = [232.0 / 255.0, 230.0 / 255.0, 222.0 / 255.0, 0.92];
     let l = amp_layout(app, r);
     let (head, cab) = (l.head, l.cab);
@@ -769,7 +778,7 @@ fn jwala_page(app: &mut App, p: &mut Painter, r: Rect) {
 
     p.fill(r, SLATE);
     p.text(Font::Semibold, 15.0, "AMPLIFIER", 30.0, r.y + 20.0, rgb(240, 242, 245));
-    p.text(Font::Regular, 9.0, "Four tube channels plus an acoustic-guitar simulator — click a channel LED to switch, drag knobs (Shift = fine, double-click = reset)", 33.0, r.y + 52.0, rgba(205, 210, 220, 150));
+    p.text(Font::Regular, 9.0, "ONYX: four tube channels — click a channel LED to switch, drag knobs (Shift = fine, double-click = reset)", 33.0, r.y + 52.0, rgba(205, 210, 220, 150));
 
     // GPU soft shadows like the pedal pages: the stack on the slate, then the knobs and LEDs on the faceplate
     let u = hw / 1.6;
@@ -800,7 +809,7 @@ fn jwala_page(app: &mut App, p: &mut Painter, r: Rect) {
             let c = at(fx, AMP_ROW_Y);
             op.image(knob_t, Rect::centered(c.0, c.1, kd, kd));
         }
-        for fx in AMP_CH_X.iter().chain(AMP_ACOUSTIC_X.iter()).chain([AMP_BRIGHT_X, AMP_POWER_X].iter()) {
+        for fx in AMP_CH_X.iter().chain([AMP_BRIGHT_X, AMP_POWER_X].iter()) {
             let c = at(*fx, AMP_ROW_Y);
             op.ellipse(Rect::centered(c.0, c.1, ld * 1.1, ld * 1.1), [0.0, 0.0, 0.0, 1.0]);
         }
@@ -826,9 +835,8 @@ fn jwala_page(app: &mut App, p: &mut Painter, r: Rect) {
     // seven knobs with scale ticks
     for (i, fx) in AMP_KNOB_X.iter().enumerate() {
         let c = at(*fx, AMP_ROW_Y);
-        knob(app, p, Rect::centered(c.0, c.1, kd, kd), Knob::Amp(i), knob_t, KnobLook { ticks: Some(with_alpha(PRINT, 150)), baked_shadow: true });
-        let names = if app.params.channel.value() == spec::ACOUSTIC { &spec::ACOUSTIC_KNOB_NAMES } else { &spec::AMP_KNOB_NAMES_SHORT };
-        label(p, c.0, names[i]);
+        knob(app, p, Rect::centered(c.0, c.1, kd, kd), Knob::Amp(i), knob_t, KnobLook { pointer_to: 0.44, ticks: Some(with_alpha(PRINT, 150)), baked_shadow: true });
+        label(p, c.0, spec::AMP_KNOB_NAMES_SHORT[i]);
     }
 
     // channel LEDs: lit = the active channel
@@ -837,7 +845,7 @@ fn jwala_page(app: &mut App, p: &mut Painter, r: Rect) {
         ("amp_led_green.png", rgb(60, 230, 110)),
         ("amp_led_red.png", rgb(255, 170, 40)),
         ("amp_led_red.png", rgb(255, 50, 40)),
-        ("amp_led_green.png", rgb(90, 180, 255)),
+        ("amp_led_green.png", rgb(90, 180, 255)), // ACOUSTIC: on the WREN
         ("amp_led_red.png", rgb(255, 60, 150)),
     ];
     for (fx, &i) in AMP_CH_X.iter().zip(AMP_CH_ORDER.iter()) {
@@ -847,10 +855,6 @@ fn jwala_page(app: &mut App, p: &mut Painter, r: Rect) {
         if on && i == 1 {
             // crunch is amber: warm the red lamp's core
             p.ellipse(Rect::centered(c.0, c.1, ld * 0.55, ld * 0.55), rgba(255, 190, 70, 210));
-        }
-        if on && i == 3 {
-            // acoustic is blue: cool the green lamp's core
-            p.ellipse(Rect::centered(c.0, c.1, ld * 0.55, ld * 0.55), rgba(130, 200, 255, 210));
         }
         if on && i == 4 {
             // lead II is magenta: push the red lamp's core towards violet
@@ -864,29 +868,8 @@ fn jwala_page(app: &mut App, p: &mut Painter, r: Rect) {
         app.hits.push((hit, Hit::Channel(i as u8)));
     }
     let c0 = at(AMP_CH_X[0], AMP_ROW_Y);
-    let c3 = at(AMP_CH_X[4], AMP_ROW_Y);
+    let c3 = at(AMP_CH_X[3], AMP_ROW_Y);
     p.text_in(Font::ArialBold, lf, "CHANNEL", Rect::new(c0.0, label_y, c3.0 - c0.0, lf * 2.0), 0.5, 0.5, PRINT);
-
-    // the acoustic channel's switches: dimmed print while another channel is selected
-    let acoustic = ch == spec::ACOUSTIC;
-    let ink = if acoustic { PRINT } else { with_alpha(PRINT, 110) };
-    let sw = [app.params.decay.value(), app.params.attack.value(), app.params.dynamic.value()];
-    for (i, fx) in AMP_ACOUSTIC_X.iter().enumerate() {
-        let c = at(*fx, AMP_ROW_Y);
-        amp_led(app, p, c, ld, sw[i].then_some(("amp_led_green.png", rgb(90, 180, 255))));
-        if sw[i] {
-            // blue like the acoustic channel's lamp
-            p.ellipse(Rect::centered(c.0, c.1, ld * 0.55, ld * 0.55), rgba(130, 200, 255, 210));
-        }
-        p.text_in(Font::ArialBold, lf * 0.82, spec::ACOUSTIC_SWITCHES[i], Rect::new(c.0 - 40.0, c.1 + ld * 0.8, 80.0, lf * 2.0), 0.5, 0.5, ink);
-        if hot(app, Hit::Acoustic(i as u8)) {
-            p.ellipse_stroke(Rect::centered(c.0, c.1, ld * 1.7, ld * 1.7), 1.2, with_alpha(PRINT, 120));
-        }
-        app.hits.push((Rect::centered(c.0, c.1 + ld * 0.6, ld * 1.8, ld * 3.2), Hit::Acoustic(i as u8)));
-    }
-    let a0 = at(AMP_ACOUSTIC_X[0], AMP_ROW_Y);
-    let a2 = at(AMP_ACOUSTIC_X[2], AMP_ROW_Y);
-    p.text_in(Font::ArialBold, lf, "ACOUSTIC", Rect::new(a0.0 - 20.0, label_y, a2.0 - a0.0 + 40.0, lf * 2.0), 0.5, 0.5, ink);
 
     // bright
     let bright = app.params.bright.value();
@@ -932,7 +915,7 @@ const K_POWER_PATCH: [f32; 4] = [0.7803, 0.6723, 0.8351, 0.7925];
 const K_JEWEL_PATCH: [f32; 4] = [0.8599, 0.6485, 0.9125, 0.7619];
 /// Jack bore diameter, as a fraction of the head's width.
 const K_JACK_D: f32 = 0.0135;
-/// The head's width relative to the Jwala head's (it is a taller box).
+/// The head's width relative to the Onyx head's (it is a taller box).
 const K_WIDTH: f32 = 0.9;
 
 /// The knob under each of the seven knobs: VOLUME is the rig's OUTPUT level.
@@ -1052,6 +1035,149 @@ fn kestrel_page(app: &mut App, p: &mut Painter, r: Rect) {
         }
         app.hits.push((pw, Hit::Power));
         app.hits.push((patch(K_JEWEL_PATCH), Hit::Power));
+    }
+}
+
+// ------------------------------------------------------------------ WREN
+
+// The acoustic channel's head. The faceplate is the concept render (concepts/acoustic_W3wren_3mesh_802.png)
+// with its control panel cleared and the lit power lamp kept; tools/cut_wren.py cuts it and one of the
+// render's wood knobs, and prints these positions as fractions of wren_head.png.
+/// BODY BASS MID TREBLE AIR RESO LEVEL.
+const W_KNOB_X: [f32; 7] = [0.3040, 0.3737, 0.4433, 0.5130, 0.5826, 0.6523, 0.7220];
+/// DECAY ATTACK DYNAMIC, mini toggles left of the knobs.
+const W_SWITCH_X: [f32; 3] = [0.1279, 0.1799, 0.2318];
+/// BRIGHT, a mini toggle between the knobs and the lamp.
+const W_BRIGHT_X: f32 = 0.7878;
+const W_ROW_Y: f32 = 0.8034;
+/// The wood knob's width, and wren_knob.png's (tools/cut_wren_knob.py: the sprite is centred on the knob's cap,
+/// with the skirt above it), as fractions of the head's width; and the pointer's end, inside the cap.
+const W_KNOB_D: f32 = 0.0428;
+const W_KNOB_TEX_D: f32 = 0.054;
+const W_POINTER_TO: f32 = 0.33;
+const W_LAMP: (f32, f32) = (0.8613, 0.7981);
+/// The lamp unlit (wren_lamp_off.png), over the render's lit lamp.
+const W_LAMP_PATCH: [f32; 4] = [0.8309, 0.7361, 0.8904, 0.8577];
+/// The lamp lit with its halo (wren_lamp_on.png).
+const W_LAMP_ON_PATCH: [f32; 4] = [0.8189, 0.7115, 0.9025, 0.8823];
+/// The head's width relative to the Onyx head's (it is a taller box).
+const W_WIDTH: f32 = 0.88;
+/// A toggle's nut, across the flats, as a fraction of the head's width; and the nut's width in its sprites
+/// (wren_toggle_up.png / _down.png, printed by tools/cut_wren_toggle.py).
+const W_TOGGLE_D: f32 = 0.030;
+const W_TOGGLE_NUT: f32 = 0.4167;
+
+fn wren_page(app: &mut App, p: &mut Painter, r: Rect) {
+    const PRINT: Color = [58.0 / 255.0, 52.0 / 255.0, 46.0 / 255.0, 0.92];
+    let (ww0, wh0) = app.tex_size("wren_head.png");
+    let (cw0, ch0) = app.tex_size("wren_cab.png");
+    let hw = ((r.w - 100.0) / AMP_CAB_W).min(1400.0).max(600.0);
+    let ww = hw * W_WIDTH;
+    let head = Rect::new(r.x + (r.w - ww) / 2.0, r.y + 96.0, ww, ww * wh0 / ww0);
+    let cw = hw * AMP_CAB_W;
+    let cab = Rect::new(r.x + (r.w - cw) / 2.0, head.bottom() - head.h * 0.004, cw, cw * ch0 / cw0);
+    let at = |fx: f32, fy: f32| (head.x + head.w * fx, head.y + head.h * fy);
+    let patch = |b: [f32; 4]| Rect::new(head.x + head.w * b[0], head.y + head.h * b[1], head.w * (b[2] - b[0]), head.h * (b[3] - b[1]));
+
+    p.fill(r, SLATE);
+    p.text(Font::Semibold, 15.0, "AMPLIFIER", 30.0, r.y + 20.0, rgb(240, 242, 245));
+    p.text(Font::Regular, 9.0, "WREN: turns a magnetic-pickup DI into a miked acoustic guitar — drag knobs (Shift = fine, double-click = reset), flip the toggles", 33.0, r.y + 52.0, rgba(205, 210, 220, 150));
+
+    // GPU soft shadows like the Onyx page: the stack on the slate, then the knobs on the panel
+    let u = ww / 1.6;
+    let key = layout_key(r, 9);
+    let (head_t, cab_t) = (app.tex("wren_head.png"), app.tex("wren_cab.png"));
+    p.shadow(
+        2,
+        key,
+        [
+            ShadowTerm { dx: u * 0.012, dy: u * 0.006, blur: u * 0.01, strength: 0.6 },
+            ShadowTerm { dx: u * 0.07, dy: u * 0.035, blur: u * 0.05, strength: 0.5 },
+            ShadowTerm { dx: u * 0.16, dy: u * 0.08, blur: u * 0.16, strength: 0.4 },
+        ],
+        |op| {
+            op.image(cab_t, cab);
+            op.image(head_t, head);
+        },
+        None,
+    );
+    p.image(cab_t, cab);
+    p.image(head_t, head);
+
+    let kd = ww * W_KNOB_TEX_D;
+    let knob_t = app.tex("wren_knob.png");
+    let parts = |op: &mut Painter| {
+        for fx in W_KNOB_X {
+            let c = at(fx, W_ROW_Y);
+            op.ellipse(Rect::centered(c.0, c.1, ww * W_KNOB_D, ww * W_KNOB_D), [0.0, 0.0, 0.0, 1.0]);
+        }
+    };
+    let face = |op: &mut Painter| op.image(head_t, head);
+    p.shadow(
+        3,
+        layout_key(r, 10),
+        [
+            ShadowTerm { dx: kd * 0.05, dy: kd * 0.06, blur: kd * 0.04, strength: 0.55 },
+            ShadowTerm { dx: kd * 0.14, dy: kd * 0.18, blur: kd * 0.14, strength: 0.4 },
+            ShadowTerm { dx: kd * 0.3, dy: kd * 0.36, blur: kd * 0.32, strength: 0.25 },
+        ],
+        parts,
+        Some(&face),
+    );
+
+    // printing on the panel: labels above the controls, dark on the cream
+    let lf = (ww / 140.0).clamp(6.0, 9.5);
+    let label_y = head.y + head.h * W_ROW_Y - kd * 0.66 - lf * 2.4;
+    let label = |p: &mut Painter, x: f32, s: &str| p.text_in(Font::ArialBold, lf, s, Rect::new(x - 60.0, label_y, 120.0, lf * 2.0), 0.5, 0.5, PRINT);
+
+    for (i, fx) in W_KNOB_X.iter().enumerate() {
+        let c = at(*fx, W_ROW_Y);
+        knob(app, p, Rect::centered(c.0, c.1, kd, kd), Knob::Amp(i), knob_t, KnobLook { pointer_to: W_POINTER_TO, ticks: Some(with_alpha(PRINT, 170)), baked_shadow: true });
+        label(p, c.0, spec::ACOUSTIC_KNOB_NAMES[i]);
+    }
+
+    // mini toggles: the brass toggle render (tools/cut_wren_toggle.py), bat up when on
+    let ring = |p: &mut Painter, c: (f32, f32), d: f32| p.ellipse_stroke(Rect::centered(c.0, c.1, d, d), 1.4, with_alpha(PRINT, 140));
+    let nut = ww * W_TOGGLE_D;
+    let sd = nut / 1.25;
+    let (t_up, t_down) = (app.tex("wren_toggle_up.png"), app.tex("wren_toggle_down.png"));
+    let toggle = |p: &mut Painter, c: (f32, f32), on: bool| {
+        let s = nut / W_TOGGLE_NUT;
+        p.image(if on { t_up } else { t_down }, Rect::centered(c.0, c.1, s, s));
+    };
+    let sw = [app.params.decay.value(), app.params.attack.value(), app.params.dynamic.value()];
+    for (i, fx) in W_SWITCH_X.iter().enumerate() {
+        let c = at(*fx, W_ROW_Y);
+        toggle(p, c, sw[i]);
+        label(p, c.0, spec::ACOUSTIC_SWITCHES[i]);
+        if hot(app, Hit::Acoustic(i as u8)) {
+            ring(p, c, sd * 3.0);
+        }
+        app.hits.push((Rect::centered(c.0, c.1, sd * 3.0, sd * 3.0), Hit::Acoustic(i as u8)));
+    }
+    let c = at(W_BRIGHT_X, W_ROW_Y);
+    toggle(p, c, app.params.bright.value());
+    label(p, c.0, "BRIGHT");
+    if hot(app, Hit::Bright) {
+        ring(p, c, sd * 3.0);
+    }
+    app.hits.push((Rect::centered(c.0, c.1, sd * 3.0, sd * 3.0), Hit::Bright));
+
+    // power: the lamp lit and glowing, or put out
+    let on = app.audio.is_none() || app.audio_running();
+    let lc = at(W_LAMP.0, W_LAMP.1);
+    if on {
+        p.image(app.tex("wren_lamp_on.png"), patch(W_LAMP_ON_PATCH));
+    } else {
+        p.image(app.tex("wren_lamp_off.png"), patch(W_LAMP_PATCH));
+    }
+    label(p, lc.0, "POWER");
+    if app.audio.is_some() {
+        let lr = Rect::centered(lc.0, lc.1, ww * 0.05, ww * 0.05);
+        if hot(app, Hit::Power) {
+            ring(p, lc, lr.w);
+        }
+        app.hits.push((lr, Hit::Power));
     }
 }
 
@@ -1253,7 +1379,7 @@ fn cab_page(app: &mut App, p: &mut Painter, r: Rect) {
             cy = panel.bottom() - 30.0 - ks / 2.0;
         }
         let kr = Rect::centered(cx, cy, ks, ks);
-        knob(app, p, kr, Knob::Cab(i), img, KnobLook { ticks: Some(with_alpha(ACCENT, 150)), baked_shadow: false });
+        knob(app, p, kr, Knob::Cab(i), img, KnobLook { pointer_to: 0.44, ticks: Some(with_alpha(ACCENT, 150)), baked_shadow: false });
         p.text_in(Font::ArialBold, 7.5, spec::CAB_KNOBS[i].name, Rect::new(kr.x - 30.0, kr.y - 26.0, kr.w + 60.0, 14.0), 0.5, 0.5, TEXT);
     }
 }

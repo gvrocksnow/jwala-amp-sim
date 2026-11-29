@@ -37,6 +37,7 @@ static class Program
         if (page == "tuner") f.OpenTunerForScreenshot();
         else if (page == "kestrel") f.ShowKestrelForScreenshot();
         else if (page == "headmenu") f.ShowHeadMenuForScreenshot();
+        else if (page == "wren") f.ShowWrenForScreenshot();
         else if (page != null) f.ShowPage(page);
         Application.DoEvents();
         using var bmp = new System.Drawing.Bitmap(f.Width, f.Height);
