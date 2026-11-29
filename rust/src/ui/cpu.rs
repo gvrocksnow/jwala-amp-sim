@@ -260,7 +260,14 @@ impl Ctx<'_> {
                     continue;
                 }
                 let pc = (lx - half.0, ly - half.1);
-                let uv = (uv0.0 + duv.0 * lx * inv_w, uv0.1 + duv.1 * ly * inv_h);
+                // turned images (see `vs_quad`)
+                let (tx, ty) = if k == K_IMAGE && i.p[2] != 0.0 {
+                    let (s, c) = i.p[2].sin_cos();
+                    (c * pc.0 + s * pc.1 + half.0, c * pc.1 - s * pc.0 + half.1)
+                } else {
+                    (lx, ly)
+                };
+                let uv = (uv0.0 + duv.0 * tx * inv_w, uv0.1 + duv.1 * ty * inv_h);
                 let mut col = i.color;
                 let a;
                 let src: Px = if k == K_IMAGE || k == K_TILE {

@@ -241,6 +241,13 @@ impl<'a> Painter<'a> {
         self.push(tex, i);
     }
 
+    /// Image turned `angle` radians clockwise about the rect's centre. Its corners must be transparent.
+    pub fn image_rotated(&mut self, tex: TexId, r: Rect, angle: f32) {
+        let mut i = self.inst(r, K_IMAGE, [1.0; 4]);
+        i.p[2] = angle;
+        self.push(tex, i);
+    }
+
     /// Image clipped to a rounded rect.
     pub fn image_rounded(&mut self, tex: TexId, r: Rect, uv: [f32; 4], radius: f32) {
         let mut i = self.inst(r, K_IMAGE, [1.0; 4]);

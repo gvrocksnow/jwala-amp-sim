@@ -68,7 +68,14 @@ fn vs_quad(@builtin(vertex_index) vi: u32, i: Inst) -> VOut {
     var o: VOut;
     o.pos = vec4(world.x / g.size.x * 2.0 - 1.0, 1.0 - world.y / g.size.y * 2.0, 0.0, 1.0);
     o.local = local;
-    let t = local / max(i.rect.zw, vec2(1e-4));
+    var t = local / max(i.rect.zw, vec2(1e-4));
+    // images turned about their centre (p.z radians, clockwise): the texture coordinates turn the other way
+    if KIND == K_IMAGE && i.p.z != 0.0 {
+        let d = (t - vec2(0.5)) * i.rect.zw;
+        let s = sin(i.p.z);
+        let k = cos(i.p.z);
+        t = vec2(k * d.x + s * d.y, k * d.y - s * d.x) / max(i.rect.zw, vec2(1e-4)) + vec2(0.5);
+    }
     o.uv = mix(i.uv.xy, i.uv.zw, t);
     o.world = world;
     o.rect = i.rect;

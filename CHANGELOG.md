@@ -5,7 +5,7 @@ All notable changes to Jwala are recorded here, newest first.
 ## [0.5.0] - 2026-11-29
 
 ### Added
-- **WREN acoustic head (Rust and C#):** the ACOUSTIC channel now has a head of its own, the third entry in the **HEAD** dropdown. It has a light ash wood cabinet (only the leather handle shows above the front edge), a fine grey mesh grille and a chrome script logo, with seven textured wood knobs (BODY, BASS, MID, TREBLE, AIR, RESO, LEVEL), chrome mini toggles for **DECAY**, **ATTACK**, **DYNAMIC** and **BRIGHT**, and a bright blue **POWER** lamp with a halo. The sound is unchanged: it is still channel 3, so saved presets load as before.
+- **WREN acoustic head (Rust and C#):** the ACOUSTIC channel now has a head of its own, the third entry in the **HEAD** dropdown. It has a light ash wood cabinet (only the leather handle shows above the front edge), a fine grey mesh grille and a chrome script logo, with seven wood knobs (BODY, BASS, MID, TREBLE, AIR, RESO, LEVEL), each with its own grain, ridged skirt and printed ticks, its cap turning with a white mark; small push buttons for **ATTACK** and **DYNAMIC** (a clear pearl button, glowing white when on); brass mini toggles for **DECAY** and **BRIGHT**; and a bright blue **POWER** lamp with a halo. The sound is unchanged: it is still channel 3, so saved presets load as before.
 - **WREN cabinet (Rust and C#):** the WREN head stands on a matching cabinet instead of the black one: light ash wood, brass corners, cream piping, rubber feet and the head's own grille cloth.
 - **C# dev aid:** `Jwala.exe --screenshot out.png wren` shows the amp page with the WREN head.
 

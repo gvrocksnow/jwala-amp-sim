@@ -714,10 +714,9 @@ fn head_thumb(app: &App, p: &mut Painter, b: Rect, img: &str) {
         amp_led(app, p, at(AMP_POWER_X), ld, Some(("amp_led_green.png", rgb(60, 255, 90))));
     } else if img == "wren_head.png" {
         // the WREN's knobs too
-        let knob_t = app.tex("wren_knob.png");
         let kd = head.w * W_KNOB_TEX_D;
-        for fx in W_KNOB_X {
-            p.image(knob_t, Rect::centered(head.x + head.w * fx, head.y + head.h * W_ROW_Y, kd, kd));
+        for i in 0..7 {
+            p.image(app.tex(W_KNOB_IMG[i]), Rect::centered(head.x + head.w * W_KNOB_X[i], head.y + head.h * W_KNOB_Y[i], kd, kd));
         }
     }
 }
@@ -1041,25 +1040,35 @@ fn kestrel_page(app: &mut App, p: &mut Painter, r: Rect) {
 // ------------------------------------------------------------------ WREN
 
 // The acoustic channel's head. The faceplate is the concept render (concepts/acoustic_W3wren_3mesh_802.png)
-// with its control panel cleared and the lit power lamp kept; tools/cut_wren.py cuts it and one of the
-// render's wood knobs, and prints these positions as fractions of wren_head.png.
-/// BODY BASS MID TREBLE AIR RESO LEVEL.
-const W_KNOB_X: [f32; 7] = [0.3040, 0.3737, 0.4433, 0.5130, 0.5826, 0.6523, 0.7220];
-/// DECAY ATTACK DYNAMIC, mini toggles left of the knobs.
-const W_SWITCH_X: [f32; 3] = [0.1279, 0.1799, 0.2318];
-/// BRIGHT, a mini toggle between the knobs and the lamp.
-const W_BRIGHT_X: f32 = 0.7878;
-const W_ROW_Y: f32 = 0.8034;
-/// The wood knob's width, and wren_knob.png's (tools/cut_wren_knob.py: the sprite is centred on the knob's cap,
-/// with the skirt above it), as fractions of the head's width; and the pointer's end, inside the cap.
-const W_KNOB_D: f32 = 0.0428;
-const W_KNOB_TEX_D: f32 = 0.054;
-const W_POINTER_TO: f32 = 0.33;
+// with its control panel cleared and the lit power lamp kept; tools/cut_wren.py cuts it and prints these
+// positions as fractions of wren_head.png. The knobs and small buttons are the render's own.
+/// BODY BASS MID TREBLE AIR RESO LEVEL, each where it stands in the render.
+const W_KNOB_X: [f32; 7] = [0.2685, 0.3401, 0.4123, 0.4851, 0.5583, 0.6298, 0.7042];
+const W_KNOB_Y: [f32; 7] = [0.8072, 0.8072, 0.8079, 0.8085, 0.8098, 0.8111, 0.8118];
+/// DECAY (a brass toggle), ATTACK and DYNAMIC (small push buttons), left of the knobs.
+const W_SWITCH_X: [f32; 3] = [0.0950, 0.1457, 0.2046];
+/// BRIGHT, a brass toggle between the knobs and the lamp.
+const W_BRIGHT_X: f32 = 0.7783;
+const W_ROW_Y: f32 = 0.8092;
+/// The labels' centre, and the printed ring-and-dot above each button.
+const W_LABEL_Y: f32 = 0.7025;
+const W_DOT_Y: f32 = 0.7490;
+/// Fractions of the head's width (tools/cut_wren_knob.py): a knob's cap and skirt (for its shadow), its sprite with
+/// the printed ticks, the turning faces, a button's sprite and the ring-and-dot's.
+const W_KNOB_D: f32 = 0.0460;
+const W_KNOB_TEX_D: f32 = 0.0836;
+const W_CAP_D: [f32; 7] = [0.0393, 0.0399, 0.0393, 0.0386, 0.0386, 0.0393, 0.0386];
+const W_BUTTON_D: f32 = 0.0507;
+/// A button itself within its sprite (for its shadow).
+const W_BUTTON_FACE_D: f32 = 0.0240;
+const W_DOT_D: f32 = 0.0114;
+const W_KNOB_IMG: [&str; 7] = ["wren_knob0.png", "wren_knob1.png", "wren_knob2.png", "wren_knob3.png", "wren_knob4.png", "wren_knob5.png", "wren_knob6.png"];
+const W_CAP_IMG: [&str; 7] = ["wren_cap0.png", "wren_cap1.png", "wren_cap2.png", "wren_cap3.png", "wren_cap4.png", "wren_cap5.png", "wren_cap6.png"];
 const W_LAMP: (f32, f32) = (0.8613, 0.7981);
 /// The lamp unlit (wren_lamp_off.png), over the render's lit lamp.
 const W_LAMP_PATCH: [f32; 4] = [0.8309, 0.7361, 0.8904, 0.8577];
 /// The lamp lit with its halo (wren_lamp_on.png).
-const W_LAMP_ON_PATCH: [f32; 4] = [0.8189, 0.7115, 0.9025, 0.8823];
+const W_LAMP_ON_PATCH: [f32; 4] = [0.81188, 0.69604, 0.91125, 0.89911];
 /// The head's width relative to the Onyx head's (it is a taller box).
 const W_WIDTH: f32 = 0.88;
 /// A toggle's nut, across the flats, as a fraction of the head's width; and the nut's width in its sprites
@@ -1105,11 +1114,16 @@ fn wren_page(app: &mut App, p: &mut Painter, r: Rect) {
     p.image(head_t, head);
 
     let kd = ww * W_KNOB_TEX_D;
-    let knob_t = app.tex("wren_knob.png");
     let parts = |op: &mut Painter| {
-        for fx in W_KNOB_X {
+        for i in 0..7 {
+            let c = at(W_KNOB_X[i], W_KNOB_Y[i]);
+            let d = ww * W_KNOB_D;
+            op.ellipse(Rect::centered(c.0 + d * 0.04, c.1 - d * 0.05, d, d), [0.0, 0.0, 0.0, 1.0]);
+        }
+        for fx in [W_SWITCH_X[1], W_SWITCH_X[2]] {
             let c = at(fx, W_ROW_Y);
-            op.ellipse(Rect::centered(c.0, c.1, ww * W_KNOB_D, ww * W_KNOB_D), [0.0, 0.0, 0.0, 1.0]);
+            let d = ww * W_BUTTON_FACE_D;
+            op.ellipse(Rect::centered(c.0, c.1, d, d), [0.0, 0.0, 0.0, 1.0]);
         }
     };
     let face = |op: &mut Painter| op.image(head_t, head);
@@ -1117,9 +1131,9 @@ fn wren_page(app: &mut App, p: &mut Painter, r: Rect) {
         3,
         layout_key(r, 10),
         [
-            ShadowTerm { dx: kd * 0.05, dy: kd * 0.06, blur: kd * 0.04, strength: 0.55 },
-            ShadowTerm { dx: kd * 0.14, dy: kd * 0.18, blur: kd * 0.14, strength: 0.4 },
-            ShadowTerm { dx: kd * 0.3, dy: kd * 0.36, blur: kd * 0.32, strength: 0.25 },
+            ShadowTerm { dx: kd * 0.03, dy: kd * 0.04, blur: kd * 0.03, strength: 0.5 },
+            ShadowTerm { dx: kd * 0.09, dy: kd * 0.11, blur: kd * 0.09, strength: 0.4 },
+            ShadowTerm { dx: kd * 0.19, dy: kd * 0.23, blur: kd * 0.2, strength: 0.25 },
         ],
         parts,
         Some(&face),
@@ -1127,16 +1141,22 @@ fn wren_page(app: &mut App, p: &mut Painter, r: Rect) {
 
     // printing on the panel: labels above the controls, dark on the cream
     let lf = (ww / 140.0).clamp(6.0, 9.5);
-    let label_y = head.y + head.h * W_ROW_Y - kd * 0.66 - lf * 2.4;
-    let label = |p: &mut Painter, x: f32, s: &str| p.text_in(Font::ArialBold, lf, s, Rect::new(x - 60.0, label_y, 120.0, lf * 2.0), 0.5, 0.5, PRINT);
+    let label = |p: &mut Painter, x: f32, s: &str| p.text_in(Font::ArialBold, lf, s, Rect::new(x - 60.0, head.y + head.h * W_LABEL_Y - lf, 120.0, lf * 2.0), 0.5, 0.5, PRINT);
 
-    for (i, fx) in W_KNOB_X.iter().enumerate() {
-        let c = at(*fx, W_ROW_Y);
-        knob(app, p, Rect::centered(c.0, c.1, kd, kd), Knob::Amp(i), knob_t, KnobLook { pointer_to: W_POINTER_TO, ticks: Some(with_alpha(PRINT, 170)), baked_shadow: true });
+    // the render's knobs (tools/cut_wren_knob.py): body, ticks and index line stay put, the cap's face turns
+    for i in 0..7 {
+        let c = at(W_KNOB_X[i], W_KNOB_Y[i]);
+        p.image(app.tex(W_KNOB_IMG[i]), Rect::centered(c.0, c.1, kd, kd));
+        let v = app.params.knob(Knob::Amp(i)).value();
+        let d = ww * W_CAP_D[i];
+        p.image_rotated(app.tex(W_CAP_IMG[i]), Rect::centered(c.0, c.1, d, d), (-150.0 + 300.0 * v).to_radians());
+        let hit = ww * W_KNOB_D;
+        app.hits.push((Rect::centered(c.0, c.1, hit, hit).inflate(6.0, 6.0), Hit::Knob(Knob::Amp(i))));
         label(p, c.0, spec::ACOUSTIC_KNOB_NAMES[i]);
     }
 
-    // mini toggles: the brass toggle render (tools/cut_wren_toggle.py), bat up when on
+    // DECAY and BRIGHT: the brass toggle render (tools/cut_wren_toggle.py), bat up when on. ATTACK and DYNAMIC: the
+    // concept's clear button, glowing white when on
     let ring = |p: &mut Painter, c: (f32, f32), d: f32| p.ellipse_stroke(Rect::centered(c.0, c.1, d, d), 1.4, with_alpha(PRINT, 140));
     let nut = ww * W_TOGGLE_D;
     let sd = nut / 1.25;
@@ -1148,20 +1168,28 @@ fn wren_page(app: &mut App, p: &mut Painter, r: Rect) {
     let sw = [app.params.decay.value(), app.params.attack.value(), app.params.dynamic.value()];
     for (i, fx) in W_SWITCH_X.iter().enumerate() {
         let c = at(*fx, W_ROW_Y);
-        toggle(p, c, sw[i]);
+        if i == 0 {
+            toggle(p, c, sw[i]);
+        } else {
+            let dc = at(*fx, W_DOT_Y);
+            let (dd, bd) = (ww * W_DOT_D, ww * W_BUTTON_D);
+            p.image(app.tex("wren_dot.png"), Rect::centered(dc.0, dc.1, dd, dd));
+            let img = app.tex(if sw[i] { "wren_button_on.png" } else { "wren_button_off.png" });
+            p.image(img, Rect::centered(c.0, c.1, bd, bd));
+        }
         label(p, c.0, spec::ACOUSTIC_SWITCHES[i]);
         if hot(app, Hit::Acoustic(i as u8)) {
-            ring(p, c, sd * 3.0);
+            ring(p, c, sd * 2.4);
         }
-        app.hits.push((Rect::centered(c.0, c.1, sd * 3.0, sd * 3.0), Hit::Acoustic(i as u8)));
+        app.hits.push((Rect::centered(c.0, c.1, sd * 2.4, sd * 2.4), Hit::Acoustic(i as u8)));
     }
     let c = at(W_BRIGHT_X, W_ROW_Y);
     toggle(p, c, app.params.bright.value());
     label(p, c.0, "BRIGHT");
     if hot(app, Hit::Bright) {
-        ring(p, c, sd * 3.0);
+        ring(p, c, sd * 2.4);
     }
-    app.hits.push((Rect::centered(c.0, c.1, sd * 3.0, sd * 3.0), Hit::Bright));
+    app.hits.push((Rect::centered(c.0, c.1, sd * 2.4, sd * 2.4), Hit::Bright));
 
     // power: the lamp lit and glowing, or put out
     let on = app.audio.is_none() || app.audio_running();

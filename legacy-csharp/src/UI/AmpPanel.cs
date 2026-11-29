@@ -57,21 +57,28 @@ sealed class AmpPanel : WidgetSurface
 
     // ---- WREN (a port of the Rust amp page's wren_page): the acoustic channel's head. The faceplate is the concept
     // render (concepts/acoustic_W3wren_3mesh_802.png) with its control panel cleared and the lit power lamp kept;
-    // tools/cut_wren.py cuts it and one of the render's wood knobs, and prints these positions as fractions of
-    // wren_head.png.
-    /// <summary>BODY BASS MID TREBLE AIR RESO LEVEL.</summary>
-    static readonly float[] WKnobX = { 0.3040f, 0.3737f, 0.4433f, 0.5130f, 0.5826f, 0.6523f, 0.7220f };
-    /// <summary>DECAY ATTACK DYNAMIC, mini toggles left of the knobs; BRIGHT between the knobs and the lamp.</summary>
-    static readonly float[] WSwitchX = { 0.1279f, 0.1799f, 0.2318f };
-    const float WBrightX = 0.7878f, WRowY = 0.8034f;
-    /// <summary>The wood knob's width, and wren_knob.png's (tools/cut_wren_knob.py: the sprite is centred on the knob's
-    /// cap, with the skirt above it), as fractions of the head's width; and the pointer's end, inside the cap.</summary>
-    const float WKnobD = 0.0428f, WKnobTexD = 0.054f, WPointerTo = 0.33f;
+    // tools/cut_wren.py cuts it and prints these positions as fractions of wren_head.png. The knobs and small buttons
+    // are the render's own.
+    /// <summary>BODY BASS MID TREBLE AIR RESO LEVEL, each where it stands in the render.</summary>
+    static readonly float[] WKnobX = { 0.2685f, 0.3401f, 0.4123f, 0.4851f, 0.5583f, 0.6298f, 0.7042f };
+    static readonly float[] WKnobY = { 0.8072f, 0.8072f, 0.8079f, 0.8085f, 0.8098f, 0.8111f, 0.8118f };
+    /// <summary>DECAY (a brass toggle), ATTACK and DYNAMIC (small push buttons), left of the knobs; BRIGHT,
+    /// a brass toggle between the knobs and the lamp.</summary>
+    static readonly float[] WSwitchX = { 0.0950f, 0.1457f, 0.2046f };
+    const float WBrightX = 0.7783f, WRowY = 0.8092f;
+    /// <summary>The labels' centre, and the printed ring-and-dot above each button.</summary>
+    const float WLabelY = 0.7025f, WDotY = 0.7490f;
+    /// <summary>Fractions of the head's width (tools/cut_wren_knob.py): a knob's cap and skirt (for its shadow), its
+    /// sprite with the printed ticks, the turning faces, a button's sprite and the ring-and-dot's.</summary>
+    const float WKnobD = 0.0460f, WKnobTexD = 0.0836f, WButtonD = 0.0507f, WDotD = 0.0114f, WButtonFaceD = 0.0240f;
+    static readonly float[] WCapD = { 0.0393f, 0.0399f, 0.0393f, 0.0386f, 0.0386f, 0.0393f, 0.0386f };
+    static readonly string[] WKnobImg = { "wren_knob0.png", "wren_knob1.png", "wren_knob2.png", "wren_knob3.png", "wren_knob4.png", "wren_knob5.png", "wren_knob6.png" };
+    static readonly string[] WCapImg = { "wren_cap0.png", "wren_cap1.png", "wren_cap2.png", "wren_cap3.png", "wren_cap4.png", "wren_cap5.png", "wren_cap6.png" };
     static readonly PointF WLamp = new(0.8613f, 0.7981f);
     /// <summary>The lamp unlit (wren_lamp_off.png), over the render's lit lamp.</summary>
     static readonly float[] WLampPatch = { 0.8309f, 0.7361f, 0.8904f, 0.8577f };
     /// <summary>The lamp lit with its halo (wren_lamp_on.png).</summary>
-    static readonly float[] WLampOnPatch = { 0.8189f, 0.7115f, 0.9025f, 0.8823f };
+    static readonly float[] WLampOnPatch = { 0.81188f, 0.69604f, 0.91125f, 0.89911f };
     /// <summary>The head's width relative to the Onyx head's (it is a taller box).</summary>
     const float WWidth = 0.88f;
     /// <summary>A toggle's nut, across the flats, as a fraction of the head's width; and the nut's width in its sprites
@@ -132,9 +139,9 @@ sealed class AmpPanel : WidgetSurface
         if (img == "wren_head.png")
         {
             // the WREN's knobs are drawn live too
-            var wk = Assets.Image("wren_knob.png");
             float wd = h.Width * WKnobTexD;
-            foreach (var fx in WKnobX) g.DrawImage(wk, Centered(new PointF(h.X + h.Width * fx, h.Y + h.Height * WRowY), wd, wd));
+            for (int i = 0; i < WKnobX.Length; i++)
+                g.DrawImage(Assets.Image(WKnobImg[i]), Centered(new PointF(h.X + h.Width * WKnobX[i], h.Y + h.Height * WKnobY[i]), wd, wd));
             return;
         }
         if (img != "amp_head.png") return;
@@ -356,33 +363,37 @@ sealed class AmpPanel : WidgetSurface
         float cw = hw * CabW;
         cab = new RectangleF(r.X + (r.Width - cw) / 2, head.Bottom - head.Height * 0.004f, cw, cw * cabImg.Height / cabImg.Width);
 
-        // the render's wood knob, drawn live with a pointer and printed ticks
-        float kd = ww * WKnobTexD;
-        var knobImg = Assets.Image("wren_knob.png");
+        // the render's knobs: body, ticks and index line stay put, the cap's face turns with the value
         var knobs = m.Amp.HeadKnobs;
         for (int i = 0; i < knobs.Length; i++)
-            W.Add(new KnobWidget(knobs[i], knobImg) { Bounds = Centered(At(WKnobX[i], WRowY), kd, kd), Ticks = true, TickColor = Color.FromArgb(170, WPrint), ShadowBaked = true, PointerTo = WPointerTo });
+            W.Add(new KnobWidget(knobs[i], Assets.Image(WKnobImg[i]))
+            {
+                Bounds = Centered(At(WKnobX[i], WKnobY[i]), ww * WKnobD, ww * WKnobD), ImgScale = WKnobTexD / WKnobD,
+                Face = Assets.Image(WCapImg[i]), FaceScale = WCapD[i] / WKnobD, ShadowBaked = true,
+            });
 
-        // mini toggles: DECAY ATTACK DYNAMIC, and BRIGHT (the chrome toggle render, bat up when on)
+        // DECAY and BRIGHT: the brass toggle render, bat up when on. ATTACK and DYNAMIC: the concept's clear button,
+        // glowing white when on
         float nut = ww * WToggleD, sd = nut / 1.25f;
-        void Toggle(float fx, Func<bool> get, Action flip)
+        void Toggle(float fx, Func<bool> get, Action flip, bool button = false)
         {
             var c = At(fx, WRowY);
             W.Add(new CustomWidget
             {
-                Bounds = Centered(c, sd * 3, sd * 3),
+                Bounds = Centered(c, sd * 2.4f, sd * 2.4f),
                 OnPaint = (g, _, hot, _) =>
                 {
-                    float ts = nut / WToggleNut;
-                    g.DrawImage(Assets.Image(get() ? "wren_toggle_up.png" : "wren_toggle_down.png"), Centered(c, ts, ts));
-                    if (hot) using (var pen = new Pen(Color.FromArgb(140, WPrint), 1.4f)) g.DrawEllipse(pen, Centered(c, sd * 3, sd * 3));
+                    float ts = button ? ww * WButtonD : nut / WToggleNut;
+                    var img = button ? (get() ? "wren_button_on.png" : "wren_button_off.png") : (get() ? "wren_toggle_up.png" : "wren_toggle_down.png");
+                    g.DrawImage(Assets.Image(img), Centered(c, ts, ts));
+                    if (hot) using (var pen = new Pen(Color.FromArgb(140, WPrint), 1.4f)) g.DrawEllipse(pen, Centered(c, sd * 2.4f, sd * 2.4f));
                 },
                 OnDown = (_, _) => flip(),
             });
         }
         Toggle(WSwitchX[0], () => m.Amp.Decay, () => m.Amp.Decay = !m.Amp.Decay);
-        Toggle(WSwitchX[1], () => m.Amp.Attack, () => m.Amp.Attack = !m.Amp.Attack);
-        Toggle(WSwitchX[2], () => m.Amp.Dynamic, () => m.Amp.Dynamic = !m.Amp.Dynamic);
+        Toggle(WSwitchX[1], () => m.Amp.Attack, () => m.Amp.Attack = !m.Amp.Attack, true);
+        Toggle(WSwitchX[2], () => m.Amp.Dynamic, () => m.Amp.Dynamic = !m.Amp.Dynamic, true);
         Toggle(WBrightX, () => m.Amp.Bright, () => m.Amp.Bright = !m.Amp.Bright);
 
         // power: the lamp lit and glowing, or put out
@@ -433,17 +444,25 @@ sealed class AmpPanel : WidgetSurface
         SoftShadows.Cast(g, r.Size, og =>
         {
             using var black = new SolidBrush(Color.Black);
-            foreach (var fx in WKnobX) og.FillEllipse(black, Centered(At(fx, WRowY), skirt, skirt));
+            for (int i = 0; i < WKnobX.Length; i++)
+            {
+                var c = At(WKnobX[i], WKnobY[i]);
+                og.FillEllipse(black, Centered(new PointF(c.X + skirt * 0.04f, c.Y - skirt * 0.05f), skirt, skirt));
+            }
+            float bd = head.Width * WButtonFaceD;
+            foreach (var fx in new[] { WSwitchX[1], WSwitchX[2] }) og.FillEllipse(black, Centered(At(fx, WRowY), bd, bd));
         }, og => og.DrawImage(headImg, head), new[]
         {
-            new SoftShadows.Term(kd * 0.05f, kd * 0.06f, kd * 0.04f, 0.55f),
-            new SoftShadows.Term(kd * 0.14f, kd * 0.18f, kd * 0.14f, 0.4f),
-            new SoftShadows.Term(kd * 0.3f, kd * 0.36f, kd * 0.32f, 0.25f),
+            new SoftShadows.Term(kd * 0.03f, kd * 0.04f, kd * 0.03f, 0.5f),
+            new SoftShadows.Term(kd * 0.09f, kd * 0.11f, kd * 0.09f, 0.4f),
+            new SoftShadows.Term(kd * 0.19f, kd * 0.23f, kd * 0.2f, 0.25f),
         }, down: 1);
 
         // printing on the panel: labels above the controls, dark on the cream
         float lf = Math.Clamp(head.Width / 140f, 6f, 9.5f);
-        float labelY = head.Y + head.Height * WRowY - kd * 0.66f - lf * 2.4f;
+        float labelY = head.Y + head.Height * WLabelY - lf;
+        float dd = head.Width * WDotD;
+        foreach (var fx in new[] { WSwitchX[1], WSwitchX[2] }) g.DrawImage(Assets.Image("wren_dot.png"), Centered(At(fx, WDotY), dd, dd));
         using var font = Fonts.Get("Arial", lf, FontStyle.Bold);
         using var ink = new SolidBrush(WPrint);
         void Label(float fx, string s) => g.DrawString(s, font, ink, new RectangleF(At(fx, WRowY).X - 60, labelY, 120, lf * 2), Gfx.CenterNoWrap);

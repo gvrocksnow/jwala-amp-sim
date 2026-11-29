@@ -204,6 +204,10 @@ sealed class KnobWidget : Widget
     /// <summary>The page bakes this knob's shadow into its background layer (SoftShadows), so draw none.</summary>
     public bool ShadowBaked;
     public bool Ticks; public Color TickColor = Color.FromArgb(26, 26, 29);
+    /// <summary>Img's width as a multiple of the knob's (a sprite with print around the knob).</summary>
+    public float ImgScale = 1;
+    /// <summary>A cap face turned with the value in place of the drawn pointer, FaceScale knob widths across.</summary>
+    public Image Face; public float FaceScale = 1;
     /// <summary>Where the pointer starts and ends along the radius, and its width, as fractions of the knob's
     /// diameter. With no Img the knob is part of the page's background and only the pointer is drawn.</summary>
     public float PointerFrom = 0.1f, PointerTo = 0.44f, PointerWidth = 0.035f;
@@ -231,13 +235,25 @@ sealed class KnobWidget : Widget
         if (!ShadowBaked)
             using (var sh = new SolidBrush(Color.FromArgb(110, 0, 0, 0)))
                 g.FillEllipse(sh, b.X + b.Width * 0.04f, b.Y + b.Height * 0.09f, b.Width, b.Height);
-        if (Img != null) g.DrawImage(Img, b);
+        if (Img != null) g.DrawImage(Img, RectangleF.Inflate(b, b.Width * (ImgScale - 1) / 2, b.Height * (ImgScale - 1) / 2));
+        if (Face != null)
+        {
+            var state = g.Save();
+            g.TranslateTransform(cx, cy);
+            g.RotateTransform(-150 + 300 * P.Value);
+            float fd = b.Width * FaceScale;
+            g.DrawImage(Face, -fd / 2, -fd / 2, fd, fd);
+            g.Restore(state);
+        }
         double ang = (-150 + 300 * P.Value - 90) * Math.PI / 180;
         float p0 = b.Width * PointerFrom, p1 = b.Width * PointerTo;
         float x0 = cx + (float)Math.Cos(ang) * p0, y0 = cy + (float)Math.Sin(ang) * p0, x1 = cx + (float)Math.Cos(ang) * p1, y1 = cy + (float)Math.Sin(ang) * p1;
         float w = Math.Max(1.6f, b.Width * PointerWidth);
-        using (var pen = new Pen(Color.FromArgb(150, 0, 0, 0), w + 2.5f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawLine(pen, x0, y0, x1, y1);
-        using (var pen = new Pen(Pointer, w) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawLine(pen, x0, y0, x1, y1);
+        if (Face == null)
+        {
+            using (var pen = new Pen(Color.FromArgb(150, 0, 0, 0), w + 2.5f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawLine(pen, x0, y0, x1, y1);
+            using (var pen = new Pen(Pointer, w) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawLine(pen, x0, y0, x1, y1);
+        }
 
         if (dragging || hot)
         {
