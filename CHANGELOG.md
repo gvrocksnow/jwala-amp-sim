@@ -2,7 +2,7 @@
 
 All notable changes to Jwala are recorded here, newest first.
 
-## [Unreleased]
+## [0.5.0] - 2026-11-29
 
 ### Added
 - **WREN acoustic head (Rust and C#):** the ACOUSTIC channel now has a head of its own, the third entry in the **HEAD** dropdown. It has a light ash wood cabinet (only the leather handle shows above the front edge), a fine grey mesh grille and a chrome script logo, with seven textured wood knobs (BODY, BASS, MID, TREBLE, AIR, RESO, LEVEL), chrome mini toggles for **DECAY**, **ATTACK**, **DYNAMIC** and **BRIGHT**, and a bright blue **POWER** lamp with a halo. The sound is unchanged: it is still channel 3, so saved presets load as before.
@@ -15,6 +15,9 @@ All notable changes to Jwala are recorded here, newest first.
 - **HEAD dropdown (Rust and C#):** the amp page's head switch is now a dropdown at the top right, showing the current head's thumbnail and name and opening into a list of every head with a larger thumbnail and a one-line description. A click outside it or **Esc** closes it.
 - **K-800 head art (Rust and C#):** the top of the box no longer shows above the front edge; only the handle stands on it, like the ONYX head's.
 - **C# dev aid:** `Jwala.exe --screenshot out.png headmenu` shows the amp page with the HEAD dropdown open.
+
+### Version
+- Bumped to 0.5.0 in `rust/Cargo.toml` and `legacy-csharp/src/Jwala.csproj`.
 
 ## [0.4.0] - 2026-11-28
 
