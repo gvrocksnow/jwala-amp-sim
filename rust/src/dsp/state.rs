@@ -13,15 +13,19 @@ pub struct AmpState {
     pub presence: f32,
     pub depth: f32,
     pub master: f32,
-    /// 0 clean, 1 crunch, 2 lead, 3 acoustic, 4 lead II; 5 and 6 the KESTREL K-800's HIGH and LOW inputs.
+    /// 0 clean, 1 crunch, 2 lead, 3 acoustic, 4 lead II; 5 and 6 the KESTREL K-800's HIGH and LOW
+    /// inputs; 7 and 8 the ORIOLE's CLEAN and DIRTY channels.
     pub channel: u8,
     pub bright: bool,
     /// Acoustic-channel switches (see `dsp::acoustic`).
     pub decay: bool,
     pub attack: bool,
     pub dynamic: bool,
-    /// The K-800's STANDBY switch: the head is muted while it is on.
+    /// The K-800's and the ORIOLE's STANDBY switch: the head is muted while it is on.
     pub standby: bool,
+    /// The ORIOLE's own knobs (`spec::ORIOLE_KNOBS`) and its FULL / HALF power switch.
+    pub oriole: [f32; 10],
+    pub half_power: bool,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -87,6 +91,8 @@ impl RigState {
             attack: get("amp.ATTACK", 0.0) > 0.5,
             dynamic: get("amp.DYNAMIC", 0.0) > 0.5,
             standby: get("amp.STANDBY", 0.0) > 0.5,
+            oriole: std::array::from_fn(|i| get(&format!("oriole.{}", spec::ORIOLE_KNOBS[i].name), spec::ORIOLE_KNOBS[i].default)),
+            half_power: get("oriole.HALF", 0.0) > 0.5,
         };
         let c: Vec<f32> = spec::CAB_KNOBS.iter().map(|p| get(&format!("cab.{}", p.name), p.default)).collect();
         s.cab = CabState {

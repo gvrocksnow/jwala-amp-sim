@@ -4,11 +4,14 @@
 //! (LEAD II) swaps the preamp stages for the circuit-level one in `amp_hg` and the power stage
 //! for the one in `power_amp`, with its own tone stack values, all at 8x. Channels 5 and 6 are the
 //! KESTREL K-800 head's HIGH and LOW inputs: its own circuit-level preamp (`amp_k800`), the
-//! JCM800 tone stack and its own power amp, also at 8x.
+//! JCM800 tone stack and its own power amp, also at 8x. Channels 7 and 8 are the ORIOLE head's
+//! CLEAN and DIRTY channels: its own two-channel preamp (`amp_oriole`), a spring tank at the base
+//! rate, and four EL34s at full or half power, at 8x.
 
 use super::acoustic::AcousticSim;
 use super::amp_hg::{self, HiGain};
 use super::amp_k800::K800;
+use super::amp_oriole::{self, Oriole, SpringTank};
 use super::filters::{Biquad, OnePole, ToneStack};
 use super::oversampler::{Doubler, Oversampler, FACTOR};
 use super::pedals::Stomp;
@@ -103,8 +106,26 @@ pub struct AmpEngine {
     k_tone: ToneStack,
     k_hp: Biquad,
     k_pa: PowerAmp,
-    /// The K-800's output, ramped down while STANDBY is on.
+    /// The K-800's (or the ORIOLE's) output, ramped down while STANDBY is on.
     k_operate: f64,
+    /// The ORIOLE: preamp, power amp input high-pass and its power amp at full and half power, at
+    /// 8x; the spring tank at the base rate.
+    oriole: Oriole,
+    o_hp: Biquad,
+    o_pa: PowerAmp,
+    o_pa_half: PowerAmp,
+    o_half: bool,
+    tank: SpringTank,
+    /// The tank's input summed over one base-rate sample's 8x samples, and its last two returns
+    /// (interpolated across the 8x samples), with the position inside the current one.
+    tank_acc: f64,
+    tank_prev: f64,
+    tank_cur: f64,
+    tank_sub: usize,
+    /// Smoothed: the selected channel's VOLUME times the ATTENUATOR, and the REVERB level.
+    s_vol: f64,
+    s_att: f64,
+    s_rev: f64,
 }
 
 /// The LEAD II channel (`spec::HIGAIN`).
@@ -115,6 +136,15 @@ const HG_TONE_MAKEUP: f64 = 3.2;
 const K800_HIGH: u8 = 5;
 /// Level out of the K-800's tone stack into its power amp.
 const K800_TONE_MAKEUP: f64 = 4.0;
+/// The ORIOLE's channels (CLEAN, then DIRTY).
+const ORIOLE_CLEAN: u8 = 7;
+/// Level out of the ORIOLE's dirty tone stack, and its clean channel, into the power amp.
+const ORIOLE_DIRTY_MAKEUP: f64 = 4.0;
+const ORIOLE_CLEAN_MAKEUP: f64 = 7.0;
+/// The fixed presence its power amp's feedback network leaves (it has no PRESENCE knob).
+const ORIOLE_PRESENCE: f64 = 0.35;
+/// Spring return level at REVERB 10, against the dry signal.
+const ORIOLE_REVERB: f64 = 1.6;
 /// The K-800 has no DEPTH control: its EL34 power amp's light feedback already lets the 4x12's
 /// low resonance through.
 const K800_DEPTH: f64 = 0.0;
@@ -166,6 +196,19 @@ impl AmpEngine {
             k_hp: hg_hp_k(fs_os * 2.0),
             k_pa: PowerAmp::with_voicing(fs_os * 2.0, power_amp::EL34),
             k_operate: 1.0,
+            oriole: Oriole::new(fs_os * 2.0),
+            o_hp: hg_hp_k(fs_os * 2.0),
+            o_pa: PowerAmp::with_voicing(fs_os * 2.0, power_amp::EL34),
+            o_pa_half: PowerAmp::with_voicing(fs_os * 2.0, power_amp::EL34_HALF),
+            o_half: false,
+            tank: SpringTank::new(sample_rate),
+            tank_acc: 0.0,
+            tank_prev: 0.0,
+            tank_cur: 0.0,
+            tank_sub: 0,
+            s_vol: 0.0,
+            s_att: 0.0,
+            s_rev: 0.0,
         }
     }
 
@@ -221,10 +264,22 @@ impl AmpEngine {
             return;
         }
         let hg = p.channel == HIGAIN;
-        let k = p.channel >= K800_HIGH;
-        let ch = if hg || k { p.channel.min(K800_HIGH + 1) } else { p.channel.min(2) };
+        let orl = p.channel >= ORIOLE_CLEAN;
+        let k = p.channel >= K800_HIGH && !orl;
+        let ch = if orl { p.channel.min(ORIOLE_CLEAN + 1) } else if hg || k { p.channel.min(K800_HIGH + 1) } else { p.channel.min(2) };
         if ch as i32 != self.last_ch || p.bright != self.last_bright {
-            if k {
+            if orl {
+                // CLEAN <-> DIRTY is the head's own relay: the amp keeps running
+                if self.last_ch < ORIOLE_CLEAN as i32 {
+                    self.oriole.reset();
+                    self.o_pa.reset();
+                    self.o_pa_half.reset();
+                    self.o_hp.reset();
+                    self.tank.reset();
+                    (self.tank_acc, self.tank_prev, self.tank_cur, self.tank_sub) = (0.0, 0.0, 0.0, 0);
+                    self.x2 = Doubler::new();
+                }
+            } else if k {
                 // HIGH <-> LOW is only a different jack: the amp keeps running
                 if self.last_ch < K800_HIGH as i32 {
                     self.k800.reset();
@@ -257,6 +312,43 @@ impl AmpEngine {
             self.k_pa.set(p.presence as f64, K800_DEPTH);
             self.k_tone.set(p.treble as f64, p.middle as f64, p.bass as f64);
         }
+        let dirty = ch == ORIOLE_CLEAN + 1;
+        let (mut t_vol, mut t_att, mut t_rev) = (0.0, 0.0, 0.0);
+        if orl {
+            use crate::spec::oriole as o;
+            let q = |i: usize| p.oriole[i] as f64;
+            self.oriole.set(
+                &amp_oriole::Knobs {
+                    clean_volume: q(o::CLEAN_VOLUME),
+                    clean_treble: q(o::CLEAN_TREBLE),
+                    clean_bass: q(o::CLEAN_BASS),
+                    gain: q(o::GAIN),
+                    bass: q(o::BASS),
+                    middle: q(o::MIDDLE),
+                    treble: q(o::TREBLE),
+                },
+                buf.len(),
+                self.fs_os / FACTOR as f64,
+            );
+            if p.half_power != self.o_half {
+                // the other pair of rails: start it from rest
+                self.o_half = p.half_power;
+                if self.o_half { self.o_pa_half.reset() } else { self.o_pa.reset() }
+            }
+            self.o_pa.set(ORIOLE_PRESENCE, 0.0);
+            self.o_pa_half.set(ORIOLE_PRESENCE, 0.0);
+            // DIRTY's VOLUME is its channel master; CLEAN's VOLUME sits inside the preamp
+            t_vol = if dirty {
+                let v = q(o::VOLUME);
+                db(-16.0 + 26.0 * v) * (v * 8.0).min(1.0) * ORIOLE_DIRTY_MAKEUP
+            } else {
+                ORIOLE_CLEAN_MAKEUP
+            };
+            let a = q(o::ATTENUATOR);
+            t_att = a * a;
+            let r = q(o::REVERB);
+            t_rev = ORIOLE_REVERB * r.powf(1.6);
+        }
         self.tone.set(p.treble as f64, p.middle as f64, p.bass as f64);
         if p.presence as f64 != self.last_pres || p.depth as f64 != self.last_res {
             self.last_pres = p.presence as f64;
@@ -272,7 +364,7 @@ impl AmpEngine {
             _ => 34.0 * g,
         };
         // DI level (~0.1-0.3 peak) -> grid volts scale; LEAD II takes real volts at its input jack
-        let t_gain = if hg || k { amp_hg::INPUT_VOLTS } else { db(gain_db) * 4.0 };
+        let t_gain = if hg || k || orl { amp_hg::INPUT_VOLTS } else { db(gain_db) * 4.0 };
         let t_master = db(-16.0 + 26.0 * p.master as f64); // power amp drive
         let ch_makeup = if ch == 0 { 1.6 } else { 1.0 };
         const TONE_MAKEUP: f64 = 3.2;
@@ -282,6 +374,11 @@ impl AmpEngine {
             self.s_gain += self.smooth * (t_gain - self.s_gain);
             self.s_master += self.smooth * (t_master - self.s_master);
             self.k_operate += self.smooth * ((if p.standby { 0.0 } else { 1.0 }) - self.k_operate);
+            if orl {
+                self.s_vol += self.smooth * (t_vol - self.s_vol);
+                self.s_att += self.smooth * (t_att - self.s_att);
+                self.s_rev += self.smooth * (t_rev - self.s_rev);
+            }
             self.os.up(*s as f64, &mut ob);
             for o in ob.iter_mut() {
                 let mut v = *o;
@@ -289,6 +386,22 @@ impl AmpEngine {
                     v = e.run(v, *on);
                 }
                 v *= self.s_gain;
+                if orl {
+                    let mut pair = self.x2.up(v);
+                    for w in pair.iter_mut() {
+                        let pa = if self.o_half { &mut self.o_pa_half } else { &mut self.o_pa };
+                        // the channel, through its VOLUME, with the preamp's rail sagging with the supply
+                        let t = self.oriole.process(*w, dirty) * pa.rail() * self.s_vol;
+                        self.tank_acc += t;
+                        let f = self.tank_sub as f64 * (1.0 / (2 * FACTOR) as f64);
+                        self.tank_sub += 1;
+                        let wet = self.tank_prev + f * (self.tank_cur - self.tank_prev);
+                        let t = (t + wet * self.s_rev) * self.s_att;
+                        *w = pa.process(self.o_hp.process(t));
+                    }
+                    *o = self.x2.down(pair[0], pair[1]) * self.k_operate;
+                    continue;
+                }
                 if k {
                     let mut pair = self.x2.up(v);
                     for w in pair.iter_mut() {
@@ -336,6 +449,13 @@ impl AmpEngine {
                 *o = y;
             }
             *s = self.os.down(&ob) as f32;
+            if orl {
+                // one base-rate sample of the tank, fed the mean of the 8x samples just run
+                self.tank_prev = self.tank_cur;
+                self.tank_cur = self.tank.process(self.tank_acc * (1.0 / (2 * FACTOR) as f64));
+                self.tank_acc = 0.0;
+                self.tank_sub = 0;
+            }
         }
     }
 }

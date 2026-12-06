@@ -92,7 +92,7 @@ pub const ACOUSTIC_KNOB_NAMES: [&str; 7] = ["BODY", "BASS", "MID", "TREBLE", "AI
 /// The acoustic channel's switches (see `dsp::acoustic`), as printed under their LEDs.
 pub const ACOUSTIC_SWITCHES: [&str; 3] = ["DECAY", "ATTACK", "DYNAMIC"];
 
-pub const CHANNELS: [&str; 7] = ["CLEAN", "CRUNCH", "LEAD", "ACOUSTIC", "LEAD II", "K-800 HIGH", "K-800 LOW"];
+pub const CHANNELS: [&str; 9] = ["CLEAN", "CRUNCH", "LEAD", "ACOUSTIC", "LEAD II", "K-800 HIGH", "K-800 LOW", "ORIOLE-100 CLEAN", "ORIOLE-100 DIRTY"];
 /// The highest channel number.
 pub const LAST_CHANNEL: i32 = CHANNELS.len() as i32 - 1;
 /// Index of the ACOUSTIC channel.
@@ -107,7 +107,16 @@ pub const K800_LOW: i32 = 6;
 
 /// Whether `channel` is one of the KESTREL K-800's.
 pub fn is_k800(channel: i32) -> bool {
-    channel >= K800_HIGH
+    (K800_HIGH..=K800_LOW).contains(&channel)
+}
+
+/// The ORIOLE head (see `dsp::amp_oriole`): its CLEAN and DIRTY channels, after the K-800's.
+pub const ORIOLE_CLEAN: i32 = 7;
+pub const ORIOLE_DIRTY: i32 = 8;
+
+/// Whether `channel` is one of the ORIOLE's.
+pub fn is_oriole(channel: i32) -> bool {
+    (ORIOLE_CLEAN..=ORIOLE_DIRTY).contains(&channel)
 }
 
 /// The amp page's heads, in the HEAD dropdown's order.
@@ -115,11 +124,14 @@ pub const HEAD_ONYX: usize = 0;
 pub const HEAD_K800: usize = 1;
 /// The WREN acoustic head: the ACOUSTIC channel, split out of the Onyx head into a head of its own.
 pub const HEAD_WREN: usize = 2;
+pub const HEAD_ORIOLE: usize = 3;
 
 /// The head that plays `channel`.
 pub fn head_of(channel: i32) -> usize {
     if is_k800(channel) {
         HEAD_K800
+    } else if is_oriole(channel) {
+        HEAD_ORIOLE
     } else if channel == ACOUSTIC {
         HEAD_WREN
     } else {
@@ -130,6 +142,35 @@ pub fn head_of(channel: i32) -> usize {
 /// The K-800's faceplate knobs, left to right, as `AMP_KNOBS` indices with their labels. It has no
 /// DEPTH; its PREAMP is the GAIN knob.
 pub const K800_KNOBS: [(usize, &str); 6] = [(4, "PRESENCE"), (1, "BASS"), (2, "MIDDLE"), (3, "TREBLE"), (6, "MASTER"), (0, "PREAMP")];
+
+/// The ORIOLE's own knobs (preset keys "oriole.<NAME>"): each channel has its own set, and
+/// ATTENUATOR and REVERB act on both. They are separate from `AMP_KNOBS`, which the other heads
+/// share, because the real head keeps both channels' settings at once.
+pub const ORIOLE_KNOBS: [ParamSpec; 10] = [
+    p("CLEAN VOLUME", 0.5, ten),
+    p("CLEAN TREBLE", 0.6, ten),
+    p("CLEAN BASS", 0.5, ten),
+    p("GAIN", 0.5, ten),
+    p("BASS", 0.5, ten),
+    p("MIDDLE", 0.6, ten),
+    p("TREBLE", 0.55, ten),
+    p("VOLUME", 0.5, ten),
+    p("ATTENUATOR", 0.75, ten),
+    p("REVERB", 0.25, ten),
+];
+/// `ORIOLE_KNOBS` indices.
+pub mod oriole {
+    pub const CLEAN_VOLUME: usize = 0;
+    pub const CLEAN_TREBLE: usize = 1;
+    pub const CLEAN_BASS: usize = 2;
+    pub const GAIN: usize = 3;
+    pub const BASS: usize = 4;
+    pub const MIDDLE: usize = 5;
+    pub const TREBLE: usize = 6;
+    pub const VOLUME: usize = 7;
+    pub const ATTENUATOR: usize = 8;
+    pub const REVERB: usize = 9;
+}
 
 pub const CAB_KNOBS: [ParamSpec; 4] = [
     p("MIC POS", 0.3, |v| (if v < 0.15 { "CAP" } else if v < 0.6 { "CAP EDGE" } else { "CONE" }).into()),

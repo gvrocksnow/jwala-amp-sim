@@ -3,18 +3,26 @@ using System;
 namespace Jwala.Dsp;
 
 /// <summary>LEAD II comes after Acoustic so saved presets keep their channel numbers. K800High and K800Low are
-/// the KESTREL K-800 head's HIGH and LOW input jacks, a second amp on the amp page.</summary>
-public enum Channel { Clean = 0, Crunch = 1, Lead = 2, Acoustic = 3, LeadII = 4, K800High = 5, K800Low = 6 }
+/// the KESTREL K-800 head's HIGH and LOW input jacks, a second amp on the amp page; OrioleClean and OrioleDirty
+/// the ORIOLE head's two channels, a third.</summary>
+public enum Channel { Clean = 0, Crunch = 1, Lead = 2, Acoustic = 3, LeadII = 4, K800High = 5, K800Low = 6, OrioleClean = 7, OrioleDirty = 8 }
 
 public static class Channels
 {
     /// <summary>Display names, by channel number.</summary>
-    public static readonly string[] Names = { "CLEAN", "CRUNCH", "LEAD", "ACOUSTIC", "LEAD II", "K-800 HIGH", "K-800 LOW" };
-    public static bool IsK800(Channel c) => c >= Channel.K800High;
+    public static readonly string[] Names = { "CLEAN", "CRUNCH", "LEAD", "ACOUSTIC", "LEAD II", "K-800 HIGH", "K-800 LOW", "ORIOLE-100 CLEAN", "ORIOLE-100 DIRTY" };
+    public static bool IsK800(Channel c) => c is Channel.K800High or Channel.K800Low;
+    public static bool IsOriole(Channel c) => c >= Channel.OrioleClean;
     public static string Name(Channel c) => Names[Math.Clamp((int)c, 0, Names.Length - 1)];
 }
 
 /// <summary>Amp head knobs plus the global input/gate/output controls.</summary>
+/// <summary>Indices into AmpParams.Oriole.</summary>
+public static class OrioleKnob
+{
+    public const int CleanVolume = 0, CleanTreble = 1, CleanBass = 2, Gain = 3, Bass = 4, Middle = 5, Treble = 6, Volume = 7, Attenuator = 8, Reverb = 9;
+}
+
 public sealed class AmpParams
 {
     public readonly Param Input = new("INPUT", 0.5f, v => ((-12 + 24 * v) >= 0 ? "+" : "") + (-12 + 24 * v).ToString("0.0") + " dB");
@@ -26,8 +34,18 @@ public sealed class AmpParams
     public volatile bool Bright;
     /// <summary>Acoustic-channel switches (see Dsp/Acoustic.cs).</summary>
     public volatile bool Decay, Attack, Dynamic;
-    /// <summary>The K-800's STANDBY switch: the head is muted while it is on.</summary>
+    /// <summary>The K-800's (and the ORIOLE's) STANDBY switch: the head is muted while it is on.</summary>
     public volatile bool Standby;
+    /// <summary>The ORIOLE's own knobs, in OrioleKnob order: each channel has its own set, and ATTENUATOR and
+    /// REVERB act on both.</summary>
+    public readonly Param[] Oriole =
+    {
+        new("CLEAN VOLUME", 0.5f), new("CLEAN TREBLE", 0.6f), new("CLEAN BASS", 0.5f),
+        new("GAIN", 0.5f), new("BASS", 0.5f), new("MIDDLE", 0.6f), new("TREBLE", 0.55f), new("VOLUME", 0.5f),
+        new("ATTENUATOR", 0.75f), new("REVERB", 0.25f),
+    };
+    /// <summary>The ORIOLE's FULL / HALF power switch.</summary>
+    public volatile bool HalfPower;
 
     public Param[] HeadKnobs => new[] { Gain, Bass, Middle, Treble, Presence, Depth, Master };
     public Param[] Globals => new[] { Input, Gate, Output };
@@ -78,6 +96,8 @@ sealed class TriodeStage
 /// swaps the preamp stages for the circuit-level one in HiGain and the power stage for the
 /// one in PowerAmp, with its own tone stack values, all at 8x. Channel.K800High / K800Low are the KESTREL
 /// K-800 head: its own circuit-level preamp (K800), the JCM800 tone stack and the EL34 power amp, also at 8x.
+/// Channel.OrioleClean / OrioleDirty are the ORIOLE head: its two-channel preamp (Oriole), a spring tank at
+/// the base rate and four EL34s at full or half power, at 8x.
 /// </summary>
 public sealed class AmpEngine
 {
@@ -116,6 +136,25 @@ public sealed class AmpEngine
     double kOperate = 1;
     /// <summary>Level out of the K-800's tone stack into its power amp.</summary>
     const double K800ToneMakeup = 4.0;
+    /// <summary>The ORIOLE: preamp, power amp input high-pass and its power amp at full and half power, at 8x;
+    /// the spring tank at the base rate.</summary>
+    readonly Oriole oriole;
+    Biquad oHp;
+    readonly PowerAmp oPa, oPaHalf;
+    bool oHalf;
+    readonly SpringTank tank;
+    /// <summary>The tank's input summed over one base-rate sample's 8x samples, its last two returns
+    /// (interpolated across the 8x samples) and the position inside the current one.</summary>
+    double tankAcc, tankPrev, tankCur;
+    int tankSub;
+    /// <summary>Smoothed: the selected channel's VOLUME, the ATTENUATOR and the REVERB level.</summary>
+    double sVol, sAtt, sRev;
+    /// <summary>Level out of the ORIOLE's dirty tone stack, and its clean channel, into the power amp.</summary>
+    const double OrioleDirtyMakeup = 4.0, OrioleCleanMakeup = 7.0;
+    /// <summary>The fixed presence its power amp's feedback network leaves (it has no PRESENCE knob).</summary>
+    const double OriolePresence = 0.35;
+    /// <summary>Spring return level at REVERB 10, against the dry signal.</summary>
+    const double OrioleReverb = 1.6;
     /// <summary>The K-800 has no DEPTH control: its EL34 power amp's light feedback already lets the 4x12's
     /// low resonance through.</summary>
     const double K800Depth = 0.0;
@@ -139,6 +178,11 @@ public sealed class AmpEngine
         kTone = new ToneStack(fsOs * 2, ToneStack.JCM800);
         kHp.HighPass(fsOs * 2, 35, 0.7);
         kPa = new PowerAmp(fsOs * 2, Voicing.EL34);
+        oriole = new Oriole(fsOs * 2);
+        oHp.HighPass(fsOs * 2, 35, 0.7);
+        oPa = new PowerAmp(fsOs * 2, Voicing.EL34);
+        oPaHalf = new PowerAmp(fsOs * 2, Voicing.EL34Half);
+        tank = new SpringTank(sampleRate);
     }
 
     static double Db(double db) => Math.Pow(10, db / 20);
@@ -199,10 +243,20 @@ public sealed class AmpEngine
         var chNow = p.Channel;
         bool isHg = chNow == Channel.LeadII;
         bool isK = Channels.IsK800(chNow);
-        if (isK && chNow > Channel.K800Low) chNow = Channel.K800Low;
+        bool isO = Channels.IsOriole(chNow);
+        if (isO && chNow > Channel.OrioleDirty) chNow = Channel.OrioleDirty;
         if (chNow != lastCh || p.Bright != lastBright)
         {
-            if (isK)
+            if (isO)
+            {
+                // CLEAN <-> DIRTY is the head's own relay: the amp keeps running
+                if (!Channels.IsOriole(lastCh))
+                {
+                    oriole.Reset(); oPa.Reset(); oPaHalf.Reset(); oHp.Reset(); tank.Reset(); x2.Reset();
+                    tankAcc = tankPrev = tankCur = 0; tankSub = 0;
+                }
+            }
+            else if (isK)
             {
                 // HIGH <-> LOW is only a different jack: the amp keeps running
                 if (!Channels.IsK800(lastCh)) { k800.Reset(); kPa.Reset(); kHp.Reset(); x2.Reset(); }
@@ -228,6 +282,29 @@ public sealed class AmpEngine
             kPa.Set(p.Presence.Value, K800Depth);
             kTone.Set(p.Treble.Value, p.Middle.Value, p.Bass.Value);
         }
+        bool oDirty = chNow == Channel.OrioleDirty;
+        double tVol = 0, tAtt = 0, tRev = 0;
+        if (isO)
+        {
+            var q = p.Oriole;
+            oriole.Set(q[OrioleKnob.CleanVolume].Value, q[OrioleKnob.CleanTreble].Value, q[OrioleKnob.CleanBass].Value,
+                q[OrioleKnob.Gain].Value, q[OrioleKnob.Bass].Value, q[OrioleKnob.Middle].Value, q[OrioleKnob.Treble].Value,
+                buf.Length, SampleRate);
+            if (p.HalfPower != oHalf)
+            {
+                // the other pair of rails: start it from rest
+                oHalf = p.HalfPower;
+                if (oHalf) oPaHalf.Reset(); else oPa.Reset();
+            }
+            oPa.Set(OriolePresence, 0);
+            oPaHalf.Set(OriolePresence, 0);
+            // DIRTY's VOLUME is its channel master; CLEAN's VOLUME sits inside the preamp
+            double vol = q[OrioleKnob.Volume].Value;
+            tVol = oDirty ? Db(-16 + 26 * vol) * Math.Min(vol * 8, 1) * OrioleDirtyMakeup : OrioleCleanMakeup;
+            double a = q[OrioleKnob.Attenuator].Value;
+            tAtt = a * a;
+            tRev = OrioleReverb * Math.Pow(q[OrioleKnob.Reverb].Value, 1.6);
+        }
         tone.Set(p.Treble.Value, p.Middle.Value, p.Bass.Value);
         if (p.Presence.Value != lastPres || p.Depth.Value != lastRes)
         {
@@ -240,7 +317,7 @@ public sealed class AmpEngine
         double g = p.Gain.Value;
         double gainDb = lastCh switch { Channel.Clean => -10 + 30 * g, Channel.Crunch => -6 + 34 * g, _ => 34 * g };
         // DI level (~0.1-0.3 peak) -> grid volts scale; LEAD II takes real volts at its input jack
-        double tGain = isHg || isK ? HiGain.InputVolts : Db(gainDb) * 4.0;
+        double tGain = isHg || isK || isO ? HiGain.InputVolts : Db(gainDb) * 4.0;
         double tMaster = Db(-16 + 26 * p.Master.Value); // power amp drive
         double chMakeup = lastCh == Channel.Clean ? 1.6 : 1.0;
         const double toneMakeup = 3.2;
@@ -251,12 +328,24 @@ public sealed class AmpEngine
             sGain += smooth * (tGain - sGain);
             sMaster += smooth * (tMaster - sMaster);
             kOperate += smooth * ((p.Standby ? 0.0 : 1.0) - kOperate);
+            if (isO)
+            {
+                sVol += smooth * (tVol - sVol);
+                sAtt += smooth * (tAtt - sAtt);
+                sRev += smooth * (tRev - sRev);
+            }
             os.Up(buf[n], ob);
             for (int k = 0; k < Oversampler.Factor; k++)
             {
                 double v = ob[k];
                 for (int e = 0; e < osPedals.Length; e++) v = osPedals[e].Run(v);
                 v *= sGain;
+                if (isO)
+                {
+                    var (o0, o1) = x2.Up(v);
+                    ob[k] = x2.Down(OSample(o0, oDirty), OSample(o1, oDirty)) * kOperate;
+                    continue;
+                }
                 if (isK)
                 {
                     var (k0, k1) = x2.Up(v);
@@ -290,7 +379,29 @@ public sealed class AmpEngine
                 ob[k] = y;
             }
             buf[n] = (float)os.Down(ob);
+            if (isO)
+            {
+                // one base-rate sample of the tank, fed the mean of the 8x samples just run
+                tankPrev = tankCur;
+                tankCur = tank.Process(tankAcc * (1.0 / (2 * Oversampler.Factor)));
+                tankAcc = 0;
+                tankSub = 0;
+            }
         }
+    }
+
+    /// <summary>One ORIOLE sample at its 8x rate: preamp through its VOLUME, the spring return mixed in, the
+    /// ATTENUATOR, then the power amp at full or half power.</summary>
+    double OSample(double w, bool dirty)
+    {
+        var pa = oHalf ? oPaHalf : oPa;
+        // the preamp's rail sags with the supply
+        double t = oriole.Process(w, dirty) * pa.Rail * sVol;
+        tankAcc += t;
+        double f = tankSub++ * (1.0 / (2 * Oversampler.Factor));
+        double wet = tankPrev + f * (tankCur - tankPrev);
+        t = (t + wet * sRev) * sAtt;
+        return pa.Process(oHp.Process(t));
     }
 
     /// <summary>One K-800 sample at its 8x rate: preamp, tone stack, power amp.</summary>

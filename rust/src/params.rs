@@ -30,8 +30,11 @@ pub struct TubeParams {
     pub decay: BoolParam,
     pub attack: BoolParam,
     pub dynamic: BoolParam,
-    /// The KESTREL K-800's STANDBY switch.
+    /// The KESTREL K-800's and the ORIOLE's STANDBY switch.
     pub standby: BoolParam,
+    /// The ORIOLE's knobs (`spec::ORIOLE_KNOBS`) and its FULL / HALF power switch.
+    pub oriole: Vec<FloatParam>,
+    pub half_power: BoolParam,
     pub cab_on: BoolParam,
     pub cab_model: IntParam,
     pub cab: Vec<FloatParam>,
@@ -80,6 +83,8 @@ impl Default for TubeParams {
             attack: BoolParam::new("Amp Attack", false),
             dynamic: BoolParam::new("Amp Dynamic", false),
             standby: BoolParam::new("Amp Standby", false),
+            oriole: spec::ORIOLE_KNOBS.iter().map(|p| knob("Oriole-100", p)).collect(),
+            half_power: BoolParam::new("Oriole-100 Half Power", false),
             cab_on: BoolParam::new("Cab On", true),
             cab_model: IntParam::new("Cab Model", 0, IntRange::Linear { min: 0, max: 3 })
                 .with_value_to_string(Arc::new(|v| spec::CAB_MODELS[v.clamp(0, 3) as usize].to_string())),
@@ -98,6 +103,8 @@ impl Default for TubeParams {
 pub enum Knob {
     Global(usize),
     Amp(usize),
+    /// `spec::ORIOLE_KNOBS`
+    Oriole(usize),
     Cab(usize),
     Eq(usize),
     Pre(usize, usize),
@@ -109,6 +116,7 @@ impl TubeParams {
         match k {
             Knob::Global(i) => &self.globals[i],
             Knob::Amp(i) => &self.amp[i],
+            Knob::Oriole(i) => &self.oriole[i],
             Knob::Cab(i) => &self.cab[i],
             Knob::Eq(i) => &self.eq[i],
             Knob::Pre(f, i) => &self.pre[f].knobs[i],
@@ -120,6 +128,7 @@ impl TubeParams {
         match k {
             Knob::Global(i) => &spec::GLOBALS[i],
             Knob::Amp(i) => &spec::AMP_KNOBS[i],
+            Knob::Oriole(i) => &spec::ORIOLE_KNOBS[i],
             Knob::Cab(i) => &spec::CAB_KNOBS[i],
             Knob::Eq(i) => &spec::EQ_KNOBS[i],
             Knob::Pre(f, i) => &spec::PRE[f].params[i],
@@ -155,6 +164,8 @@ impl TubeParams {
                 attack: self.attack.value(),
                 dynamic: self.dynamic.value(),
                 standby: self.standby.value(),
+                oriole: std::array::from_fn(|i| self.oriole[i].value()),
+                half_power: self.half_power.value(),
             },
             cab: CabState {
                 enabled: self.cab_on.value(),
@@ -191,6 +202,10 @@ impl TubeParams {
         d.insert("amp.ATTACK".into(), self.attack.value() as i32 as f32);
         d.insert("amp.DYNAMIC".into(), self.dynamic.value() as i32 as f32);
         d.insert("amp.STANDBY".into(), self.standby.value() as i32 as f32);
+        for (p, s) in self.oriole.iter().zip(&spec::ORIOLE_KNOBS) {
+            d.insert(format!("oriole.{}", s.name), p.value());
+        }
+        d.insert("oriole.HALF".into(), self.half_power.value() as i32 as f32);
         d.insert("cab.ON".into(), self.cab_on.value() as i32 as f32);
         d.insert("cab.MODEL".into(), self.cab_model.value() as f32);
         for (p, s) in self.cab.iter().zip(&spec::CAB_KNOBS) {
@@ -224,6 +239,10 @@ impl TubeParams {
         v.push(("amp.ATTACK".into(), self.attack.as_ptr(), "Amp".into()));
         v.push(("amp.DYNAMIC".into(), self.dynamic.as_ptr(), "Amp".into()));
         v.push(("amp.STANDBY".into(), self.standby.as_ptr(), "Amp".into()));
+        for (p, s) in self.oriole.iter().zip(&spec::ORIOLE_KNOBS) {
+            v.push((format!("oriole.{}", s.name), p.as_ptr(), "Oriole-100".into()));
+        }
+        v.push(("oriole.HALF".into(), self.half_power.as_ptr(), "Oriole-100".into()));
         v.push(("cab.ON".into(), self.cab_on.as_ptr(), "Cab".into()));
         v.push(("cab.MODEL".into(), self.cab_model.as_ptr(), "Cab".into()));
         for (p, s) in self.cab.iter().zip(&spec::CAB_KNOBS) {

@@ -166,6 +166,8 @@ public sealed class MainForm : Form
     public void ShowHeadMenuForScreenshot() { ShowKestrelForScreenshot(); ((AmpPanel)pages[1]).OpenHeadMenu(); }
     /// <summary>Dev aid: the amp page with the WREN (acoustic channel) head selected.</summary>
     public void ShowWrenForScreenshot() { model.Amp.Channel = Jwala.Dsp.Channel.Acoustic; ShowPage(1); }
+    /// <summary>Dev aid: the ORIOLE head on the amp page.</summary>
+    public void ShowOrioleForScreenshot() { model.Amp.Channel = Jwala.Dsp.Channel.OrioleDirty; ShowPage(1); }
 
     public void ShowPage(string name) => ShowPage(name.ToLowerInvariant() switch { "pedals" => 0, "amp" => 1, "cab" => 2, "eq" => 3, "effects" => 4, _ => 1 });
 

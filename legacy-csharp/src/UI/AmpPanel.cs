@@ -86,9 +86,37 @@ sealed class AmpPanel : WidgetSurface
     const float WToggleD = 0.030f, WToggleNut = 0.4167f;
     static readonly Color WPrint = Color.FromArgb(235, 58, 52, 46);
 
-    const int HeadOnyx = 0, HeadK800 = 1, HeadWren = 2;
+    // ---- ORIOLE (a port of the Rust amp page's oriole_page): a two-channel 100 W head with spring reverb. The
+    // faceplate is the concept render (concepts/oriole_G_clean_1403_1503.png) with its panel cleared and the logo
+    // kept; tools/cut_oriole.py cuts it and the controls and prints these positions as fractions of oriole_head.png.
+    /// <summary>Clean VOLUME TREBLE BASS, dirty GAIN BASS MIDDLE TREBLE VOLUME, ATTENUATOR, REVERB (OrioleKnob order).</summary>
+    static readonly float[] OKnobX = { 0.0902f, 0.1611f, 0.2304f, 0.3864f, 0.4590f, 0.5290f, 0.5893f, 0.6519f, 0.7134f, 0.9135f };
+    static readonly float[] OKnobY = { 0.6488f, 0.6504f, 0.6519f, 0.6446f, 0.6446f, 0.6433f, 0.6446f, 0.6446f, 0.6506f, 0.6493f };
+    /// <summary>A knob's sprite (the knob, and the soft shadow it casts on the panel as the concept has it), the knob
+    /// with its skirt (its hit area) and its turning face, as fractions of the head's width.</summary>
+    static readonly float[] OKnobTexD = { 0.0859f, 0.0859f, 0.0859f, 0.0859f, 0.0859f, 0.0859f, 0.0859f, 0.0859f, 0.0859f, 0.0969f };
+    static readonly float[] OKnobD = { 0.0396f, 0.0396f, 0.0396f, 0.0336f, 0.0336f, 0.0336f, 0.0336f, 0.0336f, 0.0336f, 0.0430f };
+    /// <summary>The printed scale round each knob: eleven ticks, 0 to 10, centred on the knob as a whole, from OScaleR out,
+    /// short and long (0, 5 and 10). Fractions of the head's width.</summary>
+    static readonly float[] OScaleX = { 0.0963f, 0.1672f, 0.2359f, 0.3881f, 0.4601f, 0.5301f, 0.5893f, 0.6514f, 0.7128f, 0.9075f };
+    static readonly float[] OScaleY = { 0.6419f, 0.6435f, 0.6450f, 0.6419f, 0.6419f, 0.6405f, 0.6433f, 0.6433f, 0.6421f, 0.6424f };
+    static readonly float[] OScaleR = { 0.0271f, 0.0271f, 0.0268f, 0.0223f, 0.0226f, 0.0226f, 0.0230f, 0.0235f, 0.0272f, 0.0328f };
+    static readonly float[] OTickShort = { 0.0030f, 0.0030f, 0.0030f, 0.0024f, 0.0024f, 0.0024f, 0.0024f, 0.0024f, 0.0024f, 0.0033f };
+    static readonly float[] OTickLong = { 0.0054f, 0.0054f, 0.0054f, 0.0043f, 0.0043f, 0.0043f, 0.0043f, 0.0043f, 0.0043f, 0.0059f };
+    static readonly float[] OCapD = { 0.0319f, 0.0319f, 0.0319f, 0.0259f, 0.0259f, 0.0259f, 0.0259f, 0.0259f, 0.0259f, 0.0352f };
+    static readonly string[] OKnobNames = { "VOLUME", "TREBLE", "BASS", "GAIN", "BASS", "MIDDLE", "TREBLE", "VOLUME", "ATTENUATOR", "REVERB" };
+    /// <summary>The jewel lamp (POWER), the slot toggle (CLEAN up / DIRTY down) and the bat toggle (HALF / STANDBY /
+    /// FULL): centres, and their square sprites' widths.</summary>
+    static readonly PointF OLamp = new(0.3056f, 0.6446f), OSlot = new(0.7654f, 0.6446f), OBat = new(0.8153f, 0.6446f);
+    const float OLampD = 0.0452f, OSlotD = 0.0485f, OBatD = 0.0385f;
+    /// <summary>The knob names' row and the CLEAN / DIRTY headings' row; the head's width relative to the Onyx head's.</summary>
+    const float OLabelY = 0.5372f, OGroupY = 0.4986f, OWidth = 0.92f;
+    static readonly Color OPrint = Color.FromArgb(230, 18, 14, 10);
+    Channel orioleChannel = Channel.OrioleDirty;
+
+    const int HeadOnyx = 0, HeadK800 = 1, HeadWren = 2, HeadOriole = 3;
     /// <summary>The head that plays the current channel.</summary>
-    int CurHead => Channels.IsK800(m.Amp.Channel) ? HeadK800 : m.Amp.Channel == Channel.Acoustic ? HeadWren : HeadOnyx;
+    int CurHead => Channels.IsOriole(m.Amp.Channel) ? HeadOriole : Channels.IsK800(m.Amp.Channel) ? HeadK800 : m.Amp.Channel == Channel.Acoustic ? HeadWren : HeadOnyx;
     bool K800 => CurHead == HeadK800;
 
     public AmpPanel(RigModel m) { this.m = m; BackColor = Slate; }
@@ -108,6 +136,7 @@ sealed class AmpPanel : WidgetSurface
         ("ONYX", "Four tube channels", "amp_head.png"),
         ("KESTREL K-800", "100 W master-volume lead", "kestrel_head.png"),
         ("WREN", "Acoustic guitar simulator", "wren_head.png"),
+        ("ORIOLE-100", "Two-channel 100 W with spring reverb", "oriole_head.png"),
     };
     /// <summary>The HEAD dropdown is open.</summary>
     bool headMenu;
@@ -142,6 +171,21 @@ sealed class AmpPanel : WidgetSurface
             float wd = h.Width * WKnobTexD;
             for (int i = 0; i < WKnobX.Length; i++)
                 g.DrawImage(Assets.Image(WKnobImg[i]), Centered(new PointF(h.X + h.Width * WKnobX[i], h.Y + h.Height * WKnobY[i]), wd, wd));
+            return;
+        }
+        if (img == "oriole_head.png")
+        {
+            // the ORIOLE's panel is cleared too: its knobs and faces, toggles and lamp
+            PointF oat(PointF f) => new(h.X + h.Width * f.X, h.Y + h.Height * f.Y);
+            for (int i = 0; i < OKnobX.Length; i++)
+            {
+                var c = new PointF(h.X + h.Width * OKnobX[i], h.Y + h.Height * OKnobY[i]);
+                g.DrawImage(Assets.Image($"oriole_knob{i}.png"), Centered(c, h.Width * OKnobTexD[i], h.Width * OKnobTexD[i]));
+                g.DrawImage(Assets.Image($"oriole_cap{i}.png"), Centered(c, h.Width * OCapD[i], h.Width * OCapD[i]));
+            }
+            g.DrawImage(Assets.Image("oriole_lamp_on.png"), Centered(oat(OLamp), h.Width * OLampD, h.Width * OLampD));
+            g.DrawImage(Assets.Image("oriole_power.png"), Centered(oat(OSlot), h.Width * OSlotD, h.Width * OSlotD));
+            g.DrawImage(Assets.Image("oriole_standby.png"), Centered(oat(OBat), h.Width * OBatD, h.Width * OBatD));
             return;
         }
         if (img != "amp_head.png") return;
@@ -242,7 +286,8 @@ sealed class AmpPanel : WidgetSurface
         // remember where this head was, go back to where the other one was (the WREN has one channel)
         if (cur == HeadK800) k800Channel = m.Amp.Channel;
         else if (cur == HeadOnyx) onyxChannel = m.Amp.Channel;
-        m.Amp.Channel = to switch { HeadK800 => k800Channel, HeadWren => Channel.Acoustic, _ => onyxChannel };
+        else if (cur == HeadOriole) orioleChannel = m.Amp.Channel;
+        m.Amp.Channel = to switch { HeadK800 => k800Channel, HeadWren => Channel.Acoustic, HeadOriole => orioleChannel, _ => onyxChannel };
         Relayout();
     }
 
@@ -467,6 +512,175 @@ sealed class AmpPanel : WidgetSurface
         Label(WLamp.X, "POWER");
     }
 
+    void ArrangeOriole(Rectangle r)
+    {
+        var headImg = Assets.Image("oriole_head.png");
+        var cabImg = Assets.Image("amp_cab.png");
+        float hw = Math.Max(600, Math.Min(1400, (r.Width - 100) / CabW));
+        float ow = hw * OWidth;
+        head = new RectangleF(r.X + (r.Width - ow) / 2, r.Y + 96, ow, ow * headImg.Height / headImg.Width);
+        float cw = hw * CabW;
+        cab = new RectangleF(r.X + (r.Width - cw) / 2, head.Bottom - head.Height * 0.004f, cw, cw * cabImg.Height / cabImg.Width);
+        PointF at(PointF f) => At(f.X, f.Y);
+
+        // the render's knobs: body and skirt stay put, the face with its pointer turns
+        var knobs = m.Amp.Oriole;
+        for (int i = 0; i < knobs.Length; i++)
+        {
+            float d = ow * OKnobD[i];
+            W.Add(new KnobWidget(knobs[i], Assets.Image($"oriole_knob{i}.png"))
+            {
+                Bounds = Centered(At(OKnobX[i], OKnobY[i]), d, d), ImgScale = OKnobTexD[i] / OKnobD[i],
+                Face = Assets.Image($"oriole_cap{i}.png"), FaceScale = OCapD[i] / OKnobD[i], ShadowBaked = true,
+            });
+        }
+        void Ring(Graphics g, PointF c, float d)
+        {
+            using var pen = new Pen(Color.FromArgb(150, 30, 20, 10), 1.4f);
+            g.DrawEllipse(pen, Centered(c, d, d));
+        }
+
+        // CLEAN / DIRTY: the slot toggle, up for CLEAN
+        {
+            var c = at(OSlot);
+            float d = ow * OSlotD;
+            W.Add(new CustomWidget
+            {
+                Bounds = Centered(c, d, d), Hit = Centered(c, d * 0.8f, d),
+                OnPaint = (g, b, hot, _) =>
+                {
+                    g.DrawImage(Assets.Image(m.Amp.Channel == Channel.OrioleDirty ? "oriole_power_down.png" : "oriole_power.png"), b);
+                    if (hot) Ring(g, c, d * 0.9f);
+                },
+                // the header shows the channel: repaint the page, not just this toggle
+                OnDown = (_, s) => { m.Amp.Channel = m.Amp.Channel == Channel.OrioleDirty ? Channel.OrioleClean : Channel.OrioleDirty; s.Invalidate(); },
+            });
+        }
+
+        // HALF / STANDBY / FULL: the bat toggle left, centre (end-on) or right; each third of it picks its position
+        {
+            var c = at(OBat);
+            float d = ow * OBatD;
+            for (int j = 0; j < 3; j++)
+            {
+                int mode = 2 - j; // left third HALF, centre STANDBY, right FULL
+                W.Add(new CustomWidget
+                {
+                    Bounds = j == 1 ? Centered(c, d * 1.15f, d * 1.15f) : new RectangleF(c.X - d * 0.6f + j * d * 0.4f, c.Y - d * 0.5f, d * 0.4f, d),
+                    OnPaint = (g, b, hot, _) =>
+                    {
+                        if (mode == 1)
+                        {
+                            string img = m.Amp.Standby ? "oriole_standby_mid.png" : m.Amp.HalfPower ? "oriole_standby_left.png" : "oriole_standby.png";
+                            g.DrawImage(Assets.Image(img), Centered(c, d, d));
+                        }
+                        if (hot) Ring(g, c, d * 1.1f);
+                    },
+                    OnDown = (_, s) =>
+                    {
+                        if (mode == 1) m.Amp.Standby = true;
+                        else { m.Amp.Standby = false; m.Amp.HalfPower = mode == 2; }
+                        s.Invalidate();
+                    },
+                });
+            }
+        }
+
+        // POWER: the jewel lit (with a glow) while audio runs
+        {
+            var c = at(OLamp);
+            float d = ow * OLampD;
+            power = Centered(c, d * 1.8f, d * 1.8f);
+            W.Add(new CustomWidget
+            {
+                Bounds = power, Hit = Centered(c, d * 0.9f, d * 0.9f),
+                OnPaint = (g, b, hot, _) =>
+                {
+                    bool on = PowerOn();
+                    if (on)
+                    {
+                        using var gp = new GraphicsPath();
+                        gp.AddEllipse(b);
+                        using var pb = new PathGradientBrush(gp) { CenterColor = Color.FromArgb(110, 255, 250, 230), SurroundColors = new[] { Color.FromArgb(0, 255, 240, 200) }, FocusScales = new PointF(0.2f, 0.2f) };
+                        g.FillEllipse(pb, b);
+                    }
+                    g.DrawImage(Assets.Image(on ? "oriole_lamp_on.png" : "oriole_lamp_off.png"), Centered(c, d, d));
+                    if (hot) Ring(g, c, d * 0.95f);
+                },
+                OnDown = (_, _) => PowerClicked?.Invoke(),
+            });
+        }
+    }
+
+    void PaintOrioleStatic(Graphics g)
+    {
+        var r = View;
+        using (var bg = new SolidBrush(Slate)) g.FillRectangle(bg, r);
+        using (var tf = Fonts.Get("Segoe UI Semibold", 15f))
+        using (var tb = new SolidBrush(Color.FromArgb(240, 242, 245)))
+            g.DrawString("AMPLIFIER", tf, tb, 30, 20, Gfx.Typo);
+        using (var sf = Fonts.Get("Segoe UI", 9f))
+        using (var sbr = new SolidBrush(Color.FromArgb(150, 205, 210, 220)))
+            g.DrawString("ORIOLE-100: a two-channel 100 W head with spring reverb — flip the slot toggle for CLEAN or DIRTY, drag knobs (Shift = fine, double-click = reset)", sf, sbr, 33, 52, Gfx.Typo);
+        HeadLabel(g, r);
+        var headImg = Assets.Image("oriole_head.png");
+        var cabImg = Assets.Image("amp_cab.png");
+        float u = head.Width / 1.6f;
+        SoftShadows.Cast(g, r.Size, og => { og.DrawImage(cabImg, cab); og.DrawImage(headImg, head); }, null, new[]
+        {
+            new SoftShadows.Term(u * 0.012f, u * 0.006f, u * 0.01f, 0.6f),
+            new SoftShadows.Term(u * 0.07f, u * 0.035f, u * 0.05f, 0.5f),
+            new SoftShadows.Term(u * 0.16f, u * 0.08f, u * 0.16f, 0.4f),
+        });
+        g.DrawImage(cabImg, cab);
+        g.DrawImage(headImg, head);
+
+        // printing on the panel: black on the saffron, names above the knobs and the channel headings above them
+        float lf = Math.Clamp(head.Width / 150f, 6f, 9.5f);
+        using var font = Fonts.Get("Arial", lf, FontStyle.Bold);
+        using var small = Fonts.Get("Arial", lf * 0.85f, FontStyle.Bold);
+        using var heading = Fonts.Get("Arial", lf * 1.1f, FontStyle.Bold);
+        using var ink = new SolidBrush(OPrint);
+        using var rule = new Pen(OPrint, 1.2f);
+        // the printed scales (the knobs and their shadows are drawn over them)
+        using (var tick = new Pen(OPrint, Math.Max(head.Width * 0.0011f, 1.1f)))
+            for (int i = 0; i < OKnobX.Length; i++)
+            {
+                var sc0 = At(OScaleX[i], OScaleY[i]);
+                float r0 = head.Width * OScaleR[i];
+                for (int t = 0; t < 11; t++)
+                {
+                    double a = (-150 + 30 * t) * Math.PI / 180;
+                    float len = head.Width * (t % 5 == 0 ? OTickLong[i] : OTickShort[i]);
+                    float sn = (float)Math.Sin(a), cs = -(float)Math.Cos(a);
+                    g.DrawLine(tick, sc0.X + sn * r0, sc0.Y + cs * r0, sc0.X + sn * (r0 + len), sc0.Y + cs * (r0 + len));
+                }
+            }
+        float labelY = head.Y + head.Height * OLabelY;
+        void Text(string s, Font f, float x, float cy, float w = 120) => g.DrawString(s, f, ink, new RectangleF(x - w / 2, cy - f.Size, w, f.Size * 2), Gfx.CenterNoWrap);
+        for (int i = 0; i < OKnobX.Length; i++) Text(OKnobNames[i], i == OrioleKnob.Attenuator ? small : font, At(OKnobX[i], 0).X, labelY);
+        void Group(int a, int b, string s)
+        {
+            float x0 = At(OKnobX[a], 0).X, x1 = At(OKnobX[b], 0).X, y = head.Y + head.Height * OGroupY;
+            float tw = s.Length * lf * 1.1f + lf * 2, mid = (x0 + x1) / 2;
+            g.DrawLine(rule, x0, y, mid - tw / 2, y);
+            g.DrawLine(rule, mid + tw / 2, y, x1, y);
+            Text(s, heading, mid, y, tw);
+        }
+        Group(0, 2, "CLEAN");
+        Group(3, 7, "DIRTY");
+        Text("POWER", font, At(OLamp.X, 0).X, labelY);
+        var sc = At(OSlot.X, OSlot.Y);
+        float sd = head.Width * OSlotD;
+        Text("CLEAN", font, sc.X, sc.Y - sd * 0.5f - lf * 0.8f, 60);
+        Text("DIRTY", font, sc.X, sc.Y + sd * 0.5f + lf * 0.8f, 60);
+        var bc = At(OBat.X, OBat.Y);
+        float bd = head.Width * OBatD;
+        Text("STANDBY", font, bc.X, labelY);
+        Text("HALF", small, bc.X - bd * 0.55f, bc.Y + bd * 0.5f + lf * 0.8f, 40);
+        Text("FULL", small, bc.X + bd * 0.55f, bc.Y + bd * 0.5f + lf * 0.8f, 40);
+    }
+
     /// <summary>"HEAD" beside the head dropdown.</summary>
     static void HeadLabel(Graphics g, Rectangle r)
     {
@@ -511,6 +725,7 @@ sealed class AmpPanel : WidgetSurface
         {
             case HeadK800: ArrangeKestrel(r); break;
             case HeadWren: ArrangeWren(r); break;
+            case HeadOriole: ArrangeOriole(r); break;
             default: ArrangeOnyx(r); break;
         }
         ArrangeHeadSelect(r);
@@ -608,6 +823,7 @@ sealed class AmpPanel : WidgetSurface
     {
         if (K800) { PaintKestrelStatic(g); return; }
         if (CurHead == HeadWren) { PaintWrenStatic(g); return; }
+        if (CurHead == HeadOriole) { PaintOrioleStatic(g); return; }
         var r = View;
         using (var bg = new SolidBrush(Slate)) g.FillRectangle(bg, r);
         using (var tf = Fonts.Get("Segoe UI Semibold", 15f))

@@ -32,6 +32,11 @@ public sealed record Voicing(
     /// breakup back to about 3 dB before LEAD II's; a transformer that rolls off from 8 kHz; a stiff
     /// solid-state supply; the presence network acting higher up.</summary>
     public static readonly Voicing EL34 = new(190, 70, 0.95, 37, 46, 1.4, 2.6, 1.15, 90, 1.4, 2.6, 3000, 3.0, 0.12, 0.85, 1600, 250, 0.08, 8000, 0.93, 0.2);
+
+    /// <summary>The ORIOLE's four EL34s at HALF power: the plate supply about 100 V lower, so the same drive
+    /// reaches the knee sooner (less headroom), the supply sags further under load, and the output is about
+    /// 1.5 dB quieter at the same peak.</summary>
+    public static readonly Voicing EL34Half = EL34 with { Sag = 0.13, Drive = 0.27, OutTrim = 0.78, Knee = 2.3 };
 }
 
 /// <summary>

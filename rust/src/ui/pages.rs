@@ -673,22 +673,25 @@ fn amp_led(app: &App, p: &mut Painter, c: (f32, f32), d: f32, lit: Option<(&str,
 }
 
 /// The amp page: the head that plays the current channel (the Onyx, the KESTREL K-800 when one of its
-/// inputs is the channel, the WREN on the acoustic channel), and the selector between them.
+/// inputs is the channel, the WREN on the acoustic channel, the ORIOLE on its CLEAN and DIRTY), and the selector
+/// between them.
 fn amp_page(app: &mut App, p: &mut Painter, r: Rect) {
     let head = spec::head_of(app.params.channel.value());
     match head {
         spec::HEAD_K800 => kestrel_page(app, p, r),
         spec::HEAD_WREN => wren_page(app, p, r),
+        spec::HEAD_ORIOLE => oriole_page(app, p, r),
         _ => onyx_page(app, p, r),
     }
     head_select(app, p, r, head);
 }
 
 /// The heads offered by the amp page's HEAD dropdown, in `spec::HEAD_*` order: (name, blurb, faceplate image).
-const HEADS: [(&str, &str, &str); 3] = [
+const HEADS: [(&str, &str, &str); 4] = [
     ("ONYX", "Four tube channels", "amp_head.png"),
     ("KESTREL K-800", "100 W master-volume lead", "kestrel_head.png"),
     ("WREN", "Acoustic guitar simulator", "wren_head.png"),
+    ("ORIOLE-100", "Two-channel 100 W with spring reverb", "oriole_head.png"),
 ];
 
 /// A head's faceplate shrunk to fit `b` (aspect kept, centred), on a dark well.
@@ -718,6 +721,19 @@ fn head_thumb(app: &App, p: &mut Painter, b: Rect, img: &str) {
         for i in 0..7 {
             p.image(app.tex(W_KNOB_IMG[i]), Rect::centered(head.x + head.w * W_KNOB_X[i], head.y + head.h * W_KNOB_Y[i], kd, kd));
         }
+    } else if img == "oriole_head.png" {
+        // the ORIOLE's panel is cleared too: its knobs and caps, toggles and lamp
+        for i in 0..10 {
+            let c = (head.x + head.w * O_KNOB_X[i], head.y + head.h * O_KNOB_Y[i]);
+            let kd = head.w * O_KNOB_TEX_D[i];
+            p.image(app.tex(O_KNOB_IMG[i]), Rect::centered(c.0, c.1, kd, kd));
+            let cd = head.w * O_CAP_D[i];
+            p.image(app.tex(O_CAP_IMG[i]), Rect::centered(c.0, c.1, cd, cd));
+        }
+        let put = |p: &mut Painter, img: &str, f: (f32, f32), d: f32| p.image(app.tex(img), Rect::centered(head.x + head.w * f.0, head.y + head.h * f.1, head.w * d, head.w * d));
+        put(p, "oriole_lamp_on.png", O_LAMP, O_LAMP_D);
+        put(p, "oriole_power.png", O_POWER, O_POWER_D);
+        put(p, "oriole_standby.png", O_STANDBY, O_STANDBY_D);
     }
 }
 
@@ -1205,6 +1221,193 @@ fn wren_page(app: &mut App, p: &mut Painter, r: Rect) {
             ring(p, lc, lr.w);
         }
         app.hits.push((lr, Hit::Power));
+    }
+}
+
+// ------------------------------------------------------------------ ORIOLE
+
+// The ORIOLE: a two-channel 100 W head with spring reverb (dsp::amp_oriole). The faceplate is the concept render
+// (concepts/oriole_G_clean_1403_1503.png) with its panel cleared and the logo kept; tools/cut_oriole.py cuts it
+// and the controls, and prints these positions as fractions of oriole_head.png.
+/// Clean VOLUME TREBLE BASS, dirty GAIN BASS MIDDLE TREBLE VOLUME, ATTENUATOR, REVERB (`spec::oriole` order).
+const O_KNOB_X: [f32; 10] = [0.0902, 0.1611, 0.2304, 0.3864, 0.4590, 0.5290, 0.5893, 0.6519, 0.7134, 0.9135];
+const O_KNOB_Y: [f32; 10] = [0.6488, 0.6504, 0.6519, 0.6446, 0.6446, 0.6433, 0.6446, 0.6446, 0.6506, 0.6493];
+/// A knob's sprite (the knob, and the soft shadow it casts on the panel as the concept has it) and its turning face,
+/// as fractions of the head's width.
+const O_KNOB_TEX_D: [f32; 10] = [0.0859, 0.0859, 0.0859, 0.0859, 0.0859, 0.0859, 0.0859, 0.0859, 0.0859, 0.0969];
+/// A knob with its skirt (its hit area).
+const O_KNOB_D: [f32; 10] = [0.0396, 0.0396, 0.0396, 0.0336, 0.0336, 0.0336, 0.0336, 0.0336, 0.0336, 0.0430];
+/// The printed scale round each knob: eleven ticks, 0 to 10, centred on the knob as a whole, from O_SCALE_R out,
+/// short and long (0, 5 and 10). Fractions of the head's width.
+const O_SCALE_X: [f32; 10] = [0.0963, 0.1672, 0.2359, 0.3881, 0.4601, 0.5301, 0.5893, 0.6514, 0.7128, 0.9075];
+const O_SCALE_Y: [f32; 10] = [0.6419, 0.6435, 0.6450, 0.6419, 0.6419, 0.6405, 0.6433, 0.6433, 0.6421, 0.6424];
+const O_SCALE_R: [f32; 10] = [0.0271, 0.0271, 0.0268, 0.0223, 0.0226, 0.0226, 0.0230, 0.0235, 0.0272, 0.0328];
+const O_TICK: [(f32, f32); 10] = [
+    (0.0030, 0.0054), (0.0030, 0.0054), (0.0030, 0.0054), (0.0024, 0.0043), (0.0024, 0.0043),
+    (0.0024, 0.0043), (0.0024, 0.0043), (0.0024, 0.0043), (0.0024, 0.0043), (0.0033, 0.0059),
+];
+const O_CAP_D: [f32; 10] = [0.0319, 0.0319, 0.0319, 0.0259, 0.0259, 0.0259, 0.0259, 0.0259, 0.0259, 0.0352];
+const O_KNOB_IMG: [&str; 10] = [
+    "oriole_knob0.png", "oriole_knob1.png", "oriole_knob2.png", "oriole_knob3.png", "oriole_knob4.png",
+    "oriole_knob5.png", "oriole_knob6.png", "oriole_knob7.png", "oriole_knob8.png", "oriole_knob9.png",
+];
+const O_CAP_IMG: [&str; 10] = [
+    "oriole_cap0.png", "oriole_cap1.png", "oriole_cap2.png", "oriole_cap3.png", "oriole_cap4.png",
+    "oriole_cap5.png", "oriole_cap6.png", "oriole_cap7.png", "oriole_cap8.png", "oriole_cap9.png",
+];
+const O_KNOB_NAMES: [&str; 10] = ["VOLUME", "TREBLE", "BASS", "GAIN", "BASS", "MIDDLE", "TREBLE", "VOLUME", "ATTENUATOR", "REVERB"];
+/// The jewel lamp (POWER), the slot toggle (CLEAN up / DIRTY down) and the bat toggle (HALF / STANDBY / FULL):
+/// centres, and their square sprites' widths.
+const O_LAMP: (f32, f32) = (0.3056, 0.6446);
+const O_LAMP_D: f32 = 0.0452;
+const O_POWER: (f32, f32) = (0.7654, 0.6446);
+const O_POWER_D: f32 = 0.0485;
+const O_STANDBY: (f32, f32) = (0.8153, 0.6446);
+const O_STANDBY_D: f32 = 0.0385;
+/// The knob names' row and the CLEAN / DIRTY headings' row.
+const O_LABEL_Y: f32 = 0.5372;
+const O_GROUP_Y: f32 = 0.4986;
+/// The head's width relative to the Onyx head's.
+const O_WIDTH: f32 = 0.92;
+
+fn oriole_page(app: &mut App, p: &mut Painter, r: Rect) {
+    const PRINT: Color = [18.0 / 255.0, 14.0 / 255.0, 10.0 / 255.0, 0.9];
+    let (ow0, oh0) = app.tex_size("oriole_head.png");
+    let (cw0, ch0) = app.tex_size("amp_cab.png");
+    let hw = ((r.w - 100.0) / AMP_CAB_W).min(1400.0).max(600.0);
+    let ow = hw * O_WIDTH;
+    let head = Rect::new(r.x + (r.w - ow) / 2.0, r.y + 96.0, ow, ow * oh0 / ow0);
+    let cw = hw * AMP_CAB_W;
+    let cab = Rect::new(r.x + (r.w - cw) / 2.0, head.bottom() - head.h * 0.004, cw, cw * ch0 / cw0);
+    let at = |f: (f32, f32)| (head.x + head.w * f.0, head.y + head.h * f.1);
+
+    p.fill(r, SLATE);
+    p.text(Font::Semibold, 15.0, "AMPLIFIER", 30.0, r.y + 20.0, rgb(240, 242, 245));
+    p.text(Font::Regular, 9.0, "ORIOLE-100: a two-channel 100 W head with spring reverb — flip the slot toggle for CLEAN or DIRTY, drag knobs (Shift = fine, double-click = reset)", 33.0, r.y + 52.0, rgba(205, 210, 220, 150));
+
+    let u = ow / 1.6;
+    let key = layout_key(r, 11);
+    let (head_t, cab_t) = (app.tex("oriole_head.png"), app.tex("amp_cab.png"));
+    p.shadow(
+        2,
+        key,
+        [
+            ShadowTerm { dx: u * 0.012, dy: u * 0.006, blur: u * 0.01, strength: 0.6 },
+            ShadowTerm { dx: u * 0.07, dy: u * 0.035, blur: u * 0.05, strength: 0.5 },
+            ShadowTerm { dx: u * 0.16, dy: u * 0.08, blur: u * 0.16, strength: 0.4 },
+        ],
+        |op| {
+            op.image(cab_t, cab);
+            op.image(head_t, head);
+        },
+        None,
+    );
+    p.image(cab_t, cab);
+    p.image(head_t, head);
+
+    // printing on the panel: black on the saffron, names above the knobs and the channel headings above them
+    let lf = (ow / 150.0).clamp(6.0, 9.5);
+    let row = |p: &mut Painter, x: f32, w: f32, fy: f32, s: &str, pt: f32| {
+        p.text_in(Font::ArialBold, pt, s, Rect::new(x - w / 2.0, head.y + head.h * fy - pt, w, pt * 2.0), 0.5, 0.5, PRINT)
+    };
+    let label = |p: &mut Painter, x: f32, s: &str| row(p, x, 120.0, O_LABEL_Y, s, lf);
+    let group = |p: &mut Painter, a: usize, b: usize, s: &str| {
+        let (x0, x1) = (head.x + head.w * O_KNOB_X[a], head.x + head.w * O_KNOB_X[b]);
+        let y = head.y + head.h * O_GROUP_Y;
+        let tw = s.len() as f32 * lf * 1.1 + lf * 2.0;
+        let mid = (x0 + x1) / 2.0;
+        p.line(x0, y, mid - tw / 2.0, y, 1.2, PRINT);
+        p.line(mid + tw / 2.0, y, x1, y, 1.2, PRINT);
+        row(p, mid, tw, O_GROUP_Y, s, lf * 1.1);
+    };
+    group(p, 0, 2, "CLEAN");
+    group(p, 3, 7, "DIRTY");
+
+    // the printed scales, under the knobs and their shadows
+    for i in 0..10 {
+        let (sx, sy) = at((O_SCALE_X[i], O_SCALE_Y[i]));
+        let r0 = ow * O_SCALE_R[i];
+        let w = (ow * 0.0011).max(1.1);
+        for t in 0..11 {
+            let a = (-150.0 + 30.0 * t as f32).to_radians();
+            let len = ow * if t % 5 == 0 { O_TICK[i].1 } else { O_TICK[i].0 };
+            let (sn, cs) = (a.sin(), -a.cos());
+            p.line(sx + sn * r0, sy + cs * r0, sx + sn * (r0 + len), sy + cs * (r0 + len), w, PRINT);
+        }
+    }
+
+    // the render's knobs: body and skirt stay put, the face with its pointer turns
+    let ring = |p: &mut Painter, c: (f32, f32), d: f32| p.ellipse_stroke(Rect::centered(c.0, c.1, d, d), 1.4, rgba(30, 20, 10, 150));
+    for i in 0..10 {
+        let c = at((O_KNOB_X[i], O_KNOB_Y[i]));
+        let kd = ow * O_KNOB_TEX_D[i];
+        p.image(app.tex(O_KNOB_IMG[i]), Rect::centered(c.0, c.1, kd, kd));
+        let k = Knob::Oriole(i);
+        let v = app.params.knob(k).value();
+        let d = ow * O_CAP_D[i];
+        p.image_rotated(app.tex(O_CAP_IMG[i]), Rect::centered(c.0, c.1, d, d), (-150.0 + 300.0 * v).to_radians());
+        let hit = ow * O_KNOB_D[i];
+        if hot(app, Hit::Knob(k)) {
+            ring(p, c, hit * 1.05);
+        }
+        app.hits.push((Rect::centered(c.0, c.1, hit, hit).inflate(6.0, 6.0), Hit::Knob(k)));
+        if i == spec::oriole::ATTENUATOR {
+            row(p, c.0, 120.0, O_LABEL_Y, O_KNOB_NAMES[i], lf * 0.85);
+        } else {
+            label(p, c.0, O_KNOB_NAMES[i]);
+        }
+    }
+
+    // CLEAN / DIRTY: the slot toggle, up for CLEAN
+    let dirty = app.params.channel.value() == spec::ORIOLE_DIRTY;
+    let c = at(O_POWER);
+    let d = ow * O_POWER_D;
+    p.image(app.tex(if dirty { "oriole_power_down.png" } else { "oriole_power.png" }), Rect::centered(c.0, c.1, d, d));
+    p.text_in(Font::ArialBold, lf, "CLEAN", Rect::new(c.0 - 30.0, c.1 - d * 0.5 - lf * 1.8, 60.0, lf * 2.0), 0.5, 0.5, PRINT);
+    p.text_in(Font::ArialBold, lf, "DIRTY", Rect::new(c.0 - 30.0, c.1 + d * 0.5 - lf * 0.2, 60.0, lf * 2.0), 0.5, 0.5, PRINT);
+    let to = if dirty { spec::ORIOLE_CLEAN } else { spec::ORIOLE_DIRTY } as u8;
+    if hot(app, Hit::Channel(to)) {
+        ring(p, c, d * 0.9);
+    }
+    app.hits.push((Rect::centered(c.0, c.1, d * 0.8, d), Hit::Channel(to)));
+
+    // HALF / STANDBY / FULL: the bat toggle left, centre (end-on) or right
+    let c = at(O_STANDBY);
+    let d = ow * O_STANDBY_D;
+    let img = if app.params.standby.value() {
+        "oriole_standby_mid.png"
+    } else if app.params.half_power.value() {
+        "oriole_standby_left.png"
+    } else {
+        "oriole_standby.png"
+    };
+    p.image(app.tex(img), Rect::centered(c.0, c.1, d, d));
+    label(p, c.0, "STANDBY");
+    let fy = c.1 + d * 0.5 - lf * 0.2;
+    p.text_in(Font::ArialBold, lf * 0.85, "HALF", Rect::new(c.0 - d * 0.55 - 20.0, fy, 40.0, lf * 2.0), 0.5, 0.5, PRINT);
+    p.text_in(Font::ArialBold, lf * 0.85, "FULL", Rect::new(c.0 + d * 0.55 - 20.0, fy, 40.0, lf * 2.0), 0.5, 0.5, PRINT);
+    for (j, mode) in [2u8, 1, 0].into_iter().enumerate() {
+        let zr = Rect::new((c.0 - d * 0.6) + j as f32 * d * 0.4, c.1 - d * 0.5, d * 0.4, d);
+        if hot(app, Hit::PowerMode(mode)) {
+            ring(p, c, d * 1.1);
+        }
+        app.hits.push((zr, Hit::PowerMode(mode)));
+    }
+
+    // POWER: the jewel lit (with a glow) while audio runs
+    let on = app.audio.is_none() || app.audio_running();
+    let c = at(O_LAMP);
+    let d = ow * O_LAMP_D;
+    if on {
+        p.glow(Rect::centered(c.0, c.1, d * 1.8, d * 1.8), rgba(255, 250, 230, 110), rgba(255, 240, 200, 0), 0.2);
+    }
+    p.image(app.tex(if on { "oriole_lamp_on.png" } else { "oriole_lamp_off.png" }), Rect::centered(c.0, c.1, d, d));
+    label(p, c.0, "POWER");
+    if app.audio.is_some() {
+        if hot(app, Hit::Power) {
+            ring(p, c, d * 0.95);
+        }
+        app.hits.push((Rect::centered(c.0, c.1, d * 0.9, d * 0.9), Hit::Power));
     }
 }
 

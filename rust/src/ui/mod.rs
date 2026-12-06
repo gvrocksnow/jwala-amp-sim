@@ -104,13 +104,15 @@ pub enum Hit {
     Save,
     Tuner,
     Channel(u8),
-    /// A head in the amp page's HEAD dropdown (`spec::HEAD_*`): 0 Onyx, 1 KESTREL K-800, 2 WREN.
+    /// A head in the amp page's HEAD dropdown (`spec::HEAD_*`): 0 Onyx, 1 KESTREL K-800, 2 WREN, 3 ORIOLE.
     AmpModel(u8),
     /// Opens/closes the amp page's HEAD dropdown.
     HeadMenu,
     Bright,
     /// The KESTREL K-800's STANDBY toggle.
     Standby,
+    /// The ORIOLE's power-mode toggle: 0 FULL, 1 STANDBY, 2 HALF.
+    PowerMode(u8),
     /// The WREN (acoustic channel)'s DECAY / ATTACK / DYNAMIC switch.
     Acoustic(u8),
     CabOn,
@@ -228,6 +230,7 @@ pub struct App {
     /// The last channel used on each head, restored when the amp page switches back to it.
     onyx_channel: i32,
     k800_channel: i32,
+    oriole_channel: i32,
     pub tuner: Tuner,
     pub needle: f64,
     pub strobe_phase: f64,
@@ -312,6 +315,7 @@ impl App {
             tuner_open: false,
             onyx_channel: 1,
             k800_channel: crate::spec::K800_HIGH,
+            oriole_channel: crate::spec::ORIOLE_DIRTY,
             tuner: Tuner::default(),
             needle: 0.0,
             strobe_phase: 0.0,
@@ -896,7 +900,7 @@ impl App {
             Hit::HeadMenu => self.head_menu = !self.head_menu,
             Hit::AmpModel(m) => {
                 self.head_menu = false;
-                use crate::spec::{head_of, ACOUSTIC, HEAD_ONYX, HEAD_K800};
+                use crate::spec::{head_of, ACOUSTIC, HEAD_K800, HEAD_ONYX, HEAD_ORIOLE};
                 let cur = p.channel.value();
                 let head = head_of(cur);
                 if m as usize != head {
@@ -904,11 +908,13 @@ impl App {
                     match head {
                         HEAD_ONYX => self.onyx_channel = cur,
                         HEAD_K800 => self.k800_channel = cur,
+                        HEAD_ORIOLE => self.oriole_channel = cur,
                         _ => {}
                     }
                     let to = match m as usize {
                         HEAD_ONYX => self.onyx_channel,
                         HEAD_K800 => self.k800_channel,
+                        HEAD_ORIOLE => self.oriole_channel,
                         _ => ACOUSTIC,
                     };
                     self.set_int(&p.channel, to);
@@ -921,6 +927,15 @@ impl App {
             }
             Hit::Standby => {
                 self.set_bool(&p.standby, !p.standby.value());
+                self.changed();
+            }
+            Hit::PowerMode(m) => {
+                if m == 1 {
+                    self.set_bool(&p.standby, true);
+                } else {
+                    self.set_bool(&p.standby, false);
+                    self.set_bool(&p.half_power, m == 2);
+                }
                 self.changed();
             }
             Hit::Acoustic(i) => {

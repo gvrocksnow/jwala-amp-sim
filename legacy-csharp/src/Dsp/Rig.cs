@@ -38,6 +38,8 @@ public sealed class RigModel
         d["amp.CHANNEL"] = (int)Amp.Channel; d["amp.BRIGHT"] = Amp.Bright ? 1 : 0;
         d["amp.DECAY"] = Amp.Decay ? 1 : 0; d["amp.ATTACK"] = Amp.Attack ? 1 : 0; d["amp.DYNAMIC"] = Amp.Dynamic ? 1 : 0;
         d["amp.STANDBY"] = Amp.Standby ? 1 : 0;
+        foreach (var p in Amp.Oriole) d["oriole." + p.Name] = p.Value;
+        d["oriole.HALF"] = Amp.HalfPower ? 1 : 0;
         d["cab.ON"] = Cab.Enabled ? 1 : 0; d["cab.MODEL"] = Cab.Model;
         foreach (var p in Cab.Knobs) d["cab." + p.Name] = p.Value;
         d["eq.ON"] = Eq.Enabled ? 1 : 0;
@@ -59,6 +61,8 @@ public sealed class RigModel
         Amp.Channel = (Channel)(int)Get("amp.CHANNEL", 1); Amp.Bright = Get("amp.BRIGHT", 0) > 0.5f;
         Amp.Decay = Get("amp.DECAY", 0) > 0.5f; Amp.Attack = Get("amp.ATTACK", 0) > 0.5f; Amp.Dynamic = Get("amp.DYNAMIC", 0) > 0.5f;
         Amp.Standby = Get("amp.STANDBY", 0) > 0.5f;
+        foreach (var p in Amp.Oriole) p.Value = Get("oriole." + p.Name, p.Default);
+        Amp.HalfPower = Get("oriole.HALF", 0) > 0.5f;
         Cab.Enabled = Get("cab.ON", 1) > 0.5f;
         int m = (int)Get("cab.MODEL", 0); Cab.Model = m == 3 && Cab.IrData == null ? 0 : m;
         foreach (var p in Cab.Knobs) p.Value = Get("cab." + p.Name, p.Default);
@@ -277,6 +281,9 @@ public static class FactoryPresets
         ("Lead II Rhythm", S("amp.BASS=0.55 amp.CHANNEL=4 amp.DEPTH=0.6 amp.GAIN=0.5 amp.MIDDLE=0.45 amp.PRESENCE=0.55 cab.MIC POS=0.25 doubler.ON=1 od.DRIVE=0 od.LEVEL=0.85 od.ON=1 od.TONE=0.6")),
         ("K-800 Crunch", S("amp.BASS=0.5 amp.CHANNEL=5 amp.GAIN=0.55 amp.MASTER=0.55 amp.MIDDLE=0.65 amp.PRESENCE=0.45 amp.TREBLE=0.55 reverb.DECAY=0.3 reverb.MIX=0.15 reverb.ON=1")),
         ("K-800 Boosted Lead", S("amp.BASS=0.45 amp.CHANNEL=5 amp.GAIN=0.85 amp.MASTER=0.55 amp.MIDDLE=0.7 amp.PRESENCE=0.4 amp.TREBLE=0.5 delay.FEEDBACK=0.35 delay.MIX=0.2 delay.ON=1 od.DRIVE=0 od.LEVEL=0.85 od.ON=1 od.TONE=0.55 reverb.MIX=0.2 reverb.ON=1")),
+        ("Oriole-100 Clean", S("amp.CHANNEL=7 oriole.CLEAN VOLUME=0.55 oriole.CLEAN TREBLE=0.6 oriole.CLEAN BASS=0.55 oriole.ATTENUATOR=0.8 oriole.REVERB=0.35")),
+        ("Oriole-100 Crunch", S("amp.CHANNEL=8 oriole.GAIN=0.42 oriole.BASS=0.5 oriole.MIDDLE=0.65 oriole.TREBLE=0.55 oriole.VOLUME=0.55 oriole.ATTENUATOR=0.8 oriole.REVERB=0.2")),
+        ("Oriole-100 Doom", S("amp.CHANNEL=8 oriole.GAIN=0.9 oriole.BASS=0.7 oriole.MIDDLE=0.7 oriole.TREBLE=0.45 oriole.VOLUME=0.6 oriole.ATTENUATOR=0.85 oriole.REVERB=0.15 oriole.HALF=1 cab.MODEL=0")),
         ("Lead II Solo", S("amp.CHANNEL=4 amp.GAIN=0.65 amp.MIDDLE=0.65 delay.DUCK=0.6 delay.FEEDBACK=0.42 delay.ON=1 delay.SPREAD=0.8 delay.TIME=0.66 od.DRIVE=0.2 od.LEVEL=0.75 od.ON=1 reverb.DECAY=0.55 reverb.MIX=0.28 reverb.ON=1")),
         ("Aggro Lush", S("amp.BASS=0.432 amp.BRIGHT=1 amp.CHANNEL=4 amp.DEPTH=0.853 amp.GAIN=0.275 amp.MASTER=0.873 amp.MIDDLE=0.532 amp.PRESENCE=1 amp.TREBLE=1 cab.DISTANCE=0.12 cab.HIGH CUT=1 cab.LOW CUT=0 cab.MIC POS=0.24 delay.ON=1 eq.125=0.433 eq.16K=0.512 eq.1K=0.568 eq.250=0.458 eq.2K=0.596 eq.4K=0.604 eq.500=0.489 eq.63=0.447 eq.8K=0.578 eq.ON=1 reverb.DECAY=0.62 reverb.MIX=0.663 reverb.ON=1 reverb.PREDELAY=0.34 reverb.SHIMMER=1 reverb.TONE=0.7")),
         ("Fuzz Wall", S("amp.GAIN=0.4 fuzz.ON=1 fuzz.SUSTAIN=0.75 fuzz.TONE=0.45 phaser.MIX=0.4 phaser.ON=1 reverb.MIX=0.25 reverb.ON=1")),

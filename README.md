@@ -9,15 +9,15 @@ Jwala is a guitar amp simulator with a full signal chain: pedals, a tube amp, a 
 ## Features at a glance
 
 - **Signal chain:** Pedals → Amp → Cab → EQ → Effects, one page per stage.
-- **Amp:** three heads. **ONYX** has four tube channels (Clean, Crunch, Lead, and a circuit-modelled high-gain **Lead II**). The **KESTREL K-800** is a circuit-modelled single-channel British master-volume lead head with an EL34 power amp. **WREN** is an **acoustic-guitar simulator** for electric DI.
+- **Amp:** four heads. **ONYX** has four tube channels (Clean, Crunch, Lead, and a circuit-modelled high-gain **Lead II**). The **KESTREL K-800** is a circuit-modelled single-channel British master-volume lead head with an EL34 power amp. **WREN** is an **acoustic-guitar simulator** for electric DI. The **ORIOLE-100** is a two-channel British head with spring reverb and a half-power switch.
 - **4 drive and dynamics pedals:** compressor, overdrive, distortion and fuzz.
 - **Cabinet:** 3 built-in speaker models or your own impulse response, with a mic you drag across the speaker.
 - **9-band graphic EQ** with analog-matched bands and a live response curve.
 - **5 stereo effects:** doubler, chorus, phaser, tape echo and a shimmer reverb. Delay and reverb tails keep ringing when switched off.
 - **Chromatic tuner** with strobe and adjustable A4 reference.
-- **16 factory presets**, user presets, and the last state restored on launch.
+- **19 factory presets**, user presets, and the last state restored on launch.
 - **In-app updates:** the standalone finds new releases and updates itself and your installed plugins.
-- **Plugin parameters are host-automatable**, and the DSP runs at **4x oversampling** for the drive stages (8x on Lead II and the K-800).
+- **Plugin parameters are host-automatable**, and the DSP runs at **4x oversampling** for the drive stages (8x on Lead II, the K-800 and the ORIOLE-100).
 - Builds for **Windows, macOS and Linux** (the macOS and Linux builds compile in CI but haven't been tested).
 
 ## The rig
@@ -41,7 +41,7 @@ Click a footswitch to engage a pedal.
 
 ### Amplifier
 
-The **HEAD** dropdown at the top right of the amp page picks the head: **ONYX**, **KESTREL K-800** or **WREN**.
+The **HEAD** dropdown at the top right of the amp page picks the head: **ONYX**, **KESTREL K-800**, **WREN** or **ORIOLE-100**.
 
 #### ONYX
 
@@ -75,6 +75,15 @@ The acoustic channel's own head: it turns an electric DI into an acoustic guitar
   - **DECAY**: shortens the electric's long sustain, the way a real acoustic top absorbs string energy.
   - **ATTACK**: reshapes the first 20 ms of each pick (less pickup spike, more string zing).
   - **DYNAMIC**: harder picking sounds brighter.
+
+#### ORIOLE-100
+
+A two-channel 100 W British head with spring reverb: black tolex and a saffron panel, its knobs on one row with even printed scales.
+
+- **CLEAN** (VOLUME, TREBLE, BASS) and **DIRTY** (GAIN, BASS, MIDDLE, TREBLE, VOLUME), picked with a slot toggle; each channel's VOLUME is its own master.
+- A shared **REVERB** and **ATTENUATOR**, a three-way **HALF / STANDBY / FULL** bat toggle and a jewel **POWER** lamp.
+- The preamp is modelled at circuit level in real volts. CLEAN is a Fender-style tone stack before a recovery stage that VOLUME drives, so it stays clean and dynamic low down and compresses a little near the top. DIRTY is a cascade of three 12AX7 stages into a cathode follower and a tone stack with its notch up at about 1.2 kHz, so the low mids stay full: thick, low-mid heavy saturation, smooth on top.
+- The **REVERB** is a three-spring tank with the long chirp and drip of a real one. Four EL34s with light feedback follow; **HALF** drops their plate supply about 100 V, for less headroom, more sag and earlier power-amp breakup. It runs at 8x oversampling.
 
 ### Cabinet
 
@@ -112,7 +121,7 @@ Shows the note, a cents needle, a strobe and the nearest standard-tuning string.
 
 ## Presets
 
-16 factory presets: **Init, Glass Clean, Ambient Shimmer, Classic Crunch, Blues Lead, Lead II Rhythm, K-800 Crunch, K-800 Boosted Lead, Lead II Solo, Aggro Lush, Fuzz Wall, Rodent Grunge, Acoustic 1, Acoustic 2, Acoustic 3, Acoustic Lake**.
+19 factory presets: **Init, Glass Clean, Ambient Shimmer, Classic Crunch, Blues Lead, Lead II Rhythm, K-800 Crunch, K-800 Boosted Lead, Oriole-100 Clean, Oriole-100 Crunch, Oriole-100 Doom, Lead II Solo, Aggro Lush, Fuzz Wall, Rodent Grunge, Acoustic 1, Acoustic 2, Acoustic 3, Acoustic Lake**.
 
 **SAVE** stores your own presets as JSON in `%AppData%\Jwala\presets\`. **Ctrl+←/→** steps through presets.
 
@@ -194,12 +203,12 @@ Jwala.exe --render in.wav out.wav "Classic Crunch" amp.GAIN=0.7 ir=my_cab.wav
 - **Framework:** [nih-plug](https://github.com/robbert-vdh/nih-plug) for VST3/CLAP. The DSP in `rust/src/dsp/` is independent of the plugin layer.
 - **UI:** a custom **wgpu** renderer. One instanced shader draws every primitive (rounded rects, mipmapped images, glyph-atlas text, glows, lines); pedal and knob soft shadows are real GPU blur passes, cached until the layout changes.
 - **Fonts:** embedded (in the C# version too), so the UI looks the same on every platform: Selawik (Segoe UI's open substitute) and Arimo Bold (for Arial Bold), both SIL OFL, with DejaVu Sans for symbols. Licences are in `assets/fonts/`. The "Jwala" title is a pre-rendered Segoe Script image (`assets/logo_*.png`); regenerate it on Windows with `cargo test --lib bake_logo -- --ignored --nocapture`.
-- **Amp DSP:** 4x oversampled pedals, preamp, tone stack and power amp (8x for Lead II and the K-800, whose triodes use the Koren plate-current model); the tone stack uses the Yeh & Smith circuit discretization. The circuit-level power amp takes its part values from a voicing: cold-biased beam tetrodes under heavy feedback for Lead II, EL34s with light feedback for the K-800.
+- **Amp DSP:** 4x oversampled pedals, preamp, tone stack and power amp (8x for Lead II, the K-800 and the ORIOLE-100, whose triodes use the Koren plate-current model); the tone stack uses the Yeh & Smith circuit discretization. The circuit-level power amp takes its part values from a voicing: cold-biased beam tetrodes under heavy feedback for Lead II, EL34s with light feedback for the K-800 and the ORIOLE-100 (with a lower plate supply at HALF power). The ORIOLE-100's spring reverb is three delay lines with dispersive all-pass chains in their loops, so each return is smeared into a chirp.
 - **Reverb:** a 16-line Hadamard feedback delay network with allpass diffusers, slowly wandering line lengths and a phase-aligned octave-up grain shifter for the shimmer.
 - **EQ:** the band gains are fitted with the Välimäki & Liski cascade graphic-EQ method.
 - **Cab:** a zero-latency partitioned convolver (direct head plus FFT partitions sharing one input FFT).
 - **Acoustic sim:** corrects the magnetic pickup's coil resonance, adds string sparkle with a level-independent 2nd-harmonic exciter, then convolves with a synthetic modal body IR plus air-cavity and top-plate resonators. Its tone was matched against a real acoustic recording.
-- `legacy-csharp/` holds the original C# / .NET 8 / NAudio version of the app. It's kept in step with the Rust version (Lead II, the KESTREL K-800, the high-quality pedals, EQ and cab), and offline renders from the two match to float rounding for every factory preset.
+- `legacy-csharp/` holds the original C# / .NET 8 / NAudio version of the app. It's kept in step with the Rust version (Lead II, the KESTREL K-800, the ORIOLE-100, the high-quality pedals, EQ and cab), and offline renders from the two match to float rounding for every factory preset.
 - See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 
 ## License

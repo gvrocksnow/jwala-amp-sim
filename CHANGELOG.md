@@ -2,6 +2,20 @@
 
 All notable changes to Jwala are recorded here, newest first.
 
+## [Unreleased]
+
+### Added
+- **ORIOLE-100 amp head (Rust and C#):** a fourth head in the **HEAD** dropdown: a two-channel 100 W British head with spring reverb, modelled at circuit level at 8x oversampling. One 12AX7 input stage (1.5k cathode, fully bypassed, so the lows come through at full gain) feeds both channels.
+  - **CLEAN:** a Fender-style passive TREBLE / BASS stack (its mid fixed), then the VOLUME pot into a recovery stage, so VOLUME sets both level and how hard that stage is hit: it stays clean and dynamic low down and compresses a little near the top.
+  - **DIRTY:** a 470k + 330 pF treble peaker into the 1M GAIN pot (a steep log taper, so the first third of the turn covers the edge of breakup), then a cascade of three 12AX7 stages (a fat 1.8k / 2.2 µF stage, a warm clipper with an unbypassed 6.8k cathode, a last stage with a plate cap taking the fizz off above about 6.5 kHz) into a cathode follower and a BASS / MIDDLE / TREBLE stack whose small mid cap moves its notch up to about 1.2 kHz, so the low mids stay full (thick, low-mid heavy saturation, smooth on top). VOLUME is the channel's master.
+  - **REVERB:** a three-spring tank (dispersive all-pass chains in feedback delays: the chirp and drip of a long spring tank, about 3 s of decay) driven by an overdrivable driver stage, shared by both channels.
+  - **ATTENUATOR:** a second master for both channels, before four EL34s with light feedback and a fixed presence.
+  - **FULL / STANDBY / HALF:** a three-way bat toggle. HALF power drops the plate supply about 100 V: less headroom, more sag, softer and earlier power-amp breakup (`power_amp::EL34_HALF` / `Voicing.EL34Half`). STANDBY mutes the head with a short fade.
+- **ORIOLE-100 panel:** black tolex with a saffron control panel; only the handle shows above the box, and it has no feet, so it sits straight on the cab. Its logo reads **ORIOLE-100** in bold slanted lettering. The ten knobs show their full chrome skirts, plain black faces that turn with a clean white pointer, soft shadows on the panel, and an even printed scale of eleven ticks centred on each knob's base, 0 to 10, with 0, 5 and 10 longer. A slot toggle picks **CLEAN** / **DIRTY**, and a bat toggle shows left (HALF), right (FULL) or end-on (STANDBY); both sit on the knob row. A jewel **POWER** lamp (audio on/off) shows lit or unlit. The labels are printed by the page.
+- **New parameters:** `amp.CHANNEL` 7 (ORIOLE-100 CLEAN) and 8 (ORIOLE-100 DIRTY), the head's own knobs `oriole.CLEAN VOLUME`, `oriole.CLEAN TREBLE`, `oriole.CLEAN BASS`, `oriole.GAIN`, `oriole.BASS`, `oriole.MIDDLE`, `oriole.TREBLE`, `oriole.VOLUME`, `oriole.ATTENUATOR`, `oriole.REVERB`, and `oriole.HALF`. Existing presets keep their channel numbers.
+- **Factory presets:** **Oriole-100 Clean**, **Oriole-100 Crunch** and **Oriole-100 Doom** (DIRTY at half power).
+- **C# dev aid:** `Jwala.exe --screenshot out.png oriole` shows the amp page with the ORIOLE-100 head.
+
 ## [0.5.1] - 2026-12-06
 
 ### Changed
