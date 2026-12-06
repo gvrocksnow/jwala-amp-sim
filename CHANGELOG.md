@@ -7,6 +7,8 @@ All notable changes to Jwala are recorded here, newest first.
 ### Changed
 - **K-800 STANDBY and POWER toggles (Rust and C#):** moved onto the knob row, continuing the knobs' spacing, with their labels on the knob labels' row. Both are now one rounded, tapered chrome lever that comes out of the centre of its bezel in either position.
 - **K-800 BRIGHT toggle and input jacks (Rust and C#):** the HIGH and LOW jacks and the BRIGHT toggle now sit on one line, BRIGHT midway between the jacks. BRIGHT is a smaller version of the POWER toggle, shown from the head's art in both positions instead of a drawn lever.
+- **K-800 knob scales (Rust and C#):** the uneven print round the seven knobs is replaced by an even scale: eleven ticks, 0 to 10, 30° apart over the knobs' 300° turn, with 0, 5 and 10 longer. Each pointer now turns about its knob's own centre, which is also the scale's.
+- **WREN knob scales (Rust and C#):** the uneven ticks and the black index line above each knob are replaced by the same even eleven-tick scale, centred on the whole knob (cap and the skirt showing above it) so it sits evenly round it.
 - **ONYX head art (Rust and C#):** the grey strip left between the handle's strap and the top of the box is cut away, so the background shows under the strap.
 
 ### Version

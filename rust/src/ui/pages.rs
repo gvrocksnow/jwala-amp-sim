@@ -899,8 +899,9 @@ fn onyx_page(app: &mut App, p: &mut Painter, r: Rect) {
 // every knob, jack, toggle and the jewel as drawn; the page only adds what moves. Positions are fractions of
 // kestrel_head.png, as printed by tools/cut_kestrel.py.
 /// PRESENCE BASS MIDDLE TREBLE MASTER PREAMP VOLUME.
-const K_KNOB_X: [f32; 7] = [0.2922, 0.3603, 0.4242, 0.4903, 0.5550, 0.6182, 0.6830];
-const K_KNOB_Y: f32 = 0.7182;
+/// Each knob's pivot: the centre of its skirt and of its printed scale (tools/kestrel_scale.py).
+const K_KNOB_X: [f32; 7] = [0.2883, 0.3584, 0.4249, 0.4926, 0.5585, 0.6225, 0.6875];
+const K_KNOB_Y: f32 = 0.7125;
 const K_KNOB_D: f32 = 0.0557;
 const K_JACK_HIGH: (f32, f32) = (0.1053, 0.7494);
 const K_BRIGHT: (f32, f32) = (0.1627, 0.7494);

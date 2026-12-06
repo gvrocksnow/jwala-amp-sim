@@ -43,8 +43,8 @@ sealed class AmpPanel : WidgetSurface
     // knob, jack, toggle and the jewel as drawn; the page only adds what moves. Positions are fractions of
     // kestrel_head.png, as printed by tools/cut_kestrel.py.
     /// <summary>PRESENCE BASS MIDDLE TREBLE MASTER PREAMP VOLUME.</summary>
-    static readonly float[] KKnobX = { 0.2922f, 0.3603f, 0.4242f, 0.4903f, 0.5550f, 0.6182f, 0.6830f };
-    const float KKnobY = 0.7182f, KKnobD = 0.0557f;
+    static readonly float[] KKnobX = { 0.2883f, 0.3584f, 0.4249f, 0.4926f, 0.5585f, 0.6225f, 0.6875f };
+    const float KKnobY = 0.7125f, KKnobD = 0.0557f;
     static readonly PointF KJackHigh = new(0.1053f, 0.7494f), KBright = new(0.1627f, 0.7494f), KJackLow = new(0.2206f, 0.7494f),
         KStandby = new(0.7483f, 0.7177f), KPower = new(0.8131f, 0.7177f), KJewel = new(0.8857f, 0.7086f);
     /// <summary>Patches of the render with the switch in its other position (both toggles down, jewel unlit).</summary>
