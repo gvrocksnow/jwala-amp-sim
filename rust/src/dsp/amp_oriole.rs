@@ -1,6 +1,5 @@
-//! The ORIOLE head: a two-channel British 100 W valve head with spring reverb, after the
-//! Rockerverb 100 MKIII. Its preamp is modelled at circuit level in real volts with the triode
-//! stages of `amp_hg`; the spring tank is a dispersive delay network.
+//! The ORIOLE head: a two-channel British 100 W valve head with spring reverb. Its preamp
+//! is modelled at circuit level in real volts with the triode stages of `amp_hg`; the spring tank is a dispersive delay network.
 //!
 //! Signal path, as in the original circuit family:
 //! - One 12AX7 input stage feeds both channels: 100k plate, 1.5k cathode fully bypassed (22 uF),

@@ -3,9 +3,8 @@ using System;
 namespace Jwala.Dsp;
 
 /// <summary>
-/// The ORIOLE head: a two-channel British 100 W valve head with spring reverb, after the
-/// Rockerverb 100 MKIII. Its preamp is modelled at circuit level in real volts with HiGain's
-/// triode stages; the spring tank (SpringTank) is a dispersive delay network. A port of
+/// The ORIOLE head: a two-channel British 100 W valve head with spring reverb. Its preamp
+/// is modelled at circuit level in real volts with HiGain's triode stages; the spring tank (SpringTank) is a dispersive delay network. A port of
 /// rust/src/dsp/amp_oriole.rs.
 ///
 /// Signal path, as in the original circuit family:

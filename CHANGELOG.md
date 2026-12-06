@@ -2,7 +2,7 @@
 
 All notable changes to Jwala are recorded here, newest first.
 
-## [Unreleased]
+## [0.6.0] - 2026-12-07
 
 ### Added
 - **ORIOLE-100 amp head (Rust and C#):** a fourth head in the **HEAD** dropdown: a two-channel 100 W British head with spring reverb, modelled at circuit level at 8x oversampling. One 12AX7 input stage (1.5k cathode, fully bypassed, so the lows come through at full gain) feeds both channels.
@@ -15,6 +15,9 @@ All notable changes to Jwala are recorded here, newest first.
 - **New parameters:** `amp.CHANNEL` 7 (ORIOLE-100 CLEAN) and 8 (ORIOLE-100 DIRTY), the head's own knobs `oriole.CLEAN VOLUME`, `oriole.CLEAN TREBLE`, `oriole.CLEAN BASS`, `oriole.GAIN`, `oriole.BASS`, `oriole.MIDDLE`, `oriole.TREBLE`, `oriole.VOLUME`, `oriole.ATTENUATOR`, `oriole.REVERB`, and `oriole.HALF`. Existing presets keep their channel numbers.
 - **Factory presets:** **Oriole-100 Clean**, **Oriole-100 Crunch** and **Oriole-100 Doom** (DIRTY at half power).
 - **C# dev aid:** `Jwala.exe --screenshot out.png oriole` shows the amp page with the ORIOLE-100 head.
+
+### Version
+- Bumped to 0.6.0 in `rust/Cargo.toml` and `legacy-csharp/src/Jwala.csproj`.
 
 ## [0.5.1] - 2026-12-06
 
