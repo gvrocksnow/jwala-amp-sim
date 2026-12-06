@@ -899,19 +899,20 @@ fn onyx_page(app: &mut App, p: &mut Painter, r: Rect) {
 // every knob, jack, toggle and the jewel as drawn; the page only adds what moves. Positions are fractions of
 // kestrel_head.png, as printed by tools/cut_kestrel.py.
 /// PRESENCE BASS MIDDLE TREBLE MASTER PREAMP VOLUME.
-const K_KNOB_X: [f32; 7] = [0.2912, 0.3587, 0.4243, 0.4910, 0.5550, 0.6188, 0.6804];
-const K_KNOB_Y: f32 = 0.7142;
-const K_KNOB_D: f32 = 0.0521;
-const K_JACK_HIGH: (f32, f32) = (0.0991, 0.7302);
-const K_BRIGHT: (f32, f32) = (0.1623, 0.7290);
-const K_JACK_LOW: (f32, f32) = (0.2239, 0.7370);
-const K_STANDBY: (f32, f32) = (0.7376, 0.7540);
-const K_POWER: (f32, f32) = (0.8077, 0.7324);
-const K_JEWEL: (f32, f32) = (0.8862, 0.7052);
-/// Patches of the render with the switch in its other position (both toggles down, jewel unlit).
-const K_STANDBY_PATCH: [f32; 4] = [0.7129, 0.6361, 0.7629, 0.8243];
-const K_POWER_PATCH: [f32; 4] = [0.7803, 0.6723, 0.8351, 0.7925];
-const K_JEWEL_PATCH: [f32; 4] = [0.8599, 0.6485, 0.9125, 0.7619];
+const K_KNOB_X: [f32; 7] = [0.2922, 0.3603, 0.4242, 0.4903, 0.5550, 0.6182, 0.6830];
+const K_KNOB_Y: f32 = 0.7182;
+const K_KNOB_D: f32 = 0.0557;
+const K_JACK_HIGH: (f32, f32) = (0.1053, 0.7494);
+const K_BRIGHT: (f32, f32) = (0.1627, 0.7494);
+const K_JACK_LOW: (f32, f32) = (0.2206, 0.7494);
+const K_STANDBY: (f32, f32) = (0.7483, 0.7177);
+const K_POWER: (f32, f32) = (0.8131, 0.7177);
+const K_JEWEL: (f32, f32) = (0.8857, 0.7086);
+/// Patches of the render with the switch in its other position (BRIGHT and both toggles down, jewel unlit).
+const K_BRIGHT_PATCH: [f32; 4] = [0.1469, 0.7154, 0.1785, 0.7834];
+const K_STANDBY_PATCH: [f32; 4] = [0.7209, 0.6587, 0.7757, 0.7766];
+const K_POWER_PATCH: [f32; 4] = [0.7857, 0.6587, 0.8404, 0.7766];
+const K_JEWEL_PATCH: [f32; 4] = [0.8594, 0.6519, 0.9121, 0.7653];
 /// Jack bore diameter, as a fraction of the head's width.
 const K_JACK_D: f32 = 0.0135;
 /// The head's width relative to the Onyx head's (it is a taller box).
@@ -996,14 +997,11 @@ fn kestrel_page(app: &mut App, p: &mut Painter, r: Rect) {
         app.hits.push((Rect::centered(c.0, c.1, jd * 2.6, jd * 2.6), Hit::Channel(chan as u8)));
     }
 
-    // BRIGHT: the mini toggle's lever, up when on
+    // BRIGHT: the render has the mini toggle up (on), the patch down
     let c = at(K_BRIGHT);
-    let bright = app.params.bright.value();
-    let (lw, ll) = (jd * 0.32, jd * 0.95);
-    let lever = if bright { Rect::new(c.0 - lw / 2.0, c.1 - ll, lw, ll) } else { Rect::new(c.0 - lw / 2.0, c.1, lw, ll) };
-    p.rrect(lever.inflate(1.0, 1.0), lw * 0.6, rgba(0, 0, 0, 120));
-    p.grad(lever, lw * 0.5, rgb(246, 246, 244), rgb(128, 128, 132));
-    p.ellipse(Rect::centered(c.0, c.1, lw * 1.5, lw * 1.5), rgb(150, 150, 154));
+    if !app.params.bright.value() {
+        p.image(app.tex("kestrel_bright_off.png"), patch(K_BRIGHT_PATCH));
+    }
     if hot(app, Hit::Bright) {
         ring(p, c, jd * 2.6);
     }

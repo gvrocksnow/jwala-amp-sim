@@ -43,13 +43,13 @@ sealed class AmpPanel : WidgetSurface
     // knob, jack, toggle and the jewel as drawn; the page only adds what moves. Positions are fractions of
     // kestrel_head.png, as printed by tools/cut_kestrel.py.
     /// <summary>PRESENCE BASS MIDDLE TREBLE MASTER PREAMP VOLUME.</summary>
-    static readonly float[] KKnobX = { 0.2912f, 0.3587f, 0.4243f, 0.4910f, 0.5550f, 0.6188f, 0.6804f };
-    const float KKnobY = 0.7142f, KKnobD = 0.0521f;
-    static readonly PointF KJackHigh = new(0.0991f, 0.7302f), KBright = new(0.1623f, 0.7290f), KJackLow = new(0.2239f, 0.7370f),
-        KStandby = new(0.7376f, 0.7540f), KPower = new(0.8077f, 0.7324f), KJewel = new(0.8862f, 0.7052f);
+    static readonly float[] KKnobX = { 0.2922f, 0.3603f, 0.4242f, 0.4903f, 0.5550f, 0.6182f, 0.6830f };
+    const float KKnobY = 0.7182f, KKnobD = 0.0557f;
+    static readonly PointF KJackHigh = new(0.1053f, 0.7494f), KBright = new(0.1627f, 0.7494f), KJackLow = new(0.2206f, 0.7494f),
+        KStandby = new(0.7483f, 0.7177f), KPower = new(0.8131f, 0.7177f), KJewel = new(0.8857f, 0.7086f);
     /// <summary>Patches of the render with the switch in its other position (both toggles down, jewel unlit).</summary>
-    static readonly float[] KStandbyPatch = { 0.7129f, 0.6361f, 0.7629f, 0.8243f }, KPowerPatch = { 0.7803f, 0.6723f, 0.8351f, 0.7925f },
-        KJewelPatch = { 0.8599f, 0.6485f, 0.9125f, 0.7619f };
+    static readonly float[] KBrightPatch = { 0.1469f, 0.7154f, 0.1785f, 0.7834f }, KStandbyPatch = { 0.7209f, 0.6587f, 0.7757f, 0.7766f }, KPowerPatch = { 0.7857f, 0.6587f, 0.8404f, 0.7766f },
+        KJewelPatch = { 0.8594f, 0.6519f, 0.9121f, 0.7653f };
     /// <summary>Jack bore diameter, and the head's width relative to the Onyx head's (it is a taller box).</summary>
     const float KJackD = 0.0135f, KWidth = 0.9f;
     /// <summary>The last channel used on each head, restored when the head switch goes back to it.</summary>
@@ -288,7 +288,7 @@ sealed class AmpPanel : WidgetSurface
             });
         }
 
-        // BRIGHT: the mini toggle's lever, up when on
+        // BRIGHT: the mini toggle, up when on
         {
             var c = KAt(KBright);
             W.Add(new CustomWidget
@@ -296,13 +296,8 @@ sealed class AmpPanel : WidgetSurface
                 Bounds = Centered(c, jd * 2.6f, jd * 2.6f),
                 OnPaint = (g, _, hot, _) =>
                 {
-                    float lw = jd * 0.32f, ll = jd * 0.95f;
-                    var lever = m.Amp.Bright ? new RectangleF(c.X - lw / 2, c.Y - ll, lw, ll) : new RectangleF(c.X - lw / 2, c.Y, lw, ll);
-                    using (var sh = Gfx.Round(RectangleF.Inflate(lever, 1, 1), lw * 0.6f))
-                    using (var shb = new SolidBrush(Color.FromArgb(120, 0, 0, 0))) g.FillPath(shb, sh);
-                    using (var lp = Gfx.Round(lever, lw * 0.5f))
-                    using (var lb = new LinearGradientBrush(RectangleF.Inflate(lever, 0, 1), Color.FromArgb(246, 246, 244), Color.FromArgb(128, 128, 132), 90f)) g.FillPath(lb, lp);
-                    using (var hb = new SolidBrush(Color.FromArgb(150, 150, 154))) g.FillEllipse(hb, Centered(c, lw * 1.5f, lw * 1.5f));
+                    // the render has the mini toggle up (on), the patch down
+                    if (!m.Amp.Bright) g.DrawImage(Assets.Image("kestrel_bright_off.png"), KPatch(KBrightPatch));
                     if (hot) HoverRing(g, c, jd * 2.6f);
                 },
                 OnDown = (_, _) => m.Amp.Bright = !m.Amp.Bright,
