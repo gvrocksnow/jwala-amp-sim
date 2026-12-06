@@ -58,8 +58,8 @@ The **HEAD** dropdown at the top right of the amp page picks the head: **ONYX**,
 
 A 100 W single-channel master-volume lead head in the classic early-80s British style. ONYX and the KESTREL each remember their own channel.
 
-- **HIGH** and **LOW** input jacks are its channels: click one to plug in (LOW is 6 dB down).
-- **PRESENCE, BASS, MIDDLE, TREBLE, MASTER, PREAMP** and **VOLUME** (the rig's output level), a **BRIGHT** mini toggle, a **STANDBY** toggle that mutes the head, and a **POWER** toggle with the jewel lamp.
+- **HIGH** and **LOW** input jacks are its channels: click one to plug in (LOW is 6 dB down). The **BRIGHT** mini toggle sits between them.
+- **PRESENCE, BASS, MIDDLE, TREBLE, MASTER, PREAMP** and **VOLUME** (the rig's output level), then, continuing the knob row, a **STANDBY** toggle that mutes the head and a **POWER** toggle with the jewel lamp.
 - The preamp is modelled at circuit level in real volts, like Lead II: a first 12AX7 stage, a treble peaker and a bright cap on the PREAMP pot (a big treble lift at low settings that fades as it comes up), a cold-clipper stage for its asymmetric crunch, a third gain stage, and a cathode follower that clips on one side into the tone stack.
 - Its EL34 power amp breaks up earlier and more gradually than Lead II's, and runs only a few dB of feedback, so the 4x12's low thump and upper-mid bark come through. It runs at 8x oversampling.
 

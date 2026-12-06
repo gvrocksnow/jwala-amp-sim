@@ -2,6 +2,16 @@
 
 All notable changes to Jwala are recorded here, newest first.
 
+## [0.5.1] - 2026-12-06
+
+### Changed
+- **K-800 STANDBY and POWER toggles (Rust and C#):** moved onto the knob row, continuing the knobs' spacing, with their labels on the knob labels' row. Both are now one rounded, tapered chrome lever that comes out of the centre of its bezel in either position.
+- **K-800 BRIGHT toggle and input jacks (Rust and C#):** the HIGH and LOW jacks and the BRIGHT toggle now sit on one line, BRIGHT midway between the jacks. BRIGHT is a smaller version of the POWER toggle, shown from the head's art in both positions instead of a drawn lever.
+- **ONYX head art (Rust and C#):** the grey strip left between the handle's strap and the top of the box is cut away, so the background shows under the strap.
+
+### Version
+- Bumped to 0.5.1 in `rust/Cargo.toml` and `legacy-csharp/src/Jwala.csproj`.
+
 ## [0.5.0] - 2026-11-29
 
 ### Added
@@ -14,7 +24,6 @@ All notable changes to Jwala are recorded here, newest first.
 - **ONYX head (Rust and C#):** the ACOUSTIC LED and the DECAY / ATTACK / DYNAMIC switches have moved to the WREN; the panel now has four channel LEDs, and the knobs are spread out over the freed space.
 - **HEAD dropdown (Rust and C#):** the amp page's head switch is now a dropdown at the top right, showing the current head's thumbnail and name and opening into a list of every head with a larger thumbnail and a one-line description. A click outside it or **Esc** closes it.
 - **K-800 head art (Rust and C#):** the top of the box no longer shows above the front edge; only the handle stands on it, like the ONYX head's.
-- **ONYX head art (Rust and C#):** the grey strip left between the handle's strap and the top of the box is cut away, so the background shows under the strap.
 - **C# dev aid:** `Jwala.exe --screenshot out.png headmenu` shows the amp page with the HEAD dropdown open.
 
 ### Version
