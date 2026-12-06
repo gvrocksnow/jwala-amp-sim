@@ -54,7 +54,7 @@ The **HEAD** dropdown at the top right of the amp page picks the head: **ONYX**,
 
 #### KESTREL K-800
 
-![The KESTREL K-800 head](docs/screenshots/k800.png)
+![The KESTREL K-800 head on the K-800 Crunch preset](docs/screenshots/k800.png)
 
 A 100 W single-channel master-volume lead head in the classic early-80s British style. ONYX and the KESTREL each remember their own channel.
 
@@ -65,13 +65,13 @@ A 100 W single-channel master-volume lead head in the classic early-80s British 
 
 #### WREN
 
-![The WREN acoustic head](docs/screenshots/acoustic.png)
+![The WREN acoustic head on the Acoustic 1 preset](docs/screenshots/acoustic.png)
 
 The acoustic channel's own head: it turns an electric DI into an acoustic guitar. It's a light ash wood head with a fine grey grille, on a matching cabinet with brass corners, cream piping and rubber feet.
 
 - **BODY, BASS, MID, TREBLE, AIR, RESO** and **LEVEL** wood knobs, a brass **BRIGHT** toggle and a **POWER** lamp.
 - The cab's speaker is bypassed, and the guitar is heard through a spaced stereo pair of room mics.
-- A brass toggle and two push buttons (clear when off, glowing white when on) shape the strings:
+- The **DECAY** toggle and the **ATTACK** and **DYNAMIC** push buttons (clear when off, glowing white when on) shape the strings:
   - **DECAY**: shortens the electric's long sustain, the way a real acoustic top absorbs string energy.
   - **ATTACK**: reshapes the first 20 ms of each pick (less pickup spike, more string zing).
   - **DYNAMIC**: harder picking sounds brighter.
