@@ -78,6 +78,8 @@ The acoustic channel's own head: it turns an electric DI into an acoustic guitar
 
 #### ORIOLE-100
 
+![The ORIOLE-100 head on the Oriole-100 Crunch preset](docs/screenshots/oriole.png)
+
 A two-channel 100 W British head with spring reverb: black tolex and a saffron panel, its knobs on one row with even printed scales.
 
 - **CLEAN** (VOLUME, TREBLE, BASS) and **DIRTY** (GAIN, BASS, MIDDLE, TREBLE, VOLUME), picked with a slot toggle; each channel's VOLUME is its own master.
