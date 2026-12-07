@@ -567,6 +567,9 @@ sealed class AmpPanel : WidgetSurface
                 W.Add(new CustomWidget
                 {
                     Bounds = j == 1 ? Centered(c, d * 1.15f, d * 1.15f) : new RectangleF(c.X - d * 0.6f + j * d * 0.4f, c.Y - d * 0.5f, d * 0.4f, d),
+                    // the centre paints the whole toggle but must only take clicks on its own third, or it
+                    // swallows the HALF third (added before it, so hit-tested after it)
+                    Hit = new RectangleF(c.X - d * 0.6f + j * d * 0.4f, c.Y - d * 0.5f, d * 0.4f, d),
                     OnPaint = (g, b, hot, _) =>
                     {
                         if (mode == 1)
