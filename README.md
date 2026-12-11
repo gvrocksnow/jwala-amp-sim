@@ -4,7 +4,7 @@ Jwala is a guitar amp simulator with a full signal chain: pedals, a tube amp, a 
 
 > **Fully vibecoded:** every line of Jwala, from the DSP to the GPU UI, was written with Claude Opus 5.5 and Claude Fable 5.2.
 
-![Jwala amp page](docs/screenshots/amp.png)
+![Jwala amp page with the MYNA head](docs/screenshots/myna.png)
 
 ## Features at a glance
 
@@ -41,7 +41,18 @@ Click a footswitch to engage a pedal.
 
 ### Amplifier
 
-The **HEAD** dropdown at the top right of the amp page picks the head: **ONYX**, **KESTREL K-800**, **WREN**, **ORIOLE-100** or **MYNA**.
+The **HEAD** dropdown at the top right of the amp page picks the head: **MYNA**, **ONYX**, **KESTREL K-800**, **WREN** or **ORIOLE-100**.
+
+#### MYNA
+
+![The MYNA head on the Myna Lead preset](docs/screenshots/myna.png)
+
+A two-channel 100 W lead head in the classic high-gain American style: black tolex, tubes glowing behind polished chrome bars (they cool to grey glass when the power is off) and a clean silver panel.
+
+- **NORMAL** (GAIN, VOLUME, with **BRIGHT** and **CRUNCH** toggles) and **OVERDRIVE** (GAIN, VOLUME), picked with a slot toggle; a shared **BASS, MIDDLE, TREBLE, PRESENCE, DEPTH** and **MASTER**; **STANDBY** and **POWER** toggles and a jewel lamp.
+- **OVERDRIVE** models a high-gain preamp at circuit level: five cascaded 12AX7 stages in real volts, where blocking distortion and bias shift come from the capacitor states (this was ONYX's Lead II channel).
+- **NORMAL** shares its input stage, then a 470 pF bright cap across the 1M gain pot (a treble lift that fades as the gain comes up) and one partly bypassed gain stage: clean low down, breaking up near the top. **CRUNCH** switches in a cold-biased stage behind it.
+- The one **BRIGHT** toggle acts on the selected channel. Both channels feed the same tone stack and a 6L6 push-pull power amp with an output transformer, speaker load and a negative-feedback loop that **PRESENCE** and **DEPTH** act on, so the amp loosens and brightens when pushed. It runs at 8x oversampling.
 
 #### ONYX
 
@@ -86,17 +97,6 @@ A two-channel 100 W British head with spring reverb: black tolex, a glossy black
 - A shared **REVERB** and **ATTENUATOR**, a three-way **HALF / STANDBY / FULL** bat toggle and a jewel **POWER** lamp.
 - The preamp is modelled at circuit level in real volts. CLEAN is a Fender-style tone stack before a recovery stage that VOLUME drives, so it stays clean and dynamic low down and compresses a little near the top. DIRTY is a cascade of three 12AX7 stages into a cathode follower and a tone stack with its notch up at about 1.2 kHz, so the low mids stay full: thick, low-mid heavy saturation, smooth on top.
 - The **REVERB** is a three-spring tank with the long chirp and drip of a real one. Four EL34s with light feedback follow; **HALF** drops their plate supply about 100 V, for less headroom, more sag and earlier power-amp breakup. It runs at 8x oversampling.
-
-#### MYNA
-
-![The MYNA head on the Myna Lead preset](docs/screenshots/myna.png)
-
-A two-channel 100 W lead head in the classic high-gain American style: black tolex, tubes glowing behind polished chrome bars (they cool to grey glass when the power is off) and a clean silver panel.
-
-- **NORMAL** (GAIN, VOLUME, with **BRIGHT** and **CRUNCH** toggles) and **OVERDRIVE** (GAIN, VOLUME), picked with a slot toggle; a shared **BASS, MIDDLE, TREBLE, PRESENCE, DEPTH** and **MASTER**; **STANDBY** and **POWER** toggles and a jewel lamp.
-- **OVERDRIVE** models a high-gain preamp at circuit level: five cascaded 12AX7 stages in real volts, where blocking distortion and bias shift come from the capacitor states (this was ONYX's Lead II channel).
-- **NORMAL** shares its input stage, then a 470 pF bright cap across the 1M gain pot (a treble lift that fades as the gain comes up) and one partly bypassed gain stage: clean low down, breaking up near the top. **CRUNCH** switches in a cold-biased stage behind it.
-- The one **BRIGHT** toggle acts on the selected channel. Both channels feed the same tone stack and a 6L6 push-pull power amp with an output transformer, speaker load and a negative-feedback loop that **PRESENCE** and **DEPTH** act on, so the amp loosens and brightens when pushed. It runs at 8x oversampling.
 
 ### Cabinet
 
