@@ -786,9 +786,10 @@ fn head_select(app: &mut App, p: &mut Painter, r: Rect, cur: usize) {
     p.rrect(m, 8.0, rgb(27, 27, 30));
     p.rrect_stroke(m, 8.0, 1.0, rgb(71, 71, 74));
     app.hits.push((m, Hit::Block));
-    for (i, &(name, blurb, img)) in HEADS.iter().enumerate() {
+    for (slot, &i) in spec::HEAD_ORDER.iter().enumerate() {
+        let (name, blurb, img) = HEADS[i];
         let hit = Hit::AmpModel(i as u8);
-        let ir = Rect::new(m.x + 4.0, m.y + 4.0 + i as f32 * row, m.w - 8.0, row);
+        let ir = Rect::new(m.x + 4.0, m.y + 4.0 + slot as f32 * row, m.w - 8.0, row);
         if i == cur {
             p.rrect(ir, 5.0, rgb(44, 44, 48));
             p.rrect_stroke(ir, 5.0, 1.0, with_alpha(ACCENT, 70));

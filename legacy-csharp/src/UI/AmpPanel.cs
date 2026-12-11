@@ -144,6 +144,8 @@ sealed class AmpPanel : WidgetSurface
     RectangleF tubeRect;
 
     const int HeadOnyx = 0, HeadK800 = 1, HeadWren = 2, HeadOriole = 3, HeadMyna = 4;
+    /// <summary>The order the HEAD dropdown lists the heads in.</summary>
+    static readonly int[] HeadOrder = { HeadMyna, HeadOnyx, HeadK800, HeadWren, HeadOriole };
     /// <summary>The head that plays the current channel.</summary>
     int CurHead => Channels.IsMyna(m.Amp.Channel) ? HeadMyna : Channels.IsOriole(m.Amp.Channel) ? HeadOriole : Channels.IsK800(m.Amp.Channel) ? HeadK800 : m.Amp.Channel == Channel.Acoustic ? HeadWren : HeadOnyx;
     bool K800 => CurHead == HeadK800;
@@ -289,13 +291,13 @@ sealed class AmpPanel : WidgetSurface
                 using (var pen = new Pen(Color.FromArgb(71, 71, 74), 1)) g.DrawPath(pen, path);
             },
         });
-        for (int i = 0; i < Heads.Length; i++)
+        for (int slot = 0; slot < HeadOrder.Length; slot++)
         {
-            int idx = i;
-            var (name, blurb, img) = Heads[i];
+            int idx = HeadOrder[slot];
+            var (name, blurb, img) = Heads[idx];
             W.Add(new CustomWidget
             {
-                Bounds = new RectangleF(mr.X + 4, mr.Y + 4 + i * row, mr.Width - 8, row),
+                Bounds = new RectangleF(mr.X + 4, mr.Y + 4 + slot * row, mr.Width - 8, row),
                 OnPaint = (g, ir, hot, _) =>
                 {
                     bool sel = idx == cur;

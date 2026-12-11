@@ -148,13 +148,15 @@ pub fn is_myna(channel: i32) -> bool {
     (MYNA_NORMAL..=MYNA_OVERDRIVE).contains(&channel)
 }
 
-/// The amp page's heads, in the HEAD dropdown's order.
+/// The amp page's heads (ids; the HEAD dropdown lists them in `HEAD_ORDER`).
 pub const HEAD_ONYX: usize = 0;
 pub const HEAD_K800: usize = 1;
 /// The WREN acoustic head: the ACOUSTIC channel, split out of the Onyx head into a head of its own.
 pub const HEAD_WREN: usize = 2;
 pub const HEAD_ORIOLE: usize = 3;
 pub const HEAD_MYNA: usize = 4;
+/// The order the HEAD dropdown lists the heads in.
+pub const HEAD_ORDER: [usize; 5] = [HEAD_MYNA, HEAD_ONYX, HEAD_K800, HEAD_WREN, HEAD_ORIOLE];
 
 /// The head that plays `channel`.
 pub fn head_of(channel: i32) -> usize {
