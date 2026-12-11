@@ -287,13 +287,13 @@ fn header(app: &mut App, p: &mut Painter, w: f32) {
             let s = if i == 1 {
                 let c = app.params.channel.value();
                 let ch = spec::CHANNELS[c.clamp(0, spec::LAST_CHANNEL) as usize];
-                // the selected head's own BRIGHT: the MYNA's selected channel's, none on the ORIOLE
+                // the selected head's own BRIGHT: the MYNA's selected channel's, none on the ORIOLE or the NIGHTJAR
                 let bright = if c == spec::MYNA_NORMAL {
                     app.params.myna_bright.value()
                 } else if c == spec::MYNA_OVERDRIVE {
                     app.params.myna_od_bright.value()
                 } else {
-                    !spec::is_oriole(c) && app.params.bright.value()
+                    !spec::is_oriole(c) && !spec::is_nightjar(c) && app.params.bright.value()
                 };
                 if bright { format!("{ch} · BRIGHT") } else { ch.to_string() }
             } else if !app.params.cab_on.value() {
@@ -691,18 +691,20 @@ fn amp_page(app: &mut App, p: &mut Painter, r: Rect) {
         spec::HEAD_WREN => wren_page(app, p, r),
         spec::HEAD_ORIOLE => oriole_page(app, p, r),
         spec::HEAD_MYNA => myna_page(app, p, r),
+        spec::HEAD_NIGHTJAR => nightjar_page(app, p, r),
         _ => onyx_page(app, p, r),
     }
     head_select(app, p, r, head);
 }
 
 /// The heads offered by the amp page's HEAD dropdown, in `spec::HEAD_*` order: (name, blurb, faceplate image).
-const HEADS: [(&str, &str, &str); 5] = [
+const HEADS: [(&str, &str, &str); 6] = [
     ("ONYX", "Three tube channels", "amp_head.png"),
     ("KESTREL K-800", "100 W master-volume lead", "kestrel_head.png"),
     ("WREN", "Acoustic guitar simulator", "wren_head.png"),
     ("ORIOLE-100", "Two-channel 100 W with spring reverb", "oriole_head.png"),
     ("MYNA", "Two-channel 100 W lead, SLO style", "myna_head.png"),
+    ("NIGHTJAR", "Three-channel 100 W, 6L6, 5150III style", "nightjar_head.png"),
 ];
 
 /// A head's faceplate shrunk to fit `b` (aspect kept, centred), on a dark well.
@@ -757,6 +759,10 @@ fn head_thumb(app: &App, p: &mut Painter, b: Rect, img: &str) {
             let (img, d) = if j == 2 { ("myna_lamp_on.png", M_LAMP_D) } else { (if j >= 3 { "myna_toggle_up.png" } else { "myna_toggle_down.png" }, M_TOGGLE_D) };
             put(p, img, at((*fx, M_ROW_Y)), d);
         }
+    } else if img == "nightjar_head.png" {
+        // the NIGHTJAR's knobs and print are in the render; light its LEAD channel's SELECT
+        let c = (head.x + head.w * N_SELECT_X[2], head.y + head.h * N_SELECT_Y);
+        p.image(app.tex("nightjar_select3.png"), Rect::centered(c.0, c.1, head.w * N_SELECT_D, head.w * N_SELECT_D));
     }
 }
 
@@ -1616,6 +1622,131 @@ fn myna_page(app: &mut App, p: &mut Painter, r: Rect) {
     p.image(app.tex(if on { "myna_lamp_on.png" } else { "myna_lamp_off.png" }), Rect::centered(c.0, c.1, d, d));
     if app.audio.is_some() {
         app.hits.push((Rect::centered(c.0, c.1, d * 0.9, d * 0.9), Hit::Power));
+    }
+}
+
+// ------------------------------------------------------------------ NIGHTJAR
+
+// The NIGHTJAR: a three-channel 100 W head in the 5150III family (dsp::amp_nightjar). The faceplate is the concept render
+// (concepts/nightjar_red_100w_ticks.png), whose panel already carries the knobs and all the print; tools/cut_nightjar.py paints
+// out the knobs' pointers and darkens the SELECT lamps, cuts the sprites the page draws over it, and prints these
+// positions as fractions of nightjar_head.png.
+/// The knobs, channel by channel: GAIN LOW MID HIGH VOLUME PRESENCE (`spec::nightjar::idx` order).
+const N_KNOB_X: [f32; 18] = [0.0723, 0.1066, 0.1418, 0.1769, 0.2111, 0.2460, 0.3214, 0.3564, 0.3912, 0.4255, 0.4606, 0.4949, 0.5699, 0.6050, 0.6392, 0.6741, 0.7097, 0.7447];
+const N_KNOB_Y: [f32; 18] = [0.8314, 0.8322, 0.8313, 0.8310, 0.8293, 0.8331, 0.8330, 0.8334, 0.8329, 0.8325, 0.8314, 0.8322, 0.8313, 0.8310, 0.8293, 0.8331, 0.8330, 0.8334];
+/// The pointer sprite (a square as wide as a knob with its skirt), and a knob's hit area, as fractions of the head's width.
+const N_KNOB_TEX_D: f32 = 0.0431;
+const N_KNOB_D: f32 = 0.0343;
+/// Each channel's SELECT button (lit sprites `nightjar_select1..3.png`).
+const N_SELECT_X: [f32; 3] = [0.2788, 0.5277, 0.7765];
+const N_SELECT_Y: f32 = 0.8279;
+const N_SELECT_D: f32 = 0.0265;
+/// The STANDBY rocker, the POWER switch (a hit area only) and the pilot lamp.
+const N_STANDBY: (f32, f32) = (0.8739, 0.8331);
+const N_STANDBY_D: f32 = 0.0420;
+const N_POWER: (f32, f32) = (0.8197, 0.8538);
+const N_POWER_D: f32 = 0.0277;
+const N_LAMP: (f32, f32) = (0.8722, 0.8926);
+const N_LAMP_D: f32 = 0.0155;
+/// The SELECT lamps' colours, for their glow.
+const N_SELECT_GLOW: [Color; 3] = [[0.2, 1.0, 0.35, 1.0], [0.25, 0.45, 1.0, 1.0], [1.0, 0.2, 0.15, 1.0]];
+/// The head's width relative to the Onyx head's.
+const N_WIDTH: f32 = 0.96;
+
+fn nightjar_page(app: &mut App, p: &mut Painter, r: Rect) {
+    let (nw0, nh0) = app.tex_size("nightjar_head.png");
+    let (cw0, ch0) = app.tex_size("amp_cab.png");
+    let hw = ((r.w - 100.0) / AMP_CAB_W).min(1400.0).max(600.0);
+    let nw = hw * N_WIDTH;
+    let head = Rect::new(r.x + (r.w - nw) / 2.0, r.y + 96.0, nw, nw * nh0 / nw0);
+    let cw = hw * AMP_CAB_W;
+    let cab = Rect::new(r.x + (r.w - cw) / 2.0, head.bottom() - head.h * 0.004, cw, cw * ch0 / cw0);
+    let at = |f: (f32, f32)| (head.x + head.w * f.0, head.y + head.h * f.1);
+
+    p.fill(r, SLATE);
+    p.text(Font::Semibold, 15.0, "AMPLIFIER", 30.0, r.y + 20.0, rgb(240, 242, 245));
+    p.text(Font::Regular, 9.0, "NIGHTJAR: a three-channel 100 W head in the 5150III style — press SELECT for a channel, drag knobs (Shift = fine, double-click = reset)", 33.0, r.y + 52.0, rgba(205, 210, 220, 150));
+
+    let u = nw / 1.6;
+    let key = layout_key(r, 13);
+    let (head_t, cab_t) = (app.tex("nightjar_head.png"), app.tex("amp_cab.png"));
+    p.shadow(
+        2,
+        key,
+        [
+            ShadowTerm { dx: u * 0.012, dy: u * 0.006, blur: u * 0.01, strength: 0.6 },
+            ShadowTerm { dx: u * 0.07, dy: u * 0.035, blur: u * 0.05, strength: 0.5 },
+            ShadowTerm { dx: u * 0.16, dy: u * 0.08, blur: u * 0.16, strength: 0.4 },
+        ],
+        |op| {
+            op.image(cab_t, cab);
+            op.image(head_t, head);
+        },
+        None,
+    );
+    p.image(cab_t, cab);
+    p.image(head_t, head);
+
+    // the knobs are the render's; the pointer turns on each cap
+    let ring = |p: &mut Painter, c: (f32, f32), d: f32| p.ellipse_stroke(Rect::centered(c.0, c.1, d, d), 1.4, rgba(230, 230, 236, 120));
+    let kd = nw * N_KNOB_TEX_D;
+    for i in 0..18 {
+        let c = at((N_KNOB_X[i], N_KNOB_Y[i]));
+        let k = Knob::Nightjar(i);
+        let v = app.params.knob(k).value();
+        p.image_rotated(app.tex("nightjar_pointer.png"), Rect::centered(c.0, c.1, kd, kd), (-150.0 + 300.0 * v).to_radians());
+        let hit = nw * N_KNOB_D;
+        if hot(app, Hit::Knob(k)) {
+            ring(p, c, hit * 1.08);
+        }
+        app.hits.push((Rect::centered(c.0, c.1, hit, hit).inflate(4.0, 6.0), Hit::Knob(k)));
+    }
+
+    // SELECT: the selected channel's lamp lit
+    let cur = app.params.channel.value();
+    let sd = nw * N_SELECT_D;
+    for g in 0..3 {
+        let c = at((N_SELECT_X[g], N_SELECT_Y));
+        let ch = spec::NIGHTJAR_CLEAN + g as i32;
+        if cur == ch {
+            let gl = N_SELECT_GLOW[g];
+            p.glow(Rect::centered(c.0, c.1, sd * 2.2, sd * 2.2), with_alpha(gl, 90), with_alpha(gl, 0), 0.2);
+            p.image(app.tex(["nightjar_select1.png", "nightjar_select2.png", "nightjar_select3.png"][g]), Rect::centered(c.0, c.1, sd, sd));
+        }
+        let h = Hit::Channel(ch as u8);
+        if hot(app, h) {
+            ring(p, c, sd * 1.15);
+        }
+        app.hits.push((Rect::centered(c.0, c.1, sd, sd), h));
+    }
+
+    // STANDBY: rocked up to play (as the render has it), down for standby
+    let c = at(N_STANDBY);
+    let d = nw * N_STANDBY_D;
+    if app.params.standby.value() {
+        p.image(app.tex("nightjar_standby_down.png"), Rect::centered(c.0, c.1, d, d));
+    }
+    if hot(app, Hit::Standby) {
+        ring(p, c, d * 1.0);
+    }
+    app.hits.push((Rect::centered(c.0, c.1, d * 0.65, d), Hit::Standby));
+
+    // POWER and the pilot lamp: lit (with a glow) while audio runs
+    let on = app.audio.is_none() || app.audio_running();
+    let c = at(N_LAMP);
+    let d = nw * N_LAMP_D;
+    if on {
+        p.glow(Rect::centered(c.0, c.1, d * 2.6, d * 2.6), rgba(255, 40, 30, 110), rgba(255, 40, 30, 0), 0.2);
+    } else {
+        p.image(app.tex("nightjar_lamp_off.png"), Rect::centered(c.0, c.1, d, d));
+    }
+    if app.audio.is_some() {
+        let c = at(N_POWER);
+        let d = nw * N_POWER_D;
+        if hot(app, Hit::Power) {
+            ring(p, c, d * 1.1);
+        }
+        app.hits.push((Rect::centered(c.0, c.1, d, d), Hit::Power));
     }
 }
 

@@ -14,7 +14,8 @@ pub struct AmpState {
     pub depth: f32,
     pub master: f32,
     /// 0 clean, 1 crunch, 2 lead, 3 acoustic, 4 lead II (retired: read as MYNA OVERDRIVE, see `spec::retire_lead_ii`); 5 and 6 the KESTREL K-800's HIGH and LOW
-    /// inputs; 7 and 8 the ORIOLE's CLEAN and DIRTY channels; 9 and 10 the MYNA's NORMAL and OVERDRIVE.
+    /// inputs; 7 and 8 the ORIOLE's CLEAN and DIRTY channels; 9 and 10 the MYNA's NORMAL and OVERDRIVE; 11, 12 and 13 the
+    /// NIGHTJAR's CLEAN, CRUNCH and LEAD.
     pub channel: u8,
     pub bright: bool,
     /// Acoustic-channel switches (see `dsp::acoustic`).
@@ -32,6 +33,8 @@ pub struct AmpState {
     pub myna_bright: bool,
     pub myna_crunch: bool,
     pub myna_od_bright: bool,
+    /// The NIGHTJAR's own knobs (`spec::NIGHTJAR_KNOBS`): six per channel.
+    pub nightjar: [f32; 18],
 }
 
 impl AmpState {
@@ -120,6 +123,7 @@ impl RigState {
             myna_bright: get("myna.BRIGHT", 0.0) > 0.5,
             myna_crunch: get("myna.CRUNCH", 0.0) > 0.5,
             myna_od_bright: get("myna.OD BRIGHT", 0.0) > 0.5,
+            nightjar: std::array::from_fn(|i| get(&format!("nightjar.{}", spec::NIGHTJAR_KNOBS[i].name), spec::NIGHTJAR_KNOBS[i].default)),
         };
         s.amp.retire_lead_ii();
         let c: Vec<f32> = spec::CAB_KNOBS.iter().map(|p| get(&format!("cab.{}", p.name), p.default)).collect();

@@ -170,6 +170,8 @@ public sealed class MainForm : Form
     public void ShowOrioleForScreenshot() { model.Amp.Channel = Jwala.Dsp.Channel.OrioleDirty; ShowPage(1); }
     /// <summary>Dev aid: the MYNA head on the amp page.</summary>
     public void ShowMynaForScreenshot() { model.Amp.Channel = Jwala.Dsp.Channel.MynaOverdrive; ShowPage(1); }
+    /// <summary>Dev aid: the NIGHTJAR head on the amp page.</summary>
+    public void ShowNightjarForScreenshot() { model.Amp.Channel = Jwala.Dsp.Channel.NightjarLead; ShowPage(1); }
 
     public void ShowPage(string name) => ShowPage(name.ToLowerInvariant() switch { "pedals" => 0, "amp" => 1, "cab" => 2, "eq" => 3, "effects" => 4, _ => 1 });
 

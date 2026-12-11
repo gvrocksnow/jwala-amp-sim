@@ -131,9 +131,9 @@ sealed class HeaderBar : WidgetSurface
         }
         else
         {
-            // the selected head's own BRIGHT: the MYNA's selected channel's, none on the ORIOLE
+            // the selected head's own BRIGHT: the MYNA's selected channel's, none on the ORIOLE or the NIGHTJAR
             var c = m.Amp.Channel;
-            bool bright = c == Channel.MynaNormal ? m.Amp.MynaBright : c == Channel.MynaOverdrive ? m.Amp.MynaOdBright : !Channels.IsOriole(c) && m.Amp.Bright;
+            bool bright = c == Channel.MynaNormal ? m.Amp.MynaBright : c == Channel.MynaOverdrive ? m.Amp.MynaOdBright : !Channels.IsOriole(c) && !Channels.IsNightjar(c) && m.Amp.Bright;
             string s = idx == 1 ? Channels.Name(m.Amp.Channel) + (bright ? " · BRIGHT" : "")
                                 : !m.Cab.Enabled ? "BYPASSED" : m.Amp.Channel == Channel.Acoustic ? "MIC ONLY"
                                 : m.Cab.Model == 3 ? "USER IR" : Convolver.Models[m.Cab.Model];

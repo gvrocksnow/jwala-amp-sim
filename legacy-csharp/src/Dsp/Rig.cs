@@ -44,6 +44,7 @@ public sealed class RigModel
         d["myna.BRIGHT"] = Amp.MynaBright ? 1 : 0;
         d["myna.CRUNCH"] = Amp.MynaCrunch ? 1 : 0;
         d["myna.OD BRIGHT"] = Amp.MynaOdBright ? 1 : 0;
+        foreach (var p in Amp.Nightjar) d["nightjar." + p.Name] = p.Value;
         d["cab.ON"] = Cab.Enabled ? 1 : 0; d["cab.MODEL"] = Cab.Model;
         foreach (var p in Cab.Knobs) d["cab." + p.Name] = p.Value;
         d["eq.ON"] = Eq.Enabled ? 1 : 0;
@@ -73,6 +74,7 @@ public sealed class RigModel
         Amp.MynaBright = Get("myna.BRIGHT", 0) > 0.5f;
         Amp.MynaCrunch = Get("myna.CRUNCH", 0) > 0.5f;
         Amp.MynaOdBright = Get("myna.OD BRIGHT", 0) > 0.5f;
+        foreach (var p in Amp.Nightjar) p.Value = Get("nightjar." + p.Name, p.Default);
         Cab.Enabled = Get("cab.ON", 1) > 0.5f;
         int m = (int)Get("cab.MODEL", 0); Cab.Model = m == 3 && Cab.IrData == null ? 0 : m;
         foreach (var p in Cab.Knobs) p.Value = Get("cab." + p.Name, p.Default);
@@ -308,6 +310,10 @@ public static class FactoryPresets
         ("Myna Rhythm", S("amp.CHANNEL=10 cab.MIC POS=0.25 doubler.ON=1 myna.BASS=0.55 myna.DEPTH=0.6 myna.MASTER=0.75 myna.MIDDLE=0.45 myna.OVERDRIVE GAIN=0.5 myna.OVERDRIVE VOLUME=0.5 myna.PRESENCE=0.55 myna.TREBLE=0.6 od.DRIVE=0 od.LEVEL=0.85 od.ON=1 od.TONE=0.6")),
         ("Myna Lead", S("amp.CHANNEL=10 myna.OVERDRIVE GAIN=0.7 myna.OVERDRIVE VOLUME=0.5 myna.BASS=0.5 myna.MIDDLE=0.65 myna.TREBLE=0.55 myna.PRESENCE=0.5 myna.DEPTH=0.5 myna.MASTER=0.75 delay.FEEDBACK=0.35 delay.MIX=0.2 delay.ON=1 reverb.MIX=0.2 reverb.ON=1")),
         ("Myna Solo", S("amp.CHANNEL=10 delay.DUCK=0.6 delay.FEEDBACK=0.42 delay.ON=1 delay.SPREAD=0.8 delay.TIME=0.66 myna.BASS=0.5 myna.DEPTH=0.4 myna.MASTER=0.75 myna.MIDDLE=0.65 myna.OVERDRIVE GAIN=0.65 myna.OVERDRIVE VOLUME=0.5 myna.PRESENCE=0.5 myna.TREBLE=0.6 od.DRIVE=0.2 od.LEVEL=0.75 od.ON=1 reverb.DECAY=0.55 reverb.MIX=0.28 reverb.ON=1")),
+        ("Nightjar Clean", S("amp.CHANNEL=11 nightjar.CH1 GAIN=0.3 nightjar.CH1 LOW=0.5 nightjar.CH1 MID=0.5 nightjar.CH1 HIGH=0.6 nightjar.CH1 VOLUME=0.55 nightjar.CH1 PRESENCE=0.45 chorus.MIX=0.3 chorus.ON=1 reverb.MIX=0.25 reverb.ON=1")),
+        ("Nightjar Crunch", S("amp.CHANNEL=12 nightjar.CH2 GAIN=0.45 nightjar.CH2 LOW=0.55 nightjar.CH2 MID=0.6 nightjar.CH2 HIGH=0.55 nightjar.CH2 VOLUME=0.5 nightjar.CH2 PRESENCE=0.5 reverb.DECAY=0.3 reverb.MIX=0.15 reverb.ON=1")),
+        ("Nightjar Rhythm", S("amp.CHANNEL=13 nightjar.CH3 GAIN=0.5 nightjar.CH3 LOW=0.55 nightjar.CH3 MID=0.4 nightjar.CH3 HIGH=0.6 nightjar.CH3 VOLUME=0.5 nightjar.CH3 PRESENCE=0.55 doubler.ON=1 od.DRIVE=0 od.LEVEL=0.85 od.ON=1 od.TONE=0.6")),
+        ("Nightjar Lead", S("amp.CHANNEL=13 nightjar.CH3 GAIN=0.7 nightjar.CH3 LOW=0.5 nightjar.CH3 MID=0.65 nightjar.CH3 HIGH=0.55 nightjar.CH3 VOLUME=0.5 nightjar.CH3 PRESENCE=0.5 delay.FEEDBACK=0.35 delay.MIX=0.2 delay.ON=1 reverb.MIX=0.2 reverb.ON=1")),
         ("Aggro Lush", S("amp.CHANNEL=10 cab.DISTANCE=0.12 cab.HIGH CUT=1 cab.LOW CUT=0 cab.MIC POS=0.24 delay.ON=1 eq.125=0.433 eq.16K=0.512 eq.1K=0.568 eq.250=0.458 eq.2K=0.596 eq.4K=0.604 eq.500=0.489 eq.63=0.447 eq.8K=0.578 eq.ON=1 myna.BASS=0.432 myna.DEPTH=0.853 myna.MASTER=0.75 myna.MIDDLE=0.532 myna.OD BRIGHT=1 myna.OVERDRIVE GAIN=0.275 myna.OVERDRIVE VOLUME=0.873 myna.PRESENCE=1 myna.TREBLE=1 reverb.DECAY=0.62 reverb.MIX=0.663 reverb.ON=1 reverb.PREDELAY=0.34 reverb.SHIMMER=1 reverb.TONE=0.7")),
         ("Fuzz Wall", S("amp.GAIN=0.4 fuzz.ON=1 fuzz.SUSTAIN=0.75 fuzz.TONE=0.45 phaser.MIX=0.4 phaser.ON=1 reverb.MIX=0.25 reverb.ON=1")),
         ("Rodent Grunge", S("amp.GAIN=0.45 chorus.MIX=0.4 chorus.ON=1 chorus.RATE=0.25 dist.DIST=0.65 dist.FILTER=0.4 dist.ON=1 doubler.ON=1")),

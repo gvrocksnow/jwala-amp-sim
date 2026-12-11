@@ -40,6 +40,8 @@ pub struct TubeParams {
     pub myna_bright: BoolParam,
     pub myna_crunch: BoolParam,
     pub myna_od_bright: BoolParam,
+    /// The NIGHTJAR's knobs (`spec::NIGHTJAR_KNOBS`).
+    pub nightjar: Vec<FloatParam>,
     pub cab_on: BoolParam,
     pub cab_model: IntParam,
     pub cab: Vec<FloatParam>,
@@ -94,6 +96,7 @@ impl Default for TubeParams {
             myna_bright: BoolParam::new("Myna Bright", false),
             myna_crunch: BoolParam::new("Myna Crunch", false),
             myna_od_bright: BoolParam::new("Myna OD Bright", false),
+            nightjar: spec::NIGHTJAR_KNOBS.iter().map(|p| knob("Nightjar", p)).collect(),
             cab_on: BoolParam::new("Cab On", true),
             cab_model: IntParam::new("Cab Model", 0, IntRange::Linear { min: 0, max: 3 })
                 .with_value_to_string(Arc::new(|v| spec::CAB_MODELS[v.clamp(0, 3) as usize].to_string())),
@@ -116,6 +119,8 @@ pub enum Knob {
     Oriole(usize),
     /// `spec::MYNA_KNOBS`
     Myna(usize),
+    /// `spec::NIGHTJAR_KNOBS`
+    Nightjar(usize),
     Cab(usize),
     Eq(usize),
     Pre(usize, usize),
@@ -129,6 +134,7 @@ impl TubeParams {
             Knob::Amp(i) => &self.amp[i],
             Knob::Oriole(i) => &self.oriole[i],
             Knob::Myna(i) => &self.myna[i],
+            Knob::Nightjar(i) => &self.nightjar[i],
             Knob::Cab(i) => &self.cab[i],
             Knob::Eq(i) => &self.eq[i],
             Knob::Pre(f, i) => &self.pre[f].knobs[i],
@@ -142,6 +148,7 @@ impl TubeParams {
             Knob::Amp(i) => &spec::AMP_KNOBS[i],
             Knob::Oriole(i) => &spec::ORIOLE_KNOBS[i],
             Knob::Myna(i) => &spec::MYNA_KNOBS[i],
+            Knob::Nightjar(i) => &spec::NIGHTJAR_KNOBS[i],
             Knob::Cab(i) => &spec::CAB_KNOBS[i],
             Knob::Eq(i) => &spec::EQ_KNOBS[i],
             Knob::Pre(f, i) => &spec::PRE[f].params[i],
@@ -183,6 +190,7 @@ impl TubeParams {
                 myna_bright: self.myna_bright.value(),
                 myna_crunch: self.myna_crunch.value(),
                 myna_od_bright: self.myna_od_bright.value(),
+                nightjar: std::array::from_fn(|i| self.nightjar[i].value()),
             },
             cab: CabState {
                 enabled: self.cab_on.value(),
@@ -230,6 +238,9 @@ impl TubeParams {
         d.insert("myna.BRIGHT".into(), self.myna_bright.value() as i32 as f32);
         d.insert("myna.CRUNCH".into(), self.myna_crunch.value() as i32 as f32);
         d.insert("myna.OD BRIGHT".into(), self.myna_od_bright.value() as i32 as f32);
+        for (p, s) in self.nightjar.iter().zip(&spec::NIGHTJAR_KNOBS) {
+            d.insert(format!("nightjar.{}", s.name), p.value());
+        }
         d.insert("cab.ON".into(), self.cab_on.value() as i32 as f32);
         d.insert("cab.MODEL".into(), self.cab_model.value() as f32);
         for (p, s) in self.cab.iter().zip(&spec::CAB_KNOBS) {
@@ -273,6 +284,9 @@ impl TubeParams {
         v.push(("myna.BRIGHT".into(), self.myna_bright.as_ptr(), "Myna".into()));
         v.push(("myna.CRUNCH".into(), self.myna_crunch.as_ptr(), "Myna".into()));
         v.push(("myna.OD BRIGHT".into(), self.myna_od_bright.as_ptr(), "Myna".into()));
+        for (p, s) in self.nightjar.iter().zip(&spec::NIGHTJAR_KNOBS) {
+            v.push((format!("nightjar.{}", s.name), p.as_ptr(), "Nightjar".into()));
+        }
         v.push(("cab.ON".into(), self.cab_on.as_ptr(), "Cab".into()));
         v.push(("cab.MODEL".into(), self.cab_model.as_ptr(), "Cab".into()));
         for (p, s) in self.cab.iter().zip(&spec::CAB_KNOBS) {

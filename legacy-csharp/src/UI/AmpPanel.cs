@@ -143,11 +143,26 @@ sealed class AmpPanel : WidgetSurface
     readonly System.Diagnostics.Stopwatch tubeClock = System.Diagnostics.Stopwatch.StartNew();
     RectangleF tubeRect;
 
-    const int HeadOnyx = 0, HeadK800 = 1, HeadWren = 2, HeadOriole = 3, HeadMyna = 4;
+    // ---- NIGHTJAR (a port of the Rust amp page's nightjar_page): a three-channel 100 W head in the 5150III style. The
+    // faceplate is the concept render (concepts/nightjar_red_100w_ticks.png), whose panel carries the knobs and all the print;
+    // tools/cut_nightjar.py paints out the pointers, cuts the sprites and prints these positions as fractions of
+    // nightjar_head.png.
+    /// <summary>The knobs, channel by channel: GAIN LOW MID HIGH VOLUME PRESENCE (NightjarKnob order).</summary>
+    static readonly float[] NKnobX = { 0.0723f, 0.1066f, 0.1418f, 0.1769f, 0.2111f, 0.2460f, 0.3214f, 0.3564f, 0.3912f, 0.4255f, 0.4606f, 0.4949f, 0.5699f, 0.6050f, 0.6392f, 0.6741f, 0.7097f, 0.7447f };
+    static readonly float[] NKnobY = { 0.8314f, 0.8322f, 0.8313f, 0.8310f, 0.8293f, 0.8331f, 0.8330f, 0.8334f, 0.8329f, 0.8325f, 0.8314f, 0.8322f, 0.8313f, 0.8310f, 0.8293f, 0.8331f, 0.8330f, 0.8334f };
+    const float NKnobTexD = 0.0431f, NKnobD = 0.0343f;
+    static readonly float[] NSelectX = { 0.2788f, 0.5277f, 0.7765f };
+    const float NSelectY = 0.8279f, NSelectD = 0.0265f;
+    static readonly PointF NStandby = new(0.8739f, 0.8331f), NPower = new(0.8197f, 0.8538f), NLamp = new(0.8722f, 0.8926f);
+    const float NStandbyD = 0.0420f, NPowerD = 0.0277f, NLampD = 0.0155f, NWidth = 0.96f;
+    static readonly Color[] NSelectGlow = { Color.FromArgb(51, 255, 89), Color.FromArgb(64, 115, 255), Color.FromArgb(255, 51, 38) };
+    Channel nightjarChannel = Channel.NightjarLead;
+
+    const int HeadOnyx = 0, HeadK800 = 1, HeadWren = 2, HeadOriole = 3, HeadMyna = 4, HeadNightjar = 5;
     /// <summary>The order the HEAD dropdown lists the heads in.</summary>
-    static readonly int[] HeadOrder = { HeadMyna, HeadOnyx, HeadK800, HeadWren, HeadOriole };
+    static readonly int[] HeadOrder = { HeadMyna, HeadNightjar, HeadOnyx, HeadK800, HeadWren, HeadOriole };
     /// <summary>The head that plays the current channel.</summary>
-    int CurHead => Channels.IsMyna(m.Amp.Channel) ? HeadMyna : Channels.IsOriole(m.Amp.Channel) ? HeadOriole : Channels.IsK800(m.Amp.Channel) ? HeadK800 : m.Amp.Channel == Channel.Acoustic ? HeadWren : HeadOnyx;
+    int CurHead => Channels.IsNightjar(m.Amp.Channel) ? HeadNightjar : Channels.IsMyna(m.Amp.Channel) ? HeadMyna : Channels.IsOriole(m.Amp.Channel) ? HeadOriole : Channels.IsK800(m.Amp.Channel) ? HeadK800 : m.Amp.Channel == Channel.Acoustic ? HeadWren : HeadOnyx;
     bool K800 => CurHead == HeadK800;
 
     public AmpPanel(RigModel m) { this.m = m; BackColor = Slate; }
@@ -169,6 +184,7 @@ sealed class AmpPanel : WidgetSurface
         ("WREN", "Acoustic guitar simulator", "wren_head.png"),
         ("ORIOLE-100", "Two-channel 100 W with spring reverb", "oriole_head.png"),
         ("MYNA", "Two-channel 100 W lead, SLO style", "myna_head.png"),
+        ("NIGHTJAR", "Three-channel 100 W, 6L6, 5150III style", "nightjar_head.png"),
     };
     /// <summary>The HEAD dropdown is open.</summary>
     bool headMenu;
@@ -218,6 +234,13 @@ sealed class AmpPanel : WidgetSurface
             g.DrawImage(Assets.Image("oriole_lamp_on.png"), Centered(oat(OLamp), h.Width * OLampD, h.Width * OLampD));
             g.DrawImage(Assets.Image("oriole_power.png"), Centered(oat(OSlot), h.Width * OSlotD, h.Width * OSlotD));
             g.DrawImage(Assets.Image("oriole_standby.png"), Centered(oat(OBat), h.Width * OBatD, h.Width * OBatD));
+            return;
+        }
+        if (img == "nightjar_head.png")
+        {
+            // the NIGHTJAR's knobs and print are in the render; light its LEAD channel's SELECT
+            var c = new PointF(h.X + h.Width * NSelectX[2], h.Y + h.Height * NSelectY);
+            g.DrawImage(Assets.Image("nightjar_select3.png"), Centered(c, h.Width * NSelectD, h.Width * NSelectD));
             return;
         }
         if (img == "myna_head.png")
@@ -335,7 +358,8 @@ sealed class AmpPanel : WidgetSurface
         else if (cur == HeadOnyx) onyxChannel = m.Amp.Channel;
         else if (cur == HeadOriole) orioleChannel = m.Amp.Channel;
         else if (cur == HeadMyna) mynaChannel = m.Amp.Channel;
-        m.Amp.Channel = to switch { HeadK800 => k800Channel, HeadWren => Channel.Acoustic, HeadOriole => orioleChannel, HeadMyna => mynaChannel, _ => onyxChannel };
+        else if (cur == HeadNightjar) nightjarChannel = m.Amp.Channel;
+        m.Amp.Channel = to switch { HeadK800 => k800Channel, HeadWren => Channel.Acoustic, HeadOriole => orioleChannel, HeadMyna => mynaChannel, HeadNightjar => nightjarChannel, _ => onyxChannel };
         Relayout();
     }
 
@@ -851,6 +875,138 @@ sealed class AmpPanel : WidgetSurface
         }
     }
 
+    void ArrangeNightjar(Rectangle r)
+    {
+        var headImg = Assets.Image("nightjar_head.png");
+        var cabImg = Assets.Image("amp_cab.png");
+        float hw = Math.Max(600, Math.Min(1400, (r.Width - 100) / CabW));
+        float nw = hw * NWidth;
+        head = new RectangleF(r.X + (r.Width - nw) / 2, r.Y + 96, nw, nw * headImg.Height / headImg.Width);
+        float cw = hw * CabW;
+        cab = new RectangleF(r.X + (r.Width - cw) / 2, head.Bottom - head.Height * 0.004f, cw, cw * cabImg.Height / cabImg.Width);
+        void Ring(Graphics g, PointF c, float d)
+        {
+            using var pen = new Pen(Color.FromArgb(120, 230, 230, 236), 1.4f);
+            g.DrawEllipse(pen, Centered(c, d, d));
+        }
+
+        // the knobs are the render's; the pointer turns on each cap
+        var knobs = m.Amp.Nightjar;
+        var pointer = Assets.Image("nightjar_pointer.png");
+        for (int i = 0; i < knobs.Length; i++)
+        {
+            float d = nw * NKnobD;
+            W.Add(new KnobWidget(knobs[i], null)
+            {
+                Bounds = Centered(At(NKnobX[i], NKnobY[i]), d, d),
+                Face = pointer, FaceScale = NKnobTexD / NKnobD, ShadowBaked = true,
+            });
+        }
+
+        // SELECT: the selected channel's lamp lit
+        float sd = nw * NSelectD;
+        for (int gi = 0; gi < 3; gi++)
+        {
+            int k = gi;
+            var c = At(NSelectX[k], NSelectY);
+            var ch = Channel.NightjarClean + k;
+            W.Add(new CustomWidget
+            {
+                Bounds = Centered(c, sd * 2.4f, sd * 2.4f), Hit = Centered(c, sd, sd),
+                OnPaint = (g, b, hot, _) =>
+                {
+                    if (m.Amp.Channel == ch)
+                    {
+                        var gl = NSelectGlow[k];
+                        using var gp = new GraphicsPath();
+                        var gb = Centered(c, sd * 2.2f, sd * 2.2f);
+                        gp.AddEllipse(gb);
+                        using var pb = new PathGradientBrush(gp) { CenterColor = Color.FromArgb(90, gl), SurroundColors = new[] { Color.FromArgb(0, gl) }, FocusScales = new PointF(0.2f, 0.2f) };
+                        g.FillEllipse(pb, gb);
+                        g.DrawImage(Assets.Image($"nightjar_select{k + 1}.png"), Centered(c, sd, sd));
+                    }
+                    if (hot) Ring(g, c, sd * 1.15f);
+                },
+                // the header shows the channel and the other lamps go out: repaint the page
+                OnDown = (_, s) => { m.Amp.Channel = ch; s.Invalidate(); },
+            });
+        }
+
+        // STANDBY: rocked up to play (as the render has it), down for standby
+        {
+            var c = At(NStandby.X, NStandby.Y);
+            float d = nw * NStandbyD;
+            W.Add(new CustomWidget
+            {
+                Bounds = Centered(c, d * 1.1f, d * 1.1f), Hit = Centered(c, d * 0.65f, d),
+                OnPaint = (g, b, hot, _) =>
+                {
+                    if (m.Amp.Standby) g.DrawImage(Assets.Image("nightjar_standby_down.png"), Centered(c, d, d));
+                    if (hot) Ring(g, c, d);
+                },
+                OnDown = (_, s) => { m.Amp.Standby = !m.Amp.Standby; s.Invalidate(); },
+            });
+        }
+
+        // POWER (a hit area on the render's switch) and the pilot lamp: lit (with a glow) while audio runs
+        {
+            var c = At(NPower.X, NPower.Y);
+            float d = nw * NPowerD;
+            W.Add(new CustomWidget
+            {
+                Bounds = Centered(c, d * 1.2f, d * 1.2f), Hit = Centered(c, d, d),
+                OnPaint = (g, b, hot, _) => { if (hot) Ring(g, c, d * 1.1f); },
+                OnDown = (_, _) => PowerClicked?.Invoke(),
+            });
+        }
+        {
+            var c = At(NLamp.X, NLamp.Y);
+            float d = nw * NLampD;
+            power = Centered(c, d * 2.6f, d * 2.6f);
+            W.Add(new CustomWidget
+            {
+                Bounds = power, Hit = Centered(c, d, d),
+                OnPaint = (g, b, hot, _) =>
+                {
+                    if (PowerOn())
+                    {
+                        using var gp = new GraphicsPath();
+                        gp.AddEllipse(b);
+                        using var pb = new PathGradientBrush(gp) { CenterColor = Color.FromArgb(110, 255, 40, 30), SurroundColors = new[] { Color.FromArgb(0, 255, 40, 30) }, FocusScales = new PointF(0.2f, 0.2f) };
+                        g.FillEllipse(pb, b);
+                    }
+                    else g.DrawImage(Assets.Image("nightjar_lamp_off.png"), Centered(c, d, d));
+                    if (hot) Ring(g, c, d * 1.3f);
+                },
+                OnDown = (_, _) => PowerClicked?.Invoke(),
+            });
+        }
+    }
+
+    void PaintNightjarStatic(Graphics g)
+    {
+        var r = View;
+        using (var bg = new SolidBrush(Slate)) g.FillRectangle(bg, r);
+        using (var tf = Fonts.Get("Segoe UI Semibold", 15f))
+        using (var tb = new SolidBrush(Color.FromArgb(240, 242, 245)))
+            g.DrawString("AMPLIFIER", tf, tb, 30, 20, Gfx.Typo);
+        using (var sf = Fonts.Get("Segoe UI", 9f))
+        using (var sbr = new SolidBrush(Color.FromArgb(150, 205, 210, 220)))
+            g.DrawString("NIGHTJAR: a three-channel 100 W head in the 5150III style — press SELECT for a channel, drag knobs (Shift = fine, double-click = reset)", sf, sbr, 33, 52, Gfx.Typo);
+        HeadLabel(g, r);
+        var headImg = Assets.Image("nightjar_head.png");
+        var cabImg = Assets.Image("amp_cab.png");
+        float u = head.Width / 1.6f;
+        SoftShadows.Cast(g, r.Size, og => { og.DrawImage(cabImg, cab); og.DrawImage(headImg, head); }, null, new[]
+        {
+            new SoftShadows.Term(u * 0.012f, u * 0.006f, u * 0.01f, 0.6f),
+            new SoftShadows.Term(u * 0.07f, u * 0.035f, u * 0.05f, 0.5f),
+            new SoftShadows.Term(u * 0.16f, u * 0.08f, u * 0.16f, 0.4f),
+        });
+        g.DrawImage(cabImg, cab);
+        g.DrawImage(headImg, head);
+    }
+
     /// <summary>The MYNA's tubes follow the power: the filaments take a little longer to come up than to fade.</summary>
     public override void Tick()
     {
@@ -975,6 +1131,7 @@ sealed class AmpPanel : WidgetSurface
             case HeadWren: ArrangeWren(r); break;
             case HeadOriole: ArrangeOriole(r); break;
             case HeadMyna: ArrangeMyna(r); break;
+            case HeadNightjar: ArrangeNightjar(r); break;
             default: ArrangeOnyx(r); break;
         }
         ArrangeHeadSelect(r);
@@ -1070,6 +1227,7 @@ sealed class AmpPanel : WidgetSurface
         if (CurHead == HeadWren) { PaintWrenStatic(g); return; }
         if (CurHead == HeadOriole) { PaintOrioleStatic(g); return; }
         if (CurHead == HeadMyna) { PaintMynaStatic(g); return; }
+        if (CurHead == HeadNightjar) { PaintNightjarStatic(g); return; }
         var r = View;
         using (var bg = new SolidBrush(Slate)) g.FillRectangle(bg, r);
         using (var tf = Fonts.Get("Segoe UI Semibold", 15f))

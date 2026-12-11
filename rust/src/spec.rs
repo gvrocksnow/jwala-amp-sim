@@ -92,7 +92,7 @@ pub const ACOUSTIC_KNOB_NAMES: [&str; 7] = ["BODY", "BASS", "MID", "TREBLE", "AI
 /// The acoustic channel's switches (see `dsp::acoustic`), as printed under their LEDs.
 pub const ACOUSTIC_SWITCHES: [&str; 3] = ["DECAY", "ATTACK", "DYNAMIC"];
 
-pub const CHANNELS: [&str; 11] = ["CLEAN", "CRUNCH", "LEAD", "ACOUSTIC", "LEAD II (OLD)", "K-800 HIGH", "K-800 LOW", "ORIOLE-100 CLEAN", "ORIOLE-100 DIRTY", "MYNA NORMAL", "MYNA OVERDRIVE"];
+pub const CHANNELS: [&str; 14] = ["CLEAN", "CRUNCH", "LEAD", "ACOUSTIC", "LEAD II (OLD)", "K-800 HIGH", "K-800 LOW", "ORIOLE-100 CLEAN", "ORIOLE-100 DIRTY", "MYNA NORMAL", "MYNA OVERDRIVE", "NIGHTJAR CLEAN", "NIGHTJAR CRUNCH", "NIGHTJAR LEAD"];
 /// The highest channel number.
 pub const LAST_CHANNEL: i32 = CHANNELS.len() as i32 - 1;
 /// Index of the ACOUSTIC channel.
@@ -148,6 +148,16 @@ pub fn is_myna(channel: i32) -> bool {
     (MYNA_NORMAL..=MYNA_OVERDRIVE).contains(&channel)
 }
 
+/// The NIGHTJAR head (see `dsp::amp_nightjar`): its three channels, after the MYNA's.
+pub const NIGHTJAR_CLEAN: i32 = 11;
+pub const NIGHTJAR_CRUNCH: i32 = 12;
+pub const NIGHTJAR_LEAD: i32 = 13;
+
+/// Whether `channel` is one of the NIGHTJAR's.
+pub fn is_nightjar(channel: i32) -> bool {
+    (NIGHTJAR_CLEAN..=NIGHTJAR_LEAD).contains(&channel)
+}
+
 /// The amp page's heads (ids; the HEAD dropdown lists them in `HEAD_ORDER`).
 pub const HEAD_ONYX: usize = 0;
 pub const HEAD_K800: usize = 1;
@@ -155,8 +165,9 @@ pub const HEAD_K800: usize = 1;
 pub const HEAD_WREN: usize = 2;
 pub const HEAD_ORIOLE: usize = 3;
 pub const HEAD_MYNA: usize = 4;
+pub const HEAD_NIGHTJAR: usize = 5;
 /// The order the HEAD dropdown lists the heads in.
-pub const HEAD_ORDER: [usize; 5] = [HEAD_MYNA, HEAD_ONYX, HEAD_K800, HEAD_WREN, HEAD_ORIOLE];
+pub const HEAD_ORDER: [usize; 6] = [HEAD_MYNA, HEAD_NIGHTJAR, HEAD_ONYX, HEAD_K800, HEAD_WREN, HEAD_ORIOLE];
 
 /// The head that plays `channel`.
 pub fn head_of(channel: i32) -> usize {
@@ -166,6 +177,8 @@ pub fn head_of(channel: i32) -> usize {
         HEAD_ORIOLE
     } else if is_myna(channel) {
         HEAD_MYNA
+    } else if is_nightjar(channel) {
+        HEAD_NIGHTJAR
     } else if channel == ACOUSTIC {
         HEAD_WREN
     } else {
@@ -234,6 +247,44 @@ pub mod myna {
     pub const PRESENCE: usize = 7;
     pub const DEPTH: usize = 8;
     pub const MASTER: usize = 9;
+}
+
+/// The NIGHTJAR's own knobs (preset keys "nightjar.<NAME>"): like the 5150III 100W it is modelled on, each of its three
+/// channels has its own GAIN, LOW, MID, HIGH, VOLUME and PRESENCE, and nothing is shared (no master, no resonance). Six
+/// per channel, channel 1 first (`nightjar::idx`). Its STANDBY is "amp.STANDBY".
+pub const NIGHTJAR_KNOBS: [ParamSpec; 18] = [
+    p("CH1 GAIN", 0.4, ten),
+    p("CH1 LOW", 0.5, ten),
+    p("CH1 MID", 0.5, ten),
+    p("CH1 HIGH", 0.6, ten),
+    p("CH1 VOLUME", 0.5, ten),
+    p("CH1 PRESENCE", 0.5, ten),
+    p("CH2 GAIN", 0.55, ten),
+    p("CH2 LOW", 0.55, ten),
+    p("CH2 MID", 0.5, ten),
+    p("CH2 HIGH", 0.55, ten),
+    p("CH2 VOLUME", 0.5, ten),
+    p("CH2 PRESENCE", 0.5, ten),
+    p("CH3 GAIN", 0.6, ten),
+    p("CH3 LOW", 0.5, ten),
+    p("CH3 MID", 0.5, ten),
+    p("CH3 HIGH", 0.55, ten),
+    p("CH3 VOLUME", 0.5, ten),
+    p("CH3 PRESENCE", 0.5, ten),
+];
+/// `NIGHTJAR_KNOBS` layout: knob `k` of channel `ch` (0..3) is `idx(ch, k)`.
+pub mod nightjar {
+    pub const GAIN: usize = 0;
+    pub const LOW: usize = 1;
+    pub const MID: usize = 2;
+    pub const HIGH: usize = 3;
+    pub const VOLUME: usize = 4;
+    pub const PRESENCE: usize = 5;
+    /// Knobs per channel.
+    pub const PER: usize = 6;
+    pub const fn idx(ch: usize, k: usize) -> usize {
+        ch * PER + k
+    }
 }
 
 pub const CAB_KNOBS: [ParamSpec; 4] = [

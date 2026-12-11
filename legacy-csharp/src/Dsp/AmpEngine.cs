@@ -6,16 +6,18 @@ namespace Jwala.Dsp;
 /// <summary>LEAD II (4) is retired into the MYNA, whose OVERDRIVE channel is the same circuit: a state on it loads as
 /// MynaOverdrive (Channels.RetireLeadII); its number stays taken so saved presets keep theirs. K800High and K800Low are
 /// the KESTREL K-800 head's HIGH and LOW input jacks, a second amp on the amp page; OrioleClean and OrioleDirty
-/// the ORIOLE head's two channels, a third; MynaNormal and MynaOverdrive the MYNA head's.</summary>
-public enum Channel { Clean = 0, Crunch = 1, Lead = 2, Acoustic = 3, LeadII = 4, K800High = 5, K800Low = 6, OrioleClean = 7, OrioleDirty = 8, MynaNormal = 9, MynaOverdrive = 10 }
+/// the ORIOLE head's two channels, a third; MynaNormal and MynaOverdrive the MYNA head's; NightjarClean, NightjarCrunch
+/// and NightjarLead the NIGHTJAR head's.</summary>
+public enum Channel { Clean = 0, Crunch = 1, Lead = 2, Acoustic = 3, LeadII = 4, K800High = 5, K800Low = 6, OrioleClean = 7, OrioleDirty = 8, MynaNormal = 9, MynaOverdrive = 10, NightjarClean = 11, NightjarCrunch = 12, NightjarLead = 13 }
 
 public static class Channels
 {
     /// <summary>Display names, by channel number.</summary>
-    public static readonly string[] Names = { "CLEAN", "CRUNCH", "LEAD", "ACOUSTIC", "LEAD II (OLD)", "K-800 HIGH", "K-800 LOW", "ORIOLE-100 CLEAN", "ORIOLE-100 DIRTY", "MYNA NORMAL", "MYNA OVERDRIVE" };
+    public static readonly string[] Names = { "CLEAN", "CRUNCH", "LEAD", "ACOUSTIC", "LEAD II (OLD)", "K-800 HIGH", "K-800 LOW", "ORIOLE-100 CLEAN", "ORIOLE-100 DIRTY", "MYNA NORMAL", "MYNA OVERDRIVE", "NIGHTJAR CLEAN", "NIGHTJAR CRUNCH", "NIGHTJAR LEAD" };
     public static bool IsK800(Channel c) => c is Channel.K800High or Channel.K800Low;
     public static bool IsOriole(Channel c) => c is Channel.OrioleClean or Channel.OrioleDirty;
-    public static bool IsMyna(Channel c) => c >= Channel.MynaNormal;
+    public static bool IsMyna(Channel c) => c is Channel.MynaNormal or Channel.MynaOverdrive;
+    public static bool IsNightjar(Channel c) => c >= Channel.NightjarClean;
     public static string Name(Channel c) => Names[Math.Clamp((int)c, 0, Names.Length - 1)];
 
     /// <summary>A state on the retired LEAD II becomes MYNA OVERDRIVE with the ONYX knobs it used: GAIN, BASS, MIDDLE,
@@ -53,6 +55,13 @@ public static class MynaKnob
         Presence = 7, Depth = 8, Master = 9;
 }
 
+/// <summary>Indices into AmpParams.Nightjar: six knobs per channel.</summary>
+public static class NightjarKnob
+{
+    public const int Gain = 0, Low = 1, Mid = 2, High = 3, Volume = 4, Presence = 5, Per = 6;
+    public static int Idx(int ch, int k) => ch * Per + k;
+}
+
 public sealed class AmpParams
 {
     public readonly Param Input = new("INPUT", 0.5f, v => ((-12 + 24 * v) >= 0 ? "+" : "") + (-12 + 24 * v).ToString("0.0") + " dB");
@@ -86,6 +95,14 @@ public sealed class AmpParams
     /// <summary>The MYNA's NORMAL channel's BRIGHT and CRUNCH switches, and its OVERDRIVE channel's BRIGHT (the panel's
     /// one BRIGHT toggle acts on the selected channel).</summary>
     public volatile bool MynaBright, MynaCrunch, MynaOdBright;
+    /// <summary>The NIGHTJAR's own knobs, in NightjarKnob order (preset keys "nightjar.NAME"): each channel's GAIN, LOW,
+    /// MID, HIGH, VOLUME and PRESENCE. A port of rust/src/spec.rs NIGHTJAR_KNOBS.</summary>
+    public readonly Param[] Nightjar =
+    {
+        new("CH1 GAIN", 0.4f), new("CH1 LOW", 0.5f), new("CH1 MID", 0.5f), new("CH1 HIGH", 0.6f), new("CH1 VOLUME", 0.5f), new("CH1 PRESENCE", 0.5f),
+        new("CH2 GAIN", 0.55f), new("CH2 LOW", 0.55f), new("CH2 MID", 0.5f), new("CH2 HIGH", 0.55f), new("CH2 VOLUME", 0.5f), new("CH2 PRESENCE", 0.5f),
+        new("CH3 GAIN", 0.6f), new("CH3 LOW", 0.5f), new("CH3 MID", 0.5f), new("CH3 HIGH", 0.55f), new("CH3 VOLUME", 0.5f), new("CH3 PRESENCE", 0.5f),
+    };
 
     public Param[] HeadKnobs => new[] { Gain, Bass, Middle, Treble, Presence, Depth, Master };
     public Param[] Globals => new[] { Input, Gate, Output };
@@ -138,6 +155,8 @@ sealed class TriodeStage
 /// Channel.OrioleClean / OrioleDirty are the ORIOLE head: its two-channel preamp (Oriole), a spring tank at
 /// the base rate and four EL34s at full or half power, at 8x. Channel.MynaNormal / MynaOverdrive are the MYNA head:
 /// LEAD II's preamp with a NORMAL channel built round it (Myna), LEAD II's tone stack and power amp, at 8x.
+/// Channel.NightjarClean / NightjarCrunch / NightjarLead are the NIGHTJAR head: three complete channels round LEAD II's
+/// input stage (Nightjar), each with its own tone stack, VOLUME and PRESENCE, into LEAD II's power amp, at 8x.
 /// </summary>
 public sealed class AmpEngine
 {
@@ -199,6 +218,13 @@ public sealed class AmpEngine
     /// <summary>The K-800 has no DEPTH control: its EL34 power amp's light feedback already lets the 4x12's
     /// low resonance through.</summary>
     const double K800Depth = 0.0;
+    /// <summary>The NIGHTJAR: preamp, a tone stack per channel, power amp input high-pass and power amp, at 8x.</summary>
+    readonly Nightjar nightjar;
+    readonly ToneStack[] nTone;
+    Biquad nHp;
+    readonly PowerAmp nPa;
+    /// <summary>The NIGHTJAR has no RESONANCE: the fixed depth its power amp's feedback network leaves.</summary>
+    const double NightjarDepth = 0.4;
 
     public AmpEngine(double sampleRate, AmpParams p, SampleEffect[] osPedals)
     {
@@ -224,6 +250,10 @@ public sealed class AmpEngine
         mTone = new ToneStack(fsOs * 2, ToneStack.SLO);
         mHp.HighPass(fsOs * 2, 35, 0.7);
         mPa = new PowerAmp(fsOs * 2);
+        nightjar = new Nightjar(fsOs * 2);
+        nTone = new[] { new ToneStack(fsOs * 2, ToneStack.JCM800), new ToneStack(fsOs * 2, ToneStack.SLO), new ToneStack(fsOs * 2, ToneStack.SLO) };
+        nHp.HighPass(fsOs * 2, 35, 0.7);
+        nPa = new PowerAmp(fsOs * 2);
     }
 
     static double Db(double db) => Math.Pow(10, db / 20);
@@ -287,10 +317,16 @@ public sealed class AmpEngine
         bool isK = Channels.IsK800(chNow);
         bool isO = Channels.IsOriole(chNow);
         bool isM = Channels.IsMyna(chNow);
-        if (isM && chNow > Channel.MynaOverdrive) chNow = Channel.MynaOverdrive;
+        bool isN = Channels.IsNightjar(chNow);
+        if (isN && chNow > Channel.NightjarLead) chNow = Channel.NightjarLead;
         if (chNow != lastCh || p.Bright != lastBright)
         {
-            if (isM)
+            if (isN)
+            {
+                // the three channels are the head's own relays
+                if (!Channels.IsNightjar(lastCh)) { nightjar.Reset(); nPa.Reset(); nHp.Reset(); x2.Reset(); }
+            }
+            else if (isM)
             {
                 // NORMAL <-> OVERDRIVE is the head's own relay
                 if (!Channels.IsMyna(lastCh)) { myna.Reset(); mPa.Reset(); mHp.Reset(); x2.Reset(); }
@@ -355,6 +391,20 @@ public sealed class AmpEngine
             double a = q[MynaKnob.Master].Value;
             tAtt = Db(30 * (a - 0.75)) * Math.Min(a * 8, 1);
         }
+        int nCh = isN ? chNow - Channel.NightjarClean : 0;
+        if (isN)
+        {
+            var q = p.Nightjar;
+            double K(int k) => q[NightjarKnob.Idx(nCh, k)].Value;
+            nightjar.Set(q[NightjarKnob.Idx(0, NightjarKnob.Gain)].Value, q[NightjarKnob.Idx(1, NightjarKnob.Gain)].Value,
+                q[NightjarKnob.Idx(2, NightjarKnob.Gain)].Value, buf.Length, SampleRate);
+            // the selected channel's PRESENCE is switched into the feedback loop
+            nPa.Set(K(NightjarKnob.Presence), NightjarDepth);
+            nTone[nCh].Set(K(NightjarKnob.High), K(NightjarKnob.Mid), K(NightjarKnob.Low));
+            // each channel's VOLUME is its master (there is no other), with LEAD II's MASTER taper
+            double vol = K(NightjarKnob.Volume);
+            tVol = Db(-16 + 26 * vol) * Math.Min(vol * 8, 1);
+        }
         tone.Set(p.Treble.Value, p.Middle.Value, p.Bass.Value);
         if (p.Presence.Value != lastPres || p.Depth.Value != lastRes)
         {
@@ -367,9 +417,9 @@ public sealed class AmpEngine
         double g = p.Gain.Value;
         double gainDb = lastCh switch { Channel.Clean => -10 + 30 * g, Channel.Crunch => -6 + 34 * g, _ => 34 * g };
         // DI level (~0.1-0.3 peak) -> grid volts scale; LEAD II takes real volts at its input jack
-        double tGain = isK || isO || isM ? HiGain.InputVolts : Db(gainDb) * 4.0;
+        double tGain = isK || isO || isM || isN ? HiGain.InputVolts : Db(gainDb) * 4.0;
         // power amp drive; the MYNA's is its channel VOLUME times its MASTER, ramped as one (as LEAD II's MASTER was)
-        double tMaster = isM ? tVol * tAtt : Db(-16 + 26 * p.Master.Value);
+        double tMaster = isM ? tVol * tAtt : isN ? tVol : Db(-16 + 26 * p.Master.Value);
         double chMakeup = lastCh == Channel.Clean ? 1.6 : 1.0;
         const double toneMakeup = 3.2;
 
@@ -391,6 +441,12 @@ public sealed class AmpEngine
                 double v = ob[k];
                 for (int e = 0; e < osPedals.Length; e++) v = osPedals[e].Run(v);
                 v *= sGain;
+                if (isN)
+                {
+                    var (n0, n1) = x2.Up(v);
+                    ob[k] = x2.Down(NSample(n0, nCh), NSample(n1, nCh)) * kOperate;
+                    continue;
+                }
                 if (isM)
                 {
                     var (m0, m1) = x2.Up(v);
@@ -462,6 +518,15 @@ public sealed class AmpEngine
         double t = myna.Process(w, overdrive, crunchOn) * mPa.Rail;
         t = mTone.Process(t) * HgToneMakeup;
         return mPa.Process(mHp.Process(t) * sMaster);
+    }
+
+    /// <summary>One NIGHTJAR sample at its 8x rate: preamp, the channel's tone stack, its VOLUME, power amp.</summary>
+    double NSample(double w, int ch)
+    {
+        // the preamp's rail droops a little with the power amp's supply, as LEAD II's
+        double t = nightjar.Process(w, ch) * nPa.Rail;
+        t = nTone[ch].Process(t) * HgToneMakeup;
+        return nPa.Process(nHp.Process(t) * sMaster);
     }
 
     /// <summary>One K-800 sample at its 8x rate: preamp, tone stack, power amp.</summary>

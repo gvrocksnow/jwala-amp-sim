@@ -104,7 +104,8 @@ pub enum Hit {
     Save,
     Tuner,
     Channel(u8),
-    /// A head in the amp page's HEAD dropdown (`spec::HEAD_*`): 0 Onyx, 1 KESTREL K-800, 2 WREN, 3 ORIOLE, 4 MYNA.
+    /// A head in the amp page's HEAD dropdown (`spec::HEAD_*`): 0 Onyx, 1 KESTREL K-800, 2 WREN, 3 ORIOLE, 4 MYNA,
+    /// 5 NIGHTJAR.
     AmpModel(u8),
     /// Opens/closes the amp page's HEAD dropdown.
     HeadMenu,
@@ -234,6 +235,7 @@ pub struct App {
     k800_channel: i32,
     oriole_channel: i32,
     myna_channel: i32,
+    nightjar_channel: i32,
     pub tuner: Tuner,
     pub needle: f64,
     pub strobe_phase: f64,
@@ -324,6 +326,7 @@ impl App {
             k800_channel: crate::spec::K800_HIGH,
             oriole_channel: crate::spec::ORIOLE_DIRTY,
             myna_channel: crate::spec::MYNA_OVERDRIVE,
+            nightjar_channel: crate::spec::NIGHTJAR_LEAD,
             tuner: Tuner::default(),
             needle: 0.0,
             strobe_phase: 0.0,
@@ -387,7 +390,7 @@ impl App {
             v.to_bits().hash(&mut h);
         }
         (st.amp.channel, st.amp.bright, st.cab.enabled, st.cab.model).hash(&mut h);
-        for v in st.amp.oriole.iter().chain(st.amp.myna.iter()) {
+        for v in st.amp.oriole.iter().chain(st.amp.myna.iter()).chain(st.amp.nightjar.iter()) {
             v.to_bits().hash(&mut h);
         }
         (st.amp.standby, st.amp.half_power, st.amp.myna_bright, st.amp.myna_crunch, st.amp.myna_od_bright).hash(&mut h);
@@ -938,7 +941,7 @@ impl App {
             Hit::HeadMenu => self.head_menu = !self.head_menu,
             Hit::AmpModel(m) => {
                 self.head_menu = false;
-                use crate::spec::{head_of, ACOUSTIC, HEAD_K800, HEAD_MYNA, HEAD_ONYX, HEAD_ORIOLE};
+                use crate::spec::{head_of, ACOUSTIC, HEAD_K800, HEAD_MYNA, HEAD_NIGHTJAR, HEAD_ONYX, HEAD_ORIOLE};
                 let cur = p.channel.value();
                 let head = head_of(cur);
                 if m as usize != head {
@@ -948,6 +951,7 @@ impl App {
                         HEAD_K800 => self.k800_channel = cur,
                         HEAD_ORIOLE => self.oriole_channel = cur,
                         HEAD_MYNA => self.myna_channel = cur,
+                        HEAD_NIGHTJAR => self.nightjar_channel = cur,
                         _ => {}
                     }
                     let to = match m as usize {
@@ -955,6 +959,7 @@ impl App {
                         HEAD_K800 => self.k800_channel,
                         HEAD_ORIOLE => self.oriole_channel,
                         HEAD_MYNA => self.myna_channel,
+                        HEAD_NIGHTJAR => self.nightjar_channel,
                         _ => ACOUSTIC,
                     };
                     self.set_int(&p.channel, to);
