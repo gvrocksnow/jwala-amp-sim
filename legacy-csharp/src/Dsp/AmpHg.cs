@@ -257,10 +257,16 @@ public sealed class HiGain
 
     /// <summary>One oversampled sample, in volts at the input jack; the result is at the level the
     /// tone stack expects.</summary>
-    public double Process(double v)
+    public double Process(double v) => Rest(Input(v));
+
+    /// <summary>The input stage alone (with the BRIGHT shelf after it), in volts at the jack -> volts at its plate.
+    /// The MYNA's NORMAL channel taps it here, as the two channels of the original share their first valve.</summary>
+    public double Input(double v) => bright.Process(stages[0].Process(v));
+
+    /// <summary>Everything after the input stage: the GAIN pot and the four stages behind it, from the input
+    /// stage's plate volts to the level the tone stack expects.</summary>
+    public double Rest(double v)
     {
-        v = stages[0].Process(v);
-        v = bright.Process(v);
         for (int i = 1; i < stages.Length; i++) v = stages[i].Process(v);
         return dc.HighPass(v) * OutScale;
     }

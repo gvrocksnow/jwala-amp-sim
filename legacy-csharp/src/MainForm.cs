@@ -61,7 +61,7 @@ static class PresetStore
     public static List<string> All() => FactoryPresets.All.Select(p => p.Name).Concat(UserNames()).ToList();
 
     public static Dictionary<string, float> Get(string name) =>
-        FactoryPresets.All.FirstOrDefault(p => p.Name == name).State ?? LoadUser(name);
+        FactoryPresets.All.FirstOrDefault(p => p.Name == FactoryPresets.CurrentName(name)).State ?? LoadUser(name);
 }
 
 public sealed class MainForm : Form
@@ -91,7 +91,7 @@ public sealed class MainForm : Form
         try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
 
         // restore last state (or the default preset on first run)
-        presetName = s.Preset ?? "Classic Crunch";
+        presetName = FactoryPresets.CurrentName(s.Preset ?? "Classic Crunch");
         if (s.State != null) model.Load(s.State, includeGlobals: true);
         else model.Load(PresetStore.Get(presetName) ?? new());
         if (!string.IsNullOrEmpty(s.IrFile) && File.Exists(s.IrFile)) TryLoadIr(s.IrFile, select: false);
@@ -168,6 +168,8 @@ public sealed class MainForm : Form
     public void ShowWrenForScreenshot() { model.Amp.Channel = Jwala.Dsp.Channel.Acoustic; ShowPage(1); }
     /// <summary>Dev aid: the ORIOLE head on the amp page.</summary>
     public void ShowOrioleForScreenshot() { model.Amp.Channel = Jwala.Dsp.Channel.OrioleDirty; ShowPage(1); }
+    /// <summary>Dev aid: the MYNA head on the amp page.</summary>
+    public void ShowMynaForScreenshot() { model.Amp.Channel = Jwala.Dsp.Channel.MynaOverdrive; ShowPage(1); }
 
     public void ShowPage(string name) => ShowPage(name.ToLowerInvariant() switch { "pedals" => 0, "amp" => 1, "cab" => 2, "eq" => 3, "effects" => 4, _ => 1 });
 

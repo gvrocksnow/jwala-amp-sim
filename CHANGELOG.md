@@ -2,6 +2,26 @@
 
 All notable changes to Jwala are recorded here, newest first.
 
+## [Unreleased]
+
+### Added
+- **MYNA amp head (Rust and C#):** a fifth head in the **HEAD** dropdown: a two-channel 100 W lead head in the classic high-gain American style, at 8x oversampling.
+  - **OVERDRIVE:** the LEAD II channel's circuit-level preamp, unchanged (its input stage is now shared, so the two channels can use the same first valve).
+  - **NORMAL:** off the shared input stage, a 470 pF **BRIGHT** cap across the top of the 1M GAIN pot (a treble lift that fades as the pot comes up, about +21 dB at 5 kHz low down), then one gain stage with a partly bypassed cathode: clean low down, breaking up near the top. **CRUNCH** switches in a cold-biased stage (10k unbypassed cathode) behind it.
+  - Both channels share LEAD II's tone stack (BASS, MIDDLE, TREBLE) and 6L6 power amp, with PRESENCE and DEPTH in its loop. Each channel's VOLUME is its own master; **MASTER** sets both. **STANDBY** mutes the head with a short fade.
+- **MYNA panel:** black tolex, glowing tubes behind polished chrome bars, a clean silver panel with the MYNA logo; only the handle shows above the box. The ten knobs turn a white pointer over printed 0–10 scales; each channel's GAIN and VOLUME sit on one row with the NORMAL / OVERDRIVE slot toggle centred between the pairs; BRIGHT, CRUNCH, STANDBY and POWER toggles and a jewel lamp.
+- **New parameters:** `amp.CHANNEL` 9 (MYNA NORMAL) and 10 (MYNA OVERDRIVE), `myna.NORMAL GAIN`, `myna.NORMAL VOLUME`, `myna.OVERDRIVE GAIN`, `myna.OVERDRIVE VOLUME`, `myna.BASS`, `myna.MIDDLE`, `myna.TREBLE`, `myna.PRESENCE`, `myna.DEPTH`, `myna.MASTER`, `myna.BRIGHT` and `myna.CRUNCH`. Factory presets **Myna Clean**, **Myna Crunch** and **Myna Lead** (22 in all).
+
+### Changed
+- **LEAD II retired into the MYNA:** the ONYX's fourth channel was the same circuit as the MYNA's OVERDRIVE channel, so the ONYX now has three channels (CLEAN, CRUNCH, LEAD). Anything saved on LEAD II (`amp.CHANNEL` 4: factory and user presets, the last session, a plugin session in a DAW, host automation) opens on MYNA OVERDRIVE with its knobs carried over: GAIN, BASS, MIDDLE, TREBLE, PRESENCE and DEPTH as they were, MASTER as OVERDRIVE VOLUME with the MYNA's MASTER at 7.5, BRIGHT as the overdrive BRIGHT. Renders of the old LEAD II presets are bit-identical to before. Channel number 4 stays reserved.
+- **Presets:** Lead II Rhythm and Lead II Solo are now **Myna Rhythm** and **Myna Solo** (a session saved under the old names finds them); they and **Aggro Lush** use the MYNA's own keys.
+- **MYNA BRIGHT** acts on the selected channel: on NORMAL the cap across its gain pot, on OVERDRIVE LEAD II's bright shelf (new parameter `myna.OD BRIGHT`). The MYNA's VOLUME and MASTER now ramp as one, as LEAD II's MASTER did.
+- **MYNA tubes follow the power:** they glow while audio runs and go cold when it is switched off, warming up (about 0.8 s) and cooling down (about 0.5 s) over a moment. In a plugin the power is always on, so they stay lit.
+- The header's BRIGHT tag shows the selected head's own BRIGHT (the MYNA's selected channel's; none on the ORIOLE-100).
+
+### Fixed
+- Switching from the ORIOLE-100 straight to the K-800 now resets the K-800's preamp state.
+
 ## [0.6.0] - 2026-12-07
 
 ### Added

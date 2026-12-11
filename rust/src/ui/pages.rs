@@ -285,8 +285,17 @@ fn header(app: &mut App, p: &mut Painter, w: f32) {
             }
         } else {
             let s = if i == 1 {
-                let ch = spec::CHANNELS[app.params.channel.value().clamp(0, spec::LAST_CHANNEL) as usize];
-                if app.params.bright.value() { format!("{ch} · BRIGHT") } else { ch.to_string() }
+                let c = app.params.channel.value();
+                let ch = spec::CHANNELS[c.clamp(0, spec::LAST_CHANNEL) as usize];
+                // the selected head's own BRIGHT: the MYNA's selected channel's, none on the ORIOLE
+                let bright = if c == spec::MYNA_NORMAL {
+                    app.params.myna_bright.value()
+                } else if c == spec::MYNA_OVERDRIVE {
+                    app.params.myna_od_bright.value()
+                } else {
+                    !spec::is_oriole(c) && app.params.bright.value()
+                };
+                if bright { format!("{ch} · BRIGHT") } else { ch.to_string() }
             } else if !app.params.cab_on.value() {
                 "BYPASSED".to_string()
             } else if app.params.channel.value() == spec::ACOUSTIC {
@@ -633,11 +642,11 @@ const AMP_KNOB_X: [f32; 7] = [0.2850, 0.3650, 0.4450, 0.5250, 0.6050, 0.6850, 0.
 const AMP_ROW_Y: f32 = 0.4131;
 const AMP_KNOB_D: f32 = 0.056;
 const AMP_LED_D: f32 = 0.019;
-/// CLEAN, CRUNCH, LEAD, LEAD II on the left; BRIGHT and POWER on the right. (The ACOUSTIC channel has
-/// its own head, the WREN.)
-const AMP_CH_X: [f32; 4] = [0.060, 0.1150, 0.1700, 0.2250];
-/// The channel behind each of those LEDs: LEAD II sits beside LEAD, though it is numbered last.
-const AMP_CH_ORDER: [usize; 4] = [0, 1, 2, 4];
+/// CLEAN, CRUNCH, LEAD on the left; BRIGHT and POWER on the right. (The ACOUSTIC channel has its own head,
+/// the WREN; LEAD II is retired into the MYNA, whose OVERDRIVE channel is the same circuit.)
+const AMP_CH_X: [f32; 3] = [0.070, 0.1475, 0.2250];
+/// The channel behind each of those LEDs.
+const AMP_CH_ORDER: [usize; 3] = [0, 1, 2];
 const AMP_BRIGHT_X: f32 = 0.855;
 const AMP_POWER_X: f32 = 0.920;
 /// Cabinet width relative to the head in the stack render.
@@ -681,17 +690,19 @@ fn amp_page(app: &mut App, p: &mut Painter, r: Rect) {
         spec::HEAD_K800 => kestrel_page(app, p, r),
         spec::HEAD_WREN => wren_page(app, p, r),
         spec::HEAD_ORIOLE => oriole_page(app, p, r),
+        spec::HEAD_MYNA => myna_page(app, p, r),
         _ => onyx_page(app, p, r),
     }
     head_select(app, p, r, head);
 }
 
 /// The heads offered by the amp page's HEAD dropdown, in `spec::HEAD_*` order: (name, blurb, faceplate image).
-const HEADS: [(&str, &str, &str); 4] = [
-    ("ONYX", "Four tube channels", "amp_head.png"),
+const HEADS: [(&str, &str, &str); 5] = [
+    ("ONYX", "Three tube channels", "amp_head.png"),
     ("KESTREL K-800", "100 W master-volume lead", "kestrel_head.png"),
     ("WREN", "Acoustic guitar simulator", "wren_head.png"),
     ("ORIOLE-100", "Two-channel 100 W with spring reverb", "oriole_head.png"),
+    ("MYNA", "Two-channel 100 W lead, SLO style", "myna_head.png"),
 ];
 
 /// A head's faceplate shrunk to fit `b` (aspect kept, centred), on a dark well.
@@ -734,6 +745,18 @@ fn head_thumb(app: &App, p: &mut Painter, b: Rect, img: &str) {
         put(p, "oriole_lamp_on.png", O_LAMP, O_LAMP_D);
         put(p, "oriole_power.png", O_POWER, O_POWER_D);
         put(p, "oriole_standby.png", O_STANDBY, O_STANDBY_D);
+    } else if img == "myna_head.png" {
+        // the MYNA's panel is cleared too: its knobs, toggles and lamp
+        let at = |f: (f32, f32)| (head.x + head.w * f.0, head.y + head.h * f.1);
+        let put = |p: &mut Painter, img: &str, c: (f32, f32), d: f32| p.image(app.tex(img), Rect::centered(c.0, c.1, head.w * d, head.w * d));
+        for i in 0..10 {
+            put(p, M_KNOB_IMG[i], at((M_KNOB_X[i], M_KNOB_Y[i])), M_KNOB_TEX_D);
+        }
+        put(p, "myna_channel_down.png", at(M_CHANNEL), M_CHANNEL_D);
+        for (j, fx) in M_RIGHT_X.iter().enumerate() {
+            let (img, d) = if j == 2 { ("myna_lamp_on.png", M_LAMP_D) } else { (if j >= 3 { "myna_toggle_up.png" } else { "myna_toggle_down.png" }, M_TOGGLE_D) };
+            put(p, img, at((*fx, M_ROW_Y)), d);
+        }
     }
 }
 
@@ -793,7 +816,7 @@ fn onyx_page(app: &mut App, p: &mut Painter, r: Rect) {
 
     p.fill(r, SLATE);
     p.text(Font::Semibold, 15.0, "AMPLIFIER", 30.0, r.y + 20.0, rgb(240, 242, 245));
-    p.text(Font::Regular, 9.0, "ONYX: four tube channels — click a channel LED to switch, drag knobs (Shift = fine, double-click = reset)", 33.0, r.y + 52.0, rgba(205, 210, 220, 150));
+    p.text(Font::Regular, 9.0, "ONYX: three tube channels — click a channel LED to switch, drag knobs (Shift = fine, double-click = reset)", 33.0, r.y + 52.0, rgba(205, 210, 220, 150));
 
     // GPU soft shadows like the pedal pages: the stack on the slate, then the knobs and LEDs on the faceplate
     let u = hw / 1.6;
@@ -871,10 +894,6 @@ fn onyx_page(app: &mut App, p: &mut Painter, r: Rect) {
             // crunch is amber: warm the red lamp's core
             p.ellipse(Rect::centered(c.0, c.1, ld * 0.55, ld * 0.55), rgba(255, 190, 70, 210));
         }
-        if on && i == 4 {
-            // lead II is magenta: push the red lamp's core towards violet
-            p.ellipse(Rect::centered(c.0, c.1, ld * 0.55, ld * 0.55), rgba(255, 130, 220, 210));
-        }
         p.text_in(Font::ArialBold, lf * 0.82, spec::CHANNELS[i], Rect::new(c.0 - 40.0, c.1 + ld * 0.8, 80.0, lf * 2.0), 0.5, 0.5, PRINT);
         let hit = Rect::centered(c.0, c.1 + ld * 0.6, (hw * 0.04).max(ld * 2.2), ld * 3.2);
         if hot(app, Hit::Channel(i as u8)) {
@@ -883,7 +902,7 @@ fn onyx_page(app: &mut App, p: &mut Painter, r: Rect) {
         app.hits.push((hit, Hit::Channel(i as u8)));
     }
     let c0 = at(AMP_CH_X[0], AMP_ROW_Y);
-    let c3 = at(AMP_CH_X[3], AMP_ROW_Y);
+    let c3 = at(AMP_CH_X[2], AMP_ROW_Y);
     p.text_in(Font::ArialBold, lf, "CHANNEL", Rect::new(c0.0, label_y, c3.0 - c0.0, lf * 2.0), 0.5, 0.5, PRINT);
 
     // bright
@@ -1407,6 +1426,194 @@ fn oriole_page(app: &mut App, p: &mut Painter, r: Rect) {
         if hot(app, Hit::Power) {
             ring(p, c, d * 0.95);
         }
+        app.hits.push((Rect::centered(c.0, c.1, d * 0.9, d * 0.9), Hit::Power));
+    }
+}
+
+// ------------------------------------------------------------------ MYNA
+
+// The MYNA: a two-channel 100 W lead head in the SLO-100 family (dsp::amp_myna). The faceplate is the concept render
+// (concepts/myna_F_2002.png) with its silver panel cleared and the MYNA logo kept; tools/cut_myna.py cuts it and the
+// controls, and prints these positions as fractions of myna_head.png.
+/// NORMAL GAIN VOLUME, OVERDRIVE GAIN VOLUME, BASS MIDDLE TREBLE PRESENCE DEPTH MASTER (`spec::myna` order): each
+/// channel's GAIN and VOLUME as far apart as the tone knobs, on one row, with the slot toggle centred between the
+/// pairs; the rest where they stand in the render.
+const M_KNOB_X: [f32; 10] = [0.0833, 0.1375, 0.2316, 0.2858, 0.3471, 0.4018, 0.4565, 0.5111, 0.5643, 0.6180];
+const M_KNOB_Y: [f32; 10] = [0.7827, 0.7827, 0.7827, 0.7827, 0.7849, 0.7836, 0.7836, 0.7836, 0.7849, 0.7849];
+/// A knob's sprite (with its soft contact shadow), as a fraction of the head's width; the knob itself (its hit area).
+const M_KNOB_TEX_D: f32 = 0.0484;
+const M_KNOB_D: f32 = 0.0383;
+/// The printed scale round each knob: eleven ticks, 0 to 10, from M_SCALE_R out, short and long (0, 5 and 10).
+const M_SCALE_R: f32 = 0.0202;
+const M_TICK: (f32, f32) = (0.0029, 0.0051);
+const M_KNOB_IMG: [&str; 10] = [
+    "myna_knob0.png", "myna_knob1.png", "myna_knob2.png", "myna_knob3.png", "myna_knob4.png",
+    "myna_knob5.png", "myna_knob6.png", "myna_knob7.png", "myna_knob8.png", "myna_knob9.png",
+];
+const M_KNOB_NAMES: [&str; 10] = ["GAIN", "VOLUME", "GAIN", "VOLUME", "BASS", "MIDDLE", "TREBLE", "PRESENCE", "DEPTH", "MASTER"];
+/// The NORMAL / OVERDRIVE slot toggle between the two channels' knobs, and its square sprite's width.
+const M_CHANNEL: (f32, f32) = (0.1845, 0.7827);
+const M_CHANNEL_D: f32 = 0.0263;
+/// The right section, left to right: the BRIGHT and CRUNCH toggles, the jewel lamp, the STANDBY and POWER toggles.
+const M_RIGHT_X: [f32; 5] = [0.6846, 0.7418, 0.7995, 0.8572, 0.9149];
+const M_ROW_Y: f32 = 0.7830;
+const M_TOGGLE_D: f32 = 0.0344;
+const M_LAMP_D: f32 = 0.0385;
+/// The names' row above the controls, and the NORMAL / OVERDRIVE headings' row under their knobs.
+const M_LABEL_Y: f32 = 0.7030;
+const M_GROUP_Y: f32 = 0.8693;
+/// The head's width relative to the Onyx head's.
+const M_WIDTH: f32 = 0.92;
+
+fn myna_page(app: &mut App, p: &mut Painter, r: Rect) {
+    const PRINT: Color = [16.0 / 255.0, 16.0 / 255.0, 18.0 / 255.0, 0.9];
+    let (mw0, mh0) = app.tex_size("myna_head.png");
+    let (cw0, ch0) = app.tex_size("amp_cab.png");
+    let hw = ((r.w - 100.0) / AMP_CAB_W).min(1400.0).max(600.0);
+    let mw = hw * M_WIDTH;
+    let head = Rect::new(r.x + (r.w - mw) / 2.0, r.y + 96.0, mw, mw * mh0 / mw0);
+    let cw = hw * AMP_CAB_W;
+    let cab = Rect::new(r.x + (r.w - cw) / 2.0, head.bottom() - head.h * 0.004, cw, cw * ch0 / cw0);
+    let at = |f: (f32, f32)| (head.x + head.w * f.0, head.y + head.h * f.1);
+
+    p.fill(r, SLATE);
+    p.text(Font::Semibold, 15.0, "AMPLIFIER", 30.0, r.y + 20.0, rgb(240, 242, 245));
+    p.text(Font::Regular, 9.0, "MYNA: a two-channel 100 W lead head in the SLO style — flip the slot toggle for NORMAL or OVERDRIVE, drag knobs (Shift = fine, double-click = reset)", 33.0, r.y + 52.0, rgba(205, 210, 220, 150));
+
+    let u = mw / 1.6;
+    let key = layout_key(r, 12);
+    let (head_t, cab_t) = (app.tex("myna_head.png"), app.tex("amp_cab.png"));
+    // the tubes glow while the power is on: they warm up and cool down over a moment (myna_head_off.png is the head
+    // with them cold, from tools/myna_tubes_off.py; the lit head fades in over it)
+    let on = app.audio.is_none() || app.audio_running();
+    let target = if on { 1.0 } else { 0.0 };
+    let now = std::time::Instant::now();
+    let dt = now.duration_since(app.tube_at).as_secs_f32().min(0.1);
+    app.tube_at = now;
+    app.tube_glow = if app.tube_glow < 0.0 {
+        target
+    } else {
+        // filaments take a little longer to come up than to fade
+        let tau = if on { 0.8 } else { 0.5 };
+        let g = app.tube_glow + (target - app.tube_glow) * (1.0 - (-dt / tau).exp());
+        if (g - target).abs() < 0.003 { target } else { g }
+    };
+    let glow = app.tube_glow;
+    p.shadow(
+        2,
+        key,
+        [
+            ShadowTerm { dx: u * 0.012, dy: u * 0.006, blur: u * 0.01, strength: 0.6 },
+            ShadowTerm { dx: u * 0.07, dy: u * 0.035, blur: u * 0.05, strength: 0.5 },
+            ShadowTerm { dx: u * 0.16, dy: u * 0.08, blur: u * 0.16, strength: 0.4 },
+        ],
+        |op| {
+            op.image(cab_t, cab);
+            op.image(head_t, head);
+        },
+        None,
+    );
+    p.image(cab_t, cab);
+    if glow < 1.0 {
+        p.image(app.tex("myna_head_off.png"), head);
+    }
+    if glow > 0.0 {
+        p.image_tinted(head_t, head, [glow; 4]);
+    }
+
+    // printing on the panel: black on the silver, names above the controls, the channel headings under their knobs
+    let lf = (mw / 155.0).clamp(6.0, 9.0);
+    let row = |p: &mut Painter, x: f32, w: f32, y: f32, s: &str, pt: f32| {
+        p.text_in(Font::ArialBold, pt, s, Rect::new(x - w / 2.0, y - pt, w, pt * 2.0), 0.5, 0.5, PRINT)
+    };
+    let label_y = head.y + head.h * M_LABEL_Y;
+    let label = |p: &mut Painter, x: f32, s: &str| row(p, x, 120.0, label_y, s, lf);
+    let group = |p: &mut Painter, a: usize, b: usize, s: &str| {
+        let (x0, x1) = (head.x + head.w * M_KNOB_X[a] - mw * 0.012, head.x + head.w * M_KNOB_X[b] + mw * 0.012);
+        let y = head.y + head.h * M_GROUP_Y;
+        let tw = s.len() as f32 * lf * 0.95 + lf * 1.6;
+        let mid = (x0 + x1) / 2.0;
+        p.line(x0, y, mid - tw / 2.0, y, 1.1, PRINT);
+        p.line(mid + tw / 2.0, y, x1, y, 1.1, PRINT);
+        row(p, mid, tw, y, s, lf);
+    };
+    group(p, 0, 1, "NORMAL");
+    group(p, 2, 3, "OVERDRIVE");
+
+    // the printed scales, under the knobs and their shadows
+    let tick_w = (mw * 0.0011).max(1.1);
+    for i in 0..10 {
+        let (sx, sy) = at((M_KNOB_X[i], M_KNOB_Y[i]));
+        let r0 = mw * M_SCALE_R;
+        for t in 0..11 {
+            let a = (-150.0 + 30.0 * t as f32).to_radians();
+            let len = mw * if t % 5 == 0 { M_TICK.1 } else { M_TICK.0 };
+            let (sn, cs) = (a.sin(), -a.cos());
+            p.line(sx + sn * r0, sy + cs * r0, sx + sn * (r0 + len), sy + cs * (r0 + len), tick_w, PRINT);
+        }
+    }
+
+    // the render's knobs stay put; the white pointer turns on each
+    let ring = |p: &mut Painter, c: (f32, f32), d: f32| p.ellipse_stroke(Rect::centered(c.0, c.1, d, d), 1.4, rgba(20, 20, 24, 150));
+    let kd = mw * M_KNOB_TEX_D;
+    for i in 0..10 {
+        let c = at((M_KNOB_X[i], M_KNOB_Y[i]));
+        p.image(app.tex(M_KNOB_IMG[i]), Rect::centered(c.0, c.1, kd, kd));
+        let k = Knob::Myna(i);
+        let v = app.params.knob(k).value();
+        p.image_rotated(app.tex("myna_pointer.png"), Rect::centered(c.0, c.1, kd, kd), (-150.0 + 300.0 * v).to_radians());
+        let hit = mw * M_KNOB_D;
+        if hot(app, Hit::Knob(k)) {
+            ring(p, c, hit * 1.08);
+        }
+        app.hits.push((Rect::centered(c.0, c.1, hit, hit).inflate(6.0, 6.0), Hit::Knob(k)));
+        label(p, c.0, M_KNOB_NAMES[i]);
+    }
+
+    // NORMAL / OVERDRIVE: the slot toggle, up for NORMAL
+    let od = app.params.channel.value() == spec::MYNA_OVERDRIVE;
+    let c = at(M_CHANNEL);
+    let d = mw * M_CHANNEL_D;
+    p.image(app.tex(if od { "myna_channel_down.png" } else { "myna_channel_up.png" }), Rect::centered(c.0, c.1, d, d));
+    // too narrow a gap for the names: short marks just above and below the slot
+    row(p, c.0, 40.0, c.1 - d * 0.5 - lf * 0.45, "NRM", lf * 0.7);
+    row(p, c.0, 40.0, c.1 + d * 0.5 + lf * 0.45, "OD", lf * 0.7);
+    let to = if od { spec::MYNA_NORMAL } else { spec::MYNA_OVERDRIVE } as u8;
+    if hot(app, Hit::Channel(to)) {
+        ring(p, c, d * 1.0);
+    }
+    app.hits.push((Rect::centered(c.0, c.1, d * 0.9, d), Hit::Channel(to)));
+
+    // the right section: BRIGHT, CRUNCH, the jewel, STANDBY (up = operate), POWER
+    let td = mw * M_TOGGLE_D;
+    let on = app.audio.is_none() || app.audio_running();
+    let toggles: [(&str, bool, Option<Hit>); 4] = [
+        // one BRIGHT toggle: it shows and flips the selected channel's
+        ("BRIGHT", if od { app.params.myna_od_bright.value() } else { app.params.myna_bright.value() }, Some(Hit::MynaSwitch(0))),
+        ("CRUNCH", app.params.myna_crunch.value(), Some(Hit::MynaSwitch(1))),
+        ("STANDBY", !app.params.standby.value(), Some(Hit::Standby)),
+        ("POWER", on, if app.audio.is_some() { Some(Hit::Power) } else { None }),
+    ];
+    for (j, (name, up, hit)) in toggles.into_iter().enumerate() {
+        let c = at((M_RIGHT_X[if j < 2 { j } else { j + 1 }], M_ROW_Y));
+        p.image(app.tex(if up { "myna_toggle_up.png" } else { "myna_toggle_down.png" }), Rect::centered(c.0, c.1, td, td));
+        label(p, c.0, name);
+        if let Some(h) = hit {
+            if hot(app, h) {
+                ring(p, c, td * 1.05);
+            }
+            app.hits.push((Rect::centered(c.0, c.1, td, td), h));
+        }
+    }
+
+    // the jewel: lit (with a glow) while audio runs
+    let c = at((M_RIGHT_X[2], M_ROW_Y));
+    let d = mw * M_LAMP_D;
+    if on {
+        p.glow(Rect::centered(c.0, c.1, d * 2.0, d * 2.0), rgba(255, 40, 30, 110), rgba(255, 40, 30, 0), 0.2);
+    }
+    p.image(app.tex(if on { "myna_lamp_on.png" } else { "myna_lamp_off.png" }), Rect::centered(c.0, c.1, d, d));
+    if app.audio.is_some() {
         app.hits.push((Rect::centered(c.0, c.1, d * 0.9, d * 0.9), Hit::Power));
     }
 }

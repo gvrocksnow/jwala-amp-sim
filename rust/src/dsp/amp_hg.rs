@@ -350,8 +350,22 @@ impl HiGain {
     /// tone stack expects.
     #[inline]
     pub fn process(&mut self, v: f64) -> f64 {
-        let mut v = self.stages[0].process(v);
-        v = self.bright.process(v);
+        let v = self.input(v);
+        self.rest(v)
+    }
+
+    /// The input stage alone (with the BRIGHT shelf after it), in volts at the jack -> volts at its plate. The MYNA's
+    /// NORMAL channel taps it here, as the two channels of the original share their first valve.
+    #[inline]
+    pub fn input(&mut self, v: f64) -> f64 {
+        let v = self.stages[0].process(v);
+        self.bright.process(v)
+    }
+
+    /// Everything after the input stage: the GAIN pot and the four stages behind it, from the input stage's plate
+    /// volts to the level the tone stack expects.
+    #[inline]
+    pub fn rest(&mut self, mut v: f64) -> f64 {
         for s in self.stages[1..].iter_mut() {
             v = s.process(v);
         }

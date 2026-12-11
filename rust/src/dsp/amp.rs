@@ -1,16 +1,17 @@
 //! Preamp + tone stack + power amp, all at 4x oversampling. Oversampled-slot pedals
 //! (drives/fuzz) run inside the same oversampled region so they don't alias either.
-//! Channel 3 (ACOUSTIC) swaps the tube stages for the acoustic-guitar simulator; channel 4
-//! (LEAD II) swaps the preamp stages for the circuit-level one in `amp_hg` and the power stage
-//! for the one in `power_amp`, with its own tone stack values, all at 8x. Channels 5 and 6 are the
+//! Channel 3 (ACOUSTIC) swaps the tube stages for the acoustic-guitar simulator. Channel 4 (LEAD II)
+//! is retired: it is read as MYNA OVERDRIVE, the same circuit (`spec::retire_lead_ii`). Channels 5 and 6 are the
 //! KESTREL K-800 head's HIGH and LOW inputs: its own circuit-level preamp (`amp_k800`), the
 //! JCM800 tone stack and its own power amp, also at 8x. Channels 7 and 8 are the ORIOLE head's
 //! CLEAN and DIRTY channels: its own two-channel preamp (`amp_oriole`), a spring tank at the base
-//! rate, and four EL34s at full or half power, at 8x.
+//! rate, and four EL34s at full or half power, at 8x. Channels 9 and 10 are the MYNA head's NORMAL and OVERDRIVE:
+//! LEAD II's preamp with a NORMAL channel built round it (`amp_myna`), LEAD II's tone stack and power amp, at 8x.
 
 use super::acoustic::AcousticSim;
-use super::amp_hg::{self, HiGain};
+use super::amp_hg;
 use super::amp_k800::K800;
+use super::amp_myna::{self, Myna};
 use super::amp_oriole::{self, Oriole, SpringTank};
 use super::filters::{Biquad, OnePole, ToneStack};
 use super::oversampler::{Doubler, Oversampler, FACTOR};
@@ -94,12 +95,7 @@ pub struct AmpEngine {
     last_ch: i32,
     last_bright: bool,
     acoustic: AcousticSim,
-    hg: HiGain,
-    pa: PowerAmp,
-    /// LEAD II's tone stack and power amp input high-pass, at its 8x rate.
-    hg_tone: ToneStack,
-    hg_hp: Biquad,
-    /// The 2x stage that takes LEAD II (or the K-800) from the 4x region up to 8x and back.
+    /// The 2x stage that takes the 8x heads from the 4x region up to 8x and back.
     x2: Doubler,
     /// The KESTREL K-800: preamp, tone stack, power amp input high-pass and power amp, at 8x.
     k800: K800,
@@ -122,15 +118,18 @@ pub struct AmpEngine {
     tank_prev: f64,
     tank_cur: f64,
     tank_sub: usize,
-    /// Smoothed: the selected channel's VOLUME times the ATTENUATOR, and the REVERB level.
+    /// The MYNA: preamp (LEAD II's, with its NORMAL channel), tone stack, power amp input high-pass and power amp, at 8x.
+    myna: Myna,
+    m_tone: ToneStack,
+    m_hp: Biquad,
+    m_pa: PowerAmp,
+    /// Smoothed: the selected channel's VOLUME times the ATTENUATOR (the MYNA's MASTER), and the REVERB level.
     s_vol: f64,
     s_att: f64,
     s_rev: f64,
 }
 
-/// The LEAD II channel (`spec::HIGAIN`).
-const HIGAIN: u8 = 4;
-/// Level out of LEAD II's tone stack into its power amp.
+/// Level out of the MYNA's (LEAD II's) tone stack into its power amp.
 const HG_TONE_MAKEUP: f64 = 3.2;
 /// The K-800's HIGH input (LOW is the next channel).
 const K800_HIGH: u8 = 5;
@@ -138,6 +137,8 @@ const K800_HIGH: u8 = 5;
 const K800_TONE_MAKEUP: f64 = 4.0;
 /// The ORIOLE's channels (CLEAN, then DIRTY).
 const ORIOLE_CLEAN: u8 = 7;
+/// The MYNA's channels (NORMAL, then OVERDRIVE).
+const MYNA_NORMAL: u8 = 9;
 /// Level out of the ORIOLE's dirty tone stack, and its clean channel, into the power amp.
 const ORIOLE_DIRTY_MAKEUP: f64 = 4.0;
 const ORIOLE_CLEAN_MAKEUP: f64 = 7.0;
@@ -161,8 +162,6 @@ impl AmpEngine {
         let fs_os = sample_rate * FACTOR as f64;
         let mut power_hp = Biquad::default();
         power_hp.high_pass(fs_os, 35.0, 0.7);
-        let mut hg_hp = Biquad::default();
-        hg_hp.high_pass(fs_os * 2.0, 35.0, 0.7);
         AmpEngine {
             fs_os,
             os: Oversampler::new(),
@@ -186,10 +185,6 @@ impl AmpEngine {
             last_ch: -1,
             last_bright: false,
             acoustic: AcousticSim::new(sample_rate, max_block),
-            hg: HiGain::new(fs_os * 2.0),
-            pa: PowerAmp::new(fs_os * 2.0),
-            hg_tone: ToneStack::with_parts(fs_os * 2.0, ToneStack::SLO),
-            hg_hp,
             x2: Doubler::new(),
             k800: K800::new(fs_os * 2.0),
             k_tone: ToneStack::with_parts(fs_os * 2.0, ToneStack::JCM800),
@@ -206,6 +201,10 @@ impl AmpEngine {
             tank_prev: 0.0,
             tank_cur: 0.0,
             tank_sub: 0,
+            myna: Myna::new(fs_os * 2.0),
+            m_tone: ToneStack::with_parts(fs_os * 2.0, ToneStack::SLO),
+            m_hp: hg_hp_k(fs_os * 2.0),
+            m_pa: PowerAmp::new(fs_os * 2.0),
             s_vol: 0.0,
             s_att: 0.0,
             s_rev: 0.0,
@@ -263,14 +262,31 @@ impl AmpEngine {
             self.acoustic.process(buf, p);
             return;
         }
-        let hg = p.channel == HIGAIN;
-        let orl = p.channel >= ORIOLE_CLEAN;
-        let k = p.channel >= K800_HIGH && !orl;
-        let ch = if orl { p.channel.min(ORIOLE_CLEAN + 1) } else if hg || k { p.channel.min(K800_HIGH + 1) } else { p.channel.min(2) };
+        // (LEAD II, channel 4, is retired into the MYNA: `AmpState::retire_lead_ii` has already moved it there)
+        let my = p.channel >= MYNA_NORMAL;
+        let orl = (ORIOLE_CLEAN..=ORIOLE_CLEAN + 1).contains(&p.channel);
+        let k = (K800_HIGH..=K800_HIGH + 1).contains(&p.channel);
+        let ch = if my {
+            p.channel.min(MYNA_NORMAL + 1)
+        } else if orl || k {
+            p.channel
+        } else {
+            p.channel.min(2)
+        };
+        // whether the last channel was another of this head's (switching between them, the amp keeps running)
+        let same_head = |first: u8| (first as i32..=first as i32 + 1).contains(&self.last_ch);
         if ch as i32 != self.last_ch || p.bright != self.last_bright {
-            if orl {
+            if my {
+                // NORMAL <-> OVERDRIVE is the head's own relay
+                if !same_head(MYNA_NORMAL) {
+                    self.myna.reset();
+                    self.m_pa.reset();
+                    self.m_hp.reset();
+                    self.x2 = Doubler::new();
+                }
+            } else if orl {
                 // CLEAN <-> DIRTY is the head's own relay: the amp keeps running
-                if self.last_ch < ORIOLE_CLEAN as i32 {
+                if !same_head(ORIOLE_CLEAN) {
                     self.oriole.reset();
                     self.o_pa.reset();
                     self.o_pa_half.reset();
@@ -281,17 +297,10 @@ impl AmpEngine {
                 }
             } else if k {
                 // HIGH <-> LOW is only a different jack: the amp keeps running
-                if self.last_ch < K800_HIGH as i32 {
+                if !same_head(K800_HIGH) {
                     self.k800.reset();
                     self.k_pa.reset();
                     self.k_hp.reset();
-                    self.x2 = Doubler::new();
-                }
-            } else if hg {
-                if self.last_ch != HIGAIN as i32 {
-                    self.hg.reset();
-                    self.pa.reset();
-                    self.hg_hp.reset();
                     self.x2 = Doubler::new();
                 }
             } else {
@@ -299,13 +308,6 @@ impl AmpEngine {
             }
             self.last_ch = ch as i32;
             self.last_bright = p.bright;
-        }
-        if hg {
-            // its GAIN knob is a pot inside the preamp, not a level in front of it
-            self.hg.set(p.gain as f64, p.bright, buf.len(), self.fs_os / FACTOR as f64);
-            // and its PRESENCE and DEPTH sit in the power amp's feedback loop
-            self.pa.set(p.presence as f64, p.depth as f64);
-            self.hg_tone.set(p.treble as f64, p.middle as f64, p.bass as f64);
         }
         if k {
             self.k800.set(p.gain as f64, ch == K800_HIGH + 1, p.bright, buf.len(), self.fs_os / FACTOR as f64);
@@ -349,6 +351,23 @@ impl AmpEngine {
             let r = q(o::REVERB);
             t_rev = ORIOLE_REVERB * r.powf(1.6);
         }
+        let overdrive = ch == MYNA_NORMAL + 1;
+        if my {
+            use crate::spec::myna as m;
+            let q = |i: usize| p.myna[i] as f64;
+            self.myna.set(
+                &amp_myna::Knobs { normal_gain: q(m::NORMAL_GAIN), overdrive_gain: q(m::OVERDRIVE_GAIN), bright: p.myna_bright, crunch: p.myna_crunch, od_bright: p.myna_od_bright },
+                buf.len(),
+                self.fs_os / FACTOR as f64,
+            );
+            self.m_pa.set(q(m::PRESENCE), q(m::DEPTH));
+            self.m_tone.set(q(m::TREBLE), q(m::MIDDLE), q(m::BASS));
+            // each channel's VOLUME is its master, with LEAD II's MASTER taper; MASTER sets both, 0 dB at 7.5
+            let v = q(if overdrive { m::OVERDRIVE_VOLUME } else { m::NORMAL_VOLUME });
+            t_vol = db(-16.0 + 26.0 * v) * (v * 8.0).min(1.0);
+            let a = q(m::MASTER);
+            t_att = db(30.0 * (a - 0.75)) * (a * 8.0).min(1.0);
+        }
         self.tone.set(p.treble as f64, p.middle as f64, p.bass as f64);
         if p.presence as f64 != self.last_pres || p.depth as f64 != self.last_res {
             self.last_pres = p.presence as f64;
@@ -364,8 +383,9 @@ impl AmpEngine {
             _ => 34.0 * g,
         };
         // DI level (~0.1-0.3 peak) -> grid volts scale; LEAD II takes real volts at its input jack
-        let t_gain = if hg || k || orl { amp_hg::INPUT_VOLTS } else { db(gain_db) * 4.0 };
-        let t_master = db(-16.0 + 26.0 * p.master as f64); // power amp drive
+        let t_gain = if k || orl || my { amp_hg::INPUT_VOLTS } else { db(gain_db) * 4.0 };
+        // power amp drive; the MYNA's is its channel VOLUME times its MASTER, ramped as one (as LEAD II's MASTER was)
+        let t_master = if my { t_vol * t_att } else { db(-16.0 + 26.0 * p.master as f64) };
         let ch_makeup = if ch == 0 { 1.6 } else { 1.0 };
         const TONE_MAKEUP: f64 = 3.2;
 
@@ -386,6 +406,18 @@ impl AmpEngine {
                     v = e.run(v, *on);
                 }
                 v *= self.s_gain;
+                if my {
+                    let mut pair = self.x2.up(v);
+                    let crunch = p.myna_crunch;
+                    for w in pair.iter_mut() {
+                        // the preamp's rail droops a little with the power amp's supply, as LEAD II's
+                        let t = self.myna.process(*w, overdrive, crunch) * self.m_pa.rail();
+                        let t = self.m_tone.process(t) * HG_TONE_MAKEUP;
+                        *w = self.m_pa.process(self.m_hp.process(t) * self.s_master);
+                    }
+                    *o = self.x2.down(pair[0], pair[1]) * self.k_operate;
+                    continue;
+                }
                 if orl {
                     let mut pair = self.x2.up(v);
                     for w in pair.iter_mut() {
@@ -412,18 +444,7 @@ impl AmpEngine {
                     *o = self.x2.down(pair[0], pair[1]) * self.k_operate;
                     continue;
                 }
-                if hg {
-                    // the whole amp at twice the rate of the region around it
-                    let mut pair = self.x2.up(v);
-                    for w in pair.iter_mut() {
-                        // the preamp's rail droops a little with the power amp's supply
-                        let t = self.hg.process(*w) * self.pa.rail();
-                        let t = self.hg_tone.process(t) * HG_TONE_MAKEUP;
-                        *w = self.pa.process(self.hg_hp.process(t) * self.s_master);
-                    }
-                    *o = self.x2.down(pair[0], pair[1]);
-                    continue;
-                } else {
+                {
                     let mut first = 0.0;
                     for st in 0..self.stage_count {
                         v = self.stages[st].process(v);

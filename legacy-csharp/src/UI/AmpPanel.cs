@@ -22,11 +22,11 @@ sealed class AmpPanel : WidgetSurface
     // cut by tools/cut_amp.py, is plain: every control is drawn live, so they can sit anywhere along the row).
     static readonly float[] KnobX = { 0.2850f, 0.3650f, 0.4450f, 0.5250f, 0.6050f, 0.6850f, 0.7650f };
     const float RowY = 0.4131f, KnobD = 0.056f, LedD = 0.019f;
-    /// <summary>CLEAN, CRUNCH, LEAD, LEAD II on the left; BRIGHT and POWER on the right. (The ACOUSTIC channel has its
-    /// own head, the WREN.)</summary>
-    static readonly float[] ChX = { 0.060f, 0.1150f, 0.1700f, 0.2250f };
-    /// <summary>The channel behind each of those LEDs: LEAD II sits beside LEAD, though it is numbered last.</summary>
-    static readonly int[] ChOrder = { 0, 1, 2, 4 };
+    /// <summary>CLEAN, CRUNCH, LEAD on the left; BRIGHT and POWER on the right. (The ACOUSTIC channel has its own head,
+    /// the WREN; LEAD II is retired into the MYNA, whose OVERDRIVE channel is the same circuit.)</summary>
+    static readonly float[] ChX = { 0.070f, 0.1475f, 0.2250f };
+    /// <summary>The channel behind each of those LEDs.</summary>
+    static readonly int[] ChOrder = { 0, 1, 2 };
     const float BrightX = 0.855f, PowerX = 0.920f;
     /// <summary>Cabinet width relative to the head in the stack render.</summary>
     const float CabW = 1.15f;
@@ -114,9 +114,38 @@ sealed class AmpPanel : WidgetSurface
     static readonly Color OPrint = Color.FromArgb(230, 18, 14, 10);
     Channel orioleChannel = Channel.OrioleDirty;
 
-    const int HeadOnyx = 0, HeadK800 = 1, HeadWren = 2, HeadOriole = 3;
+    // ---- MYNA (a port of the Rust amp page's myna_page): a two-channel 100 W lead head in the SLO style. The
+    // faceplate is the concept render (concepts/myna_F_2002.png) with its silver panel cleared and the logo kept;
+    // tools/cut_myna.py cuts it and the controls and prints these positions as fractions of myna_head.png.
+    /// <summary>NORMAL GAIN VOLUME, OVERDRIVE GAIN VOLUME, BASS MIDDLE TREBLE PRESENCE DEPTH MASTER (MynaKnob order).</summary>
+    static readonly float[] MKnobX = { 0.0833f, 0.1375f, 0.2316f, 0.2858f, 0.3471f, 0.4018f, 0.4565f, 0.5111f, 0.5643f, 0.6180f };
+    static readonly float[] MKnobY = { 0.7827f, 0.7827f, 0.7827f, 0.7827f, 0.7849f, 0.7836f, 0.7836f, 0.7836f, 0.7849f, 0.7849f };
+    /// <summary>A knob's sprite (with its soft contact shadow) and the knob itself (its hit area), fractions of the
+    /// head's width; the printed scale's inner radius and its short and long ticks.</summary>
+    const float MKnobTexD = 0.0484f, MKnobD = 0.0383f, MScaleR = 0.0202f, MTickShort = 0.0029f, MTickLong = 0.0051f;
+    static readonly string[] MKnobNames = { "GAIN", "VOLUME", "GAIN", "VOLUME", "BASS", "MIDDLE", "TREBLE", "PRESENCE", "DEPTH", "MASTER" };
+    /// <summary>The NORMAL / OVERDRIVE slot toggle and its sprite's width.</summary>
+    static readonly PointF MChannel = new(0.1845f, 0.7827f);
+    const float MChannelD = 0.0263f;
+    /// <summary>The right section, left to right: BRIGHT, CRUNCH, the jewel lamp, STANDBY, POWER.</summary>
+    static readonly float[] MRightX = { 0.6846f, 0.7418f, 0.7995f, 0.8572f, 0.9149f };
+    const float MRowY = 0.7830f, MToggleD = 0.0344f, MLampD = 0.0385f;
+    /// <summary>The names' row above the controls, the channel headings' row under their knobs; the head's width
+    /// relative to the Onyx head's.</summary>
+    const float MLabelY = 0.7030f, MGroupY = 0.8693f, MWidth = 0.92f;
+    static readonly Color MPrint = Color.FromArgb(230, 16, 16, 18);
+    Channel mynaChannel = Channel.MynaOverdrive;
+    /// <summary>The tube window with its chrome frame, in myna_head.png pixels (tools/myna_tubes_off.py's FRAME): myna_head_off.png has the
+    /// tubes cold there, and the lit head fades in over it with the power.</summary>
+    static readonly Rectangle MTubes = new(56, 100, 1552 - 56, 430 - 100);
+    /// <summary>How brightly the tubes glow (0 cold, 1 lit; -1 before the first tick), and the tube window on screen.</summary>
+    double tubeGlow = -1;
+    readonly System.Diagnostics.Stopwatch tubeClock = System.Diagnostics.Stopwatch.StartNew();
+    RectangleF tubeRect;
+
+    const int HeadOnyx = 0, HeadK800 = 1, HeadWren = 2, HeadOriole = 3, HeadMyna = 4;
     /// <summary>The head that plays the current channel.</summary>
-    int CurHead => Channels.IsOriole(m.Amp.Channel) ? HeadOriole : Channels.IsK800(m.Amp.Channel) ? HeadK800 : m.Amp.Channel == Channel.Acoustic ? HeadWren : HeadOnyx;
+    int CurHead => Channels.IsMyna(m.Amp.Channel) ? HeadMyna : Channels.IsOriole(m.Amp.Channel) ? HeadOriole : Channels.IsK800(m.Amp.Channel) ? HeadK800 : m.Amp.Channel == Channel.Acoustic ? HeadWren : HeadOnyx;
     bool K800 => CurHead == HeadK800;
 
     public AmpPanel(RigModel m) { this.m = m; BackColor = Slate; }
@@ -133,10 +162,11 @@ sealed class AmpPanel : WidgetSurface
     /// <summary>The heads offered by the HEAD dropdown: (name, blurb, faceplate image).</summary>
     static readonly (string Name, string Blurb, string Img)[] Heads =
     {
-        ("ONYX", "Four tube channels", "amp_head.png"),
+        ("ONYX", "Three tube channels", "amp_head.png"),
         ("KESTREL K-800", "100 W master-volume lead", "kestrel_head.png"),
         ("WREN", "Acoustic guitar simulator", "wren_head.png"),
         ("ORIOLE-100", "Two-channel 100 W with spring reverb", "oriole_head.png"),
+        ("MYNA", "Two-channel 100 W lead, SLO style", "myna_head.png"),
     };
     /// <summary>The HEAD dropdown is open.</summary>
     bool headMenu;
@@ -186,6 +216,21 @@ sealed class AmpPanel : WidgetSurface
             g.DrawImage(Assets.Image("oriole_lamp_on.png"), Centered(oat(OLamp), h.Width * OLampD, h.Width * OLampD));
             g.DrawImage(Assets.Image("oriole_power.png"), Centered(oat(OSlot), h.Width * OSlotD, h.Width * OSlotD));
             g.DrawImage(Assets.Image("oriole_standby.png"), Centered(oat(OBat), h.Width * OBatD, h.Width * OBatD));
+            return;
+        }
+        if (img == "myna_head.png")
+        {
+            // the MYNA's panel is cleared too: its knobs, toggles and lamp
+            PointF mat(float fx, float fy) => new(h.X + h.Width * fx, h.Y + h.Height * fy);
+            float md = h.Width * MKnobTexD;
+            for (int i = 0; i < MKnobX.Length; i++) g.DrawImage(Assets.Image($"myna_knob{i}.png"), Centered(mat(MKnobX[i], MKnobY[i]), md, md));
+            g.DrawImage(Assets.Image("myna_channel_down.png"), Centered(mat(MChannel.X, MChannel.Y), h.Width * MChannelD, h.Width * MChannelD));
+            for (int j = 0; j < MRightX.Length; j++)
+            {
+                string im2 = j == 2 ? "myna_lamp_on.png" : j >= 3 ? "myna_toggle_up.png" : "myna_toggle_down.png";
+                float d2 = h.Width * (j == 2 ? MLampD : MToggleD);
+                g.DrawImage(Assets.Image(im2), Centered(mat(MRightX[j], MRowY), d2, d2));
+            }
             return;
         }
         if (img != "amp_head.png") return;
@@ -287,7 +332,8 @@ sealed class AmpPanel : WidgetSurface
         if (cur == HeadK800) k800Channel = m.Amp.Channel;
         else if (cur == HeadOnyx) onyxChannel = m.Amp.Channel;
         else if (cur == HeadOriole) orioleChannel = m.Amp.Channel;
-        m.Amp.Channel = to switch { HeadK800 => k800Channel, HeadWren => Channel.Acoustic, HeadOriole => orioleChannel, _ => onyxChannel };
+        else if (cur == HeadMyna) mynaChannel = m.Amp.Channel;
+        m.Amp.Channel = to switch { HeadK800 => k800Channel, HeadWren => Channel.Acoustic, HeadOriole => orioleChannel, HeadMyna => mynaChannel, _ => onyxChannel };
         Relayout();
     }
 
@@ -684,6 +730,203 @@ sealed class AmpPanel : WidgetSurface
         Text("FULL", small, bc.X + bd * 0.55f, bc.Y + bd * 0.5f + lf * 0.8f, 40);
     }
 
+    void ArrangeMyna(Rectangle r)
+    {
+        var headImg = Assets.Image("myna_head.png");
+        var cabImg = Assets.Image("amp_cab.png");
+        float hw = Math.Max(600, Math.Min(1400, (r.Width - 100) / CabW));
+        float mw = hw * MWidth;
+        head = new RectangleF(r.X + (r.Width - mw) / 2, r.Y + 96, mw, mw * headImg.Height / headImg.Width);
+        float cw = hw * CabW;
+        cab = new RectangleF(r.X + (r.Width - cw) / 2, head.Bottom - head.Height * 0.004f, cw, cw * cabImg.Height / cabImg.Width);
+        void Ring(Graphics g, PointF c, float d)
+        {
+            using var pen = new Pen(Color.FromArgb(150, 20, 20, 24), 1.4f);
+            g.DrawEllipse(pen, Centered(c, d, d));
+        }
+
+        // the tubes: lit while the power is on, warming up and cooling down over a moment (see Tick)
+        {
+            var hi = Assets.Image("myna_head.png");
+            float sx = head.Width / hi.Width, sy = head.Height / hi.Height;
+            tubeRect = new RectangleF(head.X + MTubes.X * sx, head.Y + MTubes.Y * sy, MTubes.Width * sx, MTubes.Height * sy);
+            if (tubeGlow < 0) tubeGlow = PowerOn() ? 1 : 0;
+            W.Add(new CustomWidget
+            {
+                Bounds = tubeRect, Hit = RectangleF.Empty,
+                OnPaint = (g, b, _, _) =>
+                {
+                    if (tubeGlow >= 1) return; // the page's own head is lit
+                    g.DrawImage(Assets.Image("myna_head_off.png"), b, MTubes, GraphicsUnit.Pixel);
+                    if (tubeGlow <= 0) return;
+                    using var ia = new System.Drawing.Imaging.ImageAttributes();
+                    ia.SetColorMatrix(new System.Drawing.Imaging.ColorMatrix { Matrix33 = (float)tubeGlow });
+                    var lit = Assets.Image("myna_head.png");
+                    g.DrawImage(lit, Rectangle.Round(b), MTubes.X, MTubes.Y, MTubes.Width, MTubes.Height, GraphicsUnit.Pixel, ia);
+                },
+            });
+        }
+
+        // the render's knobs stay put; the white pointer turns on each
+        var knobs = m.Amp.Myna;
+        var pointer = Assets.Image("myna_pointer.png");
+        for (int i = 0; i < knobs.Length; i++)
+        {
+            float d = mw * MKnobD;
+            W.Add(new KnobWidget(knobs[i], Assets.Image($"myna_knob{i}.png"))
+            {
+                Bounds = Centered(At(MKnobX[i], MKnobY[i]), d, d), ImgScale = MKnobTexD / MKnobD,
+                Face = pointer, FaceScale = MKnobTexD / MKnobD, ShadowBaked = true,
+            });
+        }
+
+        // NORMAL / OVERDRIVE: the slot toggle, up for NORMAL
+        {
+            var c = At(MChannel.X, MChannel.Y);
+            float d = mw * MChannelD;
+            W.Add(new CustomWidget
+            {
+                Bounds = Centered(c, d * 1.2f, d * 1.2f), Hit = Centered(c, d * 0.9f, d),
+                OnPaint = (g, b, hot, _) =>
+                {
+                    g.DrawImage(Assets.Image(m.Amp.Channel == Channel.MynaOverdrive ? "myna_channel_down.png" : "myna_channel_up.png"), Centered(c, d, d));
+                    if (hot) Ring(g, c, d);
+                },
+                // the header shows the channel: repaint the page, not just this toggle
+                OnDown = (_, s) => { m.Amp.Channel = m.Amp.Channel == Channel.MynaOverdrive ? Channel.MynaNormal : Channel.MynaOverdrive; s.Invalidate(); },
+            });
+        }
+
+        // BRIGHT, CRUNCH, STANDBY (up = operate), POWER
+        float td = mw * MToggleD;
+        void Toggle(int slot, Func<bool> up, Action<WidgetSurface> click)
+        {
+            var c = At(MRightX[slot], MRowY);
+            W.Add(new CustomWidget
+            {
+                Bounds = Centered(c, td * 1.2f, td * 1.2f), Hit = Centered(c, td, td),
+                OnPaint = (g, b, hot, _) =>
+                {
+                    g.DrawImage(Assets.Image(up() ? "myna_toggle_up.png" : "myna_toggle_down.png"), Centered(c, td, td));
+                    if (hot) Ring(g, c, td * 1.05f);
+                },
+                OnDown = (_, s) => click(s),
+            });
+        }
+        // one BRIGHT toggle: it shows and flips the selected channel's
+        Toggle(0, () => m.Amp.Channel == Channel.MynaOverdrive ? m.Amp.MynaOdBright : m.Amp.MynaBright, s =>
+        {
+            if (m.Amp.Channel == Channel.MynaOverdrive) m.Amp.MynaOdBright = !m.Amp.MynaOdBright; else m.Amp.MynaBright = !m.Amp.MynaBright;
+            s.Invalidate();
+        });
+        Toggle(1, () => m.Amp.MynaCrunch, s => { m.Amp.MynaCrunch = !m.Amp.MynaCrunch; s.Invalidate(); });
+        Toggle(3, () => !m.Amp.Standby, s => { m.Amp.Standby = !m.Amp.Standby; s.Invalidate(); });
+        Toggle(4, PowerOn, _ => PowerClicked?.Invoke());
+
+        // the jewel: lit (with a glow) while audio runs
+        {
+            var c = At(MRightX[2], MRowY);
+            float d = mw * MLampD;
+            power = Centered(c, d * 2f, d * 2f);
+            W.Add(new CustomWidget
+            {
+                Bounds = power, Hit = Centered(c, d * 0.9f, d * 0.9f),
+                OnPaint = (g, b, hot, _) =>
+                {
+                    bool on = PowerOn();
+                    if (on)
+                    {
+                        using var gp = new GraphicsPath();
+                        gp.AddEllipse(b);
+                        using var pb = new PathGradientBrush(gp) { CenterColor = Color.FromArgb(110, 255, 40, 30), SurroundColors = new[] { Color.FromArgb(0, 255, 40, 30) }, FocusScales = new PointF(0.2f, 0.2f) };
+                        g.FillEllipse(pb, b);
+                    }
+                    g.DrawImage(Assets.Image(on ? "myna_lamp_on.png" : "myna_lamp_off.png"), Centered(c, d, d));
+                    if (hot) Ring(g, c, d * 0.95f);
+                },
+                OnDown = (_, _) => PowerClicked?.Invoke(),
+            });
+        }
+    }
+
+    /// <summary>The MYNA's tubes follow the power: the filaments take a little longer to come up than to fade.</summary>
+    public override void Tick()
+    {
+        double dt = Math.Min(tubeClock.Elapsed.TotalSeconds, 0.1);
+        tubeClock.Restart();
+        if (CurHead != HeadMyna || tubeGlow < 0) return;
+        bool on = PowerOn();
+        double target = on ? 1 : 0;
+        if (tubeGlow == target) return;
+        double g = tubeGlow + (target - tubeGlow) * (1 - Math.Exp(-dt / (on ? 0.8 : 0.5)));
+        tubeGlow = Math.Abs(g - target) < 0.003 ? target : g;
+        InvalidateArea(tubeRect);
+    }
+
+    void PaintMynaStatic(Graphics g)
+    {
+        var r = View;
+        using (var bg = new SolidBrush(Slate)) g.FillRectangle(bg, r);
+        using (var tf = Fonts.Get("Segoe UI Semibold", 15f))
+        using (var tb = new SolidBrush(Color.FromArgb(240, 242, 245)))
+            g.DrawString("AMPLIFIER", tf, tb, 30, 20, Gfx.Typo);
+        using (var sf = Fonts.Get("Segoe UI", 9f))
+        using (var sbr = new SolidBrush(Color.FromArgb(150, 205, 210, 220)))
+            g.DrawString("MYNA: a two-channel 100 W lead head in the SLO style — flip the slot toggle for NORMAL or OVERDRIVE, drag knobs (Shift = fine, double-click = reset)", sf, sbr, 33, 52, Gfx.Typo);
+        HeadLabel(g, r);
+        var headImg = Assets.Image("myna_head.png");
+        var cabImg = Assets.Image("amp_cab.png");
+        float u = head.Width / 1.6f;
+        SoftShadows.Cast(g, r.Size, og => { og.DrawImage(cabImg, cab); og.DrawImage(headImg, head); }, null, new[]
+        {
+            new SoftShadows.Term(u * 0.012f, u * 0.006f, u * 0.01f, 0.6f),
+            new SoftShadows.Term(u * 0.07f, u * 0.035f, u * 0.05f, 0.5f),
+            new SoftShadows.Term(u * 0.16f, u * 0.08f, u * 0.16f, 0.4f),
+        });
+        g.DrawImage(cabImg, cab);
+        g.DrawImage(headImg, head);
+
+        // printing on the panel: black on the silver, names above the controls, the channel headings under their knobs
+        float lf = Math.Clamp(head.Width / 155f, 6f, 9f);
+        using var font = Fonts.Get("Arial", lf, FontStyle.Bold);
+        using var tiny = Fonts.Get("Arial", lf * 0.7f, FontStyle.Bold);
+        using var ink = new SolidBrush(MPrint);
+        using var rule = new Pen(MPrint, 1.1f);
+        using (var tick = new Pen(MPrint, Math.Max(head.Width * 0.0011f, 1.1f)))
+            for (int i = 0; i < MKnobX.Length; i++)
+            {
+                var sc0 = At(MKnobX[i], MKnobY[i]);
+                float r0 = head.Width * MScaleR;
+                for (int t = 0; t < 11; t++)
+                {
+                    double a = (-150 + 30 * t) * Math.PI / 180;
+                    float len = head.Width * (t % 5 == 0 ? MTickLong : MTickShort);
+                    float sn = (float)Math.Sin(a), cs = -(float)Math.Cos(a);
+                    g.DrawLine(tick, sc0.X + sn * r0, sc0.Y + cs * r0, sc0.X + sn * (r0 + len), sc0.Y + cs * (r0 + len));
+                }
+            }
+        float labelY = head.Y + head.Height * MLabelY;
+        void Text(string s, Font f, float x, float cy, float w = 120) => g.DrawString(s, f, ink, new RectangleF(x - w / 2, cy - f.Size, w, f.Size * 2), Gfx.CenterNoWrap);
+        for (int i = 0; i < MKnobX.Length; i++) Text(MKnobNames[i], font, At(MKnobX[i], 0).X, labelY);
+        void Group(int a, int b, string s)
+        {
+            float x0 = At(MKnobX[a], 0).X - head.Width * 0.012f, x1 = At(MKnobX[b], 0).X + head.Width * 0.012f, y = head.Y + head.Height * MGroupY;
+            float tw = s.Length * lf * 0.95f + lf * 1.6f, mid = (x0 + x1) / 2;
+            g.DrawLine(rule, x0, y, mid - tw / 2, y);
+            g.DrawLine(rule, mid + tw / 2, y, x1, y);
+            Text(s, font, mid, y, tw);
+        }
+        Group(0, 1, "NORMAL");
+        Group(2, 3, "OVERDRIVE");
+        // too narrow a gap for the names: short marks just above and below the slot
+        var cc = At(MChannel.X, MChannel.Y);
+        float cd = head.Width * MChannelD;
+        Text("NRM", tiny, cc.X, cc.Y - cd * 0.5f - lf * 0.45f, 40);
+        Text("OD", tiny, cc.X, cc.Y + cd * 0.5f + lf * 0.45f, 40);
+        string[] right = { "BRIGHT", "CRUNCH", "", "STANDBY", "POWER" };
+        for (int j = 0; j < right.Length; j++) if (right[j] != "") Text(right[j], font, At(MRightX[j], 0).X, labelY);
+    }
+
     /// <summary>"HEAD" beside the head dropdown.</summary>
     static void HeadLabel(Graphics g, Rectangle r)
     {
@@ -729,6 +972,7 @@ sealed class AmpPanel : WidgetSurface
             case HeadK800: ArrangeKestrel(r); break;
             case HeadWren: ArrangeWren(r); break;
             case HeadOriole: ArrangeOriole(r); break;
+            case HeadMyna: ArrangeMyna(r); break;
             default: ArrangeOnyx(r); break;
         }
         ArrangeHeadSelect(r);
@@ -773,10 +1017,6 @@ sealed class AmpPanel : WidgetSurface
                     // crunch is amber: warm the red lamp's core
                     if (on && ch == 1)
                         using (var core = new SolidBrush(Color.FromArgb(210, 255, 190, 70)))
-                            g.FillEllipse(core, Centered(c, ld * 0.55f, ld * 0.55f));
-                    // lead II is magenta: push the red lamp's core towards violet
-                    if (on && ch == 4)
-                        using (var core = new SolidBrush(Color.FromArgb(210, 255, 130, 220)))
                             g.FillEllipse(core, Centered(c, ld * 0.55f, ld * 0.55f));
                 },
                 OnDown = (_, _) => { m.Amp.Channel = (Channel)ch; Relayout(); },
@@ -827,6 +1067,7 @@ sealed class AmpPanel : WidgetSurface
         if (K800) { PaintKestrelStatic(g); return; }
         if (CurHead == HeadWren) { PaintWrenStatic(g); return; }
         if (CurHead == HeadOriole) { PaintOrioleStatic(g); return; }
+        if (CurHead == HeadMyna) { PaintMynaStatic(g); return; }
         var r = View;
         using (var bg = new SolidBrush(Slate)) g.FillRectangle(bg, r);
         using (var tf = Fonts.Get("Segoe UI Semibold", 15f))
@@ -834,7 +1075,7 @@ sealed class AmpPanel : WidgetSurface
             g.DrawString("AMPLIFIER", tf, tb, 30, 20, Gfx.Typo);
         using (var sf = Fonts.Get("Segoe UI", 9f))
         using (var sb = new SolidBrush(Color.FromArgb(150, 205, 210, 220)))
-            g.DrawString("ONYX: four tube channels — click a channel LED to switch, drag knobs (Shift = fine, double-click = reset)", sf, sb, 33, 52, Gfx.Typo);
+            g.DrawString("ONYX: three tube channels — click a channel LED to switch, drag knobs (Shift = fine, double-click = reset)", sf, sb, 33, 52, Gfx.Typo);
         HeadLabel(g, r);
 
         // soft shadows like the pedal pages: the stack on the slate, then the knobs and LEDs on the faceplate
@@ -878,7 +1119,7 @@ sealed class AmpPanel : WidgetSurface
             var c = At(ChX[i], RowY);
             g.DrawString(Jwala.Dsp.Channels.Names[ChOrder[i]], small, ink, new RectangleF(c.X - 40, c.Y + ld * 0.8f, 80, lf * 2), Gfx.CenterNoWrap);
         }
-        float c0 = At(ChX[0], RowY).X, c3 = At(ChX[3], RowY).X;
+        float c0 = At(ChX[0], RowY).X, c3 = At(ChX[^1], RowY).X;
         g.DrawString("CHANNEL", font, ink, new RectangleF(c0, labelY, c3 - c0, lf * 2), Gfx.CenterNoWrap);
         foreach (var (fx, name) in new[] { (BrightX, "BRIGHT"), (PowerX, "POWER") })
         {

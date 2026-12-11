@@ -39,6 +39,7 @@ static class Program
         else if (page == "headmenu") f.ShowHeadMenuForScreenshot();
         else if (page == "wren") f.ShowWrenForScreenshot();
         else if (page == "oriole") f.ShowOrioleForScreenshot();
+        else if (page == "myna") f.ShowMynaForScreenshot();
         else if (page != null) f.ShowPage(page);
         Application.DoEvents();
         using var bmp = new System.Drawing.Bitmap(f.Width, f.Height);
@@ -105,7 +106,7 @@ static class Program
         var m = new RigModel();
         if (args.Length > 3)
         {
-            var preset = FactoryPresets.All.FirstOrDefault(p => p.Name.Equals(args[3], StringComparison.OrdinalIgnoreCase));
+            var preset = FactoryPresets.All.FirstOrDefault(p => p.Name.Equals(FactoryPresets.CurrentName(args[3]), StringComparison.OrdinalIgnoreCase));
             if (preset.Name == null) { Console.WriteLine("unknown preset " + args[3]); return 1; }
             m.Load(preset.State);
             var st = m.Save();

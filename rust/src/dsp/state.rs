@@ -13,19 +13,42 @@ pub struct AmpState {
     pub presence: f32,
     pub depth: f32,
     pub master: f32,
-    /// 0 clean, 1 crunch, 2 lead, 3 acoustic, 4 lead II; 5 and 6 the KESTREL K-800's HIGH and LOW
-    /// inputs; 7 and 8 the ORIOLE's CLEAN and DIRTY channels.
+    /// 0 clean, 1 crunch, 2 lead, 3 acoustic, 4 lead II (retired: read as MYNA OVERDRIVE, see `spec::retire_lead_ii`); 5 and 6 the KESTREL K-800's HIGH and LOW
+    /// inputs; 7 and 8 the ORIOLE's CLEAN and DIRTY channels; 9 and 10 the MYNA's NORMAL and OVERDRIVE.
     pub channel: u8,
     pub bright: bool,
     /// Acoustic-channel switches (see `dsp::acoustic`).
     pub decay: bool,
     pub attack: bool,
     pub dynamic: bool,
-    /// The K-800's and the ORIOLE's STANDBY switch: the head is muted while it is on.
+    /// The K-800's, the ORIOLE's and the MYNA's STANDBY switch: the head is muted while it is on.
     pub standby: bool,
     /// The ORIOLE's own knobs (`spec::ORIOLE_KNOBS`) and its FULL / HALF power switch.
     pub oriole: [f32; 10],
     pub half_power: bool,
+    /// The MYNA's own knobs (`spec::MYNA_KNOBS`), its NORMAL channel's BRIGHT and CRUNCH switches and its OVERDRIVE
+    /// channel's BRIGHT (the panel's one BRIGHT toggle acts on the selected channel).
+    pub myna: [f32; 10],
+    pub myna_bright: bool,
+    pub myna_crunch: bool,
+    pub myna_od_bright: bool,
+}
+
+impl AmpState {
+    /// `spec::retire_lead_ii` on a live state (a host automating the old channel 4).
+    pub fn retire_lead_ii(&mut self) {
+        if self.channel as i32 != spec::HIGAIN {
+            return;
+        }
+        use spec::myna as m;
+        let a = [self.gain, self.bass, self.middle, self.treble, self.presence, self.depth, self.master];
+        for (v, i) in a.into_iter().zip([m::OVERDRIVE_GAIN, m::BASS, m::MIDDLE, m::TREBLE, m::PRESENCE, m::DEPTH, m::OVERDRIVE_VOLUME]) {
+            self.myna[i] = v;
+        }
+        self.myna[m::MASTER] = 0.75;
+        self.myna_od_bright = self.bright;
+        self.channel = spec::MYNA_OVERDRIVE as u8;
+    }
 }
 
 #[derive(Clone, Copy, Default)]
@@ -93,7 +116,12 @@ impl RigState {
             standby: get("amp.STANDBY", 0.0) > 0.5,
             oriole: std::array::from_fn(|i| get(&format!("oriole.{}", spec::ORIOLE_KNOBS[i].name), spec::ORIOLE_KNOBS[i].default)),
             half_power: get("oriole.HALF", 0.0) > 0.5,
+            myna: std::array::from_fn(|i| get(&format!("myna.{}", spec::MYNA_KNOBS[i].name), spec::MYNA_KNOBS[i].default)),
+            myna_bright: get("myna.BRIGHT", 0.0) > 0.5,
+            myna_crunch: get("myna.CRUNCH", 0.0) > 0.5,
+            myna_od_bright: get("myna.OD BRIGHT", 0.0) > 0.5,
         };
+        s.amp.retire_lead_ii();
         let c: Vec<f32> = spec::CAB_KNOBS.iter().map(|p| get(&format!("cab.{}", p.name), p.default)).collect();
         s.cab = CabState {
             enabled: get("cab.ON", 1.0) > 0.5,

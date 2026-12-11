@@ -92,7 +92,7 @@ pub const ACOUSTIC_KNOB_NAMES: [&str; 7] = ["BODY", "BASS", "MID", "TREBLE", "AI
 /// The acoustic channel's switches (see `dsp::acoustic`), as printed under their LEDs.
 pub const ACOUSTIC_SWITCHES: [&str; 3] = ["DECAY", "ATTACK", "DYNAMIC"];
 
-pub const CHANNELS: [&str; 9] = ["CLEAN", "CRUNCH", "LEAD", "ACOUSTIC", "LEAD II", "K-800 HIGH", "K-800 LOW", "ORIOLE-100 CLEAN", "ORIOLE-100 DIRTY"];
+pub const CHANNELS: [&str; 11] = ["CLEAN", "CRUNCH", "LEAD", "ACOUSTIC", "LEAD II (OLD)", "K-800 HIGH", "K-800 LOW", "ORIOLE-100 CLEAN", "ORIOLE-100 DIRTY", "MYNA NORMAL", "MYNA OVERDRIVE"];
 /// The highest channel number.
 pub const LAST_CHANNEL: i32 = CHANNELS.len() as i32 - 1;
 /// Index of the ACOUSTIC channel.
@@ -100,6 +100,26 @@ pub const ACOUSTIC: i32 = 3;
 /// Index of the LEAD II channel (the circuit-level high-gain preamp, see `dsp::amp_hg`). It comes
 /// after ACOUSTIC so saved presets keep their channel numbers.
 pub const HIGAIN: i32 = 4;
+
+/// LEAD II is retired into the MYNA, whose OVERDRIVE channel is the same circuit: a state on channel 4 (an old preset,
+/// a saved session, a host's automation) becomes MYNA OVERDRIVE with the ONYX knobs it used. GAIN, BASS, MIDDLE, TREBLE,
+/// PRESENCE and DEPTH carry straight over; LEAD II's MASTER becomes OVERDRIVE VOLUME (the same taper, with the MYNA's
+/// MASTER at 7.5, where it is 0 dB); BRIGHT becomes OVERDRIVE BRIGHT. The sound is unchanged.
+pub fn retire_lead_ii(st: &mut std::collections::HashMap<String, f32>) {
+    if st.get("amp.CHANNEL").map(|c| c.round() as i32) != Some(HIGAIN) {
+        return;
+    }
+    let amp = |st: &std::collections::HashMap<String, f32>, i: usize| st.get(&format!("amp.{}", AMP_KNOBS[i].name)).copied().unwrap_or(AMP_KNOBS[i].default);
+    let moves = [(0, myna::OVERDRIVE_GAIN), (1, myna::BASS), (2, myna::MIDDLE), (3, myna::TREBLE), (4, myna::PRESENCE), (5, myna::DEPTH), (6, myna::OVERDRIVE_VOLUME)];
+    for (a, m) in moves {
+        let v = amp(st, a);
+        st.insert(format!("myna.{}", MYNA_KNOBS[m].name), v);
+    }
+    st.insert(format!("myna.{}", MYNA_KNOBS[myna::MASTER].name), 0.75);
+    let bright = st.get("amp.BRIGHT").copied().unwrap_or(0.0);
+    st.insert("myna.OD BRIGHT".into(), bright);
+    st.insert("amp.CHANNEL".into(), MYNA_OVERDRIVE as f32);
+}
 /// The KESTREL K-800 head (see `dsp::amp_k800`), a second amp on the amp page. Its HIGH and LOW
 /// input jacks are its channels; they come after the Onyx head's so saved presets keep theirs.
 pub const K800_HIGH: i32 = 5;
@@ -119,12 +139,22 @@ pub fn is_oriole(channel: i32) -> bool {
     (ORIOLE_CLEAN..=ORIOLE_DIRTY).contains(&channel)
 }
 
+/// The MYNA head (see `dsp::amp_myna`): its NORMAL and OVERDRIVE channels, after the ORIOLE's.
+pub const MYNA_NORMAL: i32 = 9;
+pub const MYNA_OVERDRIVE: i32 = 10;
+
+/// Whether `channel` is one of the MYNA's.
+pub fn is_myna(channel: i32) -> bool {
+    (MYNA_NORMAL..=MYNA_OVERDRIVE).contains(&channel)
+}
+
 /// The amp page's heads, in the HEAD dropdown's order.
 pub const HEAD_ONYX: usize = 0;
 pub const HEAD_K800: usize = 1;
 /// The WREN acoustic head: the ACOUSTIC channel, split out of the Onyx head into a head of its own.
 pub const HEAD_WREN: usize = 2;
 pub const HEAD_ORIOLE: usize = 3;
+pub const HEAD_MYNA: usize = 4;
 
 /// The head that plays `channel`.
 pub fn head_of(channel: i32) -> usize {
@@ -132,6 +162,8 @@ pub fn head_of(channel: i32) -> usize {
         HEAD_K800
     } else if is_oriole(channel) {
         HEAD_ORIOLE
+    } else if is_myna(channel) {
+        HEAD_MYNA
     } else if channel == ACOUSTIC {
         HEAD_WREN
     } else {
@@ -170,6 +202,36 @@ pub mod oriole {
     pub const VOLUME: usize = 7;
     pub const ATTENUATOR: usize = 8;
     pub const REVERB: usize = 9;
+}
+
+/// The MYNA's own knobs (preset keys "myna.<NAME>"): each channel's GAIN and VOLUME, the shared tone stack, the power
+/// amp's PRESENCE and DEPTH, and a MASTER for both channels. Separate from `AMP_KNOBS` for the same reason as the
+/// ORIOLE's: the real head keeps both channels' settings at once. Its BRIGHT and CRUNCH switches are "myna.BRIGHT" and
+/// "myna.CRUNCH"; its STANDBY is "amp.STANDBY".
+pub const MYNA_KNOBS: [ParamSpec; 10] = [
+    p("NORMAL GAIN", 0.35, ten),
+    p("NORMAL VOLUME", 0.55, ten),
+    p("OVERDRIVE GAIN", 0.6, ten),
+    p("OVERDRIVE VOLUME", 0.5, ten),
+    p("BASS", 0.5, ten),
+    p("MIDDLE", 0.55, ten),
+    p("TREBLE", 0.6, ten),
+    p("PRESENCE", 0.5, ten),
+    p("DEPTH", 0.4, ten),
+    p("MASTER", 0.75, ten),
+];
+/// `MYNA_KNOBS` indices.
+pub mod myna {
+    pub const NORMAL_GAIN: usize = 0;
+    pub const NORMAL_VOLUME: usize = 1;
+    pub const OVERDRIVE_GAIN: usize = 2;
+    pub const OVERDRIVE_VOLUME: usize = 3;
+    pub const BASS: usize = 4;
+    pub const MIDDLE: usize = 5;
+    pub const TREBLE: usize = 6;
+    pub const PRESENCE: usize = 7;
+    pub const DEPTH: usize = 8;
+    pub const MASTER: usize = 9;
 }
 
 pub const CAB_KNOBS: [ParamSpec; 4] = [

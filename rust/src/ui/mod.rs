@@ -104,7 +104,7 @@ pub enum Hit {
     Save,
     Tuner,
     Channel(u8),
-    /// A head in the amp page's HEAD dropdown (`spec::HEAD_*`): 0 Onyx, 1 KESTREL K-800, 2 WREN, 3 ORIOLE.
+    /// A head in the amp page's HEAD dropdown (`spec::HEAD_*`): 0 Onyx, 1 KESTREL K-800, 2 WREN, 3 ORIOLE, 4 MYNA.
     AmpModel(u8),
     /// Opens/closes the amp page's HEAD dropdown.
     HeadMenu,
@@ -113,6 +113,8 @@ pub enum Hit {
     Standby,
     /// The ORIOLE's power-mode toggle: 0 FULL, 1 STANDBY, 2 HALF.
     PowerMode(u8),
+    /// The MYNA's BRIGHT (0) and CRUNCH (1) toggles.
+    MynaSwitch(u8),
     /// The WREN (acoustic channel)'s DECAY / ATTACK / DYNAMIC switch.
     Acoustic(u8),
     CabOn,
@@ -231,10 +233,15 @@ pub struct App {
     onyx_channel: i32,
     k800_channel: i32,
     oriole_channel: i32,
+    myna_channel: i32,
     pub tuner: Tuner,
     pub needle: f64,
     pub strobe_phase: f64,
     last_frame: Instant,
+    /// How brightly the MYNA's tubes glow (0 cold, 1 lit; -1 before the first draw), and when it was last stepped:
+    /// they warm up and cool down over a moment when the power goes on or off.
+    pub tube_glow: f32,
+    pub tube_at: Instant,
     pub mouse: (f32, f32),
     pub hits: Vec<(Rect, Hit)>,
     /// Travel of each EQ slider's thumb centre (top = max), recorded while drawing.
@@ -316,10 +323,13 @@ impl App {
             onyx_channel: 1,
             k800_channel: crate::spec::K800_HIGH,
             oriole_channel: crate::spec::ORIOLE_DIRTY,
+            myna_channel: crate::spec::MYNA_OVERDRIVE,
             tuner: Tuner::default(),
             needle: 0.0,
             strobe_phase: 0.0,
             last_frame: Instant::now(),
+            tube_glow: -1.0,
+            tube_at: Instant::now(),
             mouse: (-1.0, -1.0),
             hits: Vec::new(),
             fader_tracks: Vec::new(),
@@ -377,6 +387,10 @@ impl App {
             v.to_bits().hash(&mut h);
         }
         (st.amp.channel, st.amp.bright, st.cab.enabled, st.cab.model).hash(&mut h);
+        for v in st.amp.oriole.iter().chain(st.amp.myna.iter()) {
+            v.to_bits().hash(&mut h);
+        }
+        (st.amp.standby, st.amp.half_power, st.amp.myna_bright, st.amp.myna_crunch, st.amp.myna_od_bright).hash(&mut h);
         for v in [st.cab.mic_pos, st.cab.distance, st.cab.low_cut, st.cab.high_cut].iter().chain(st.eq.p.iter()) {
             v.to_bits().hash(&mut h);
         }
@@ -403,7 +417,18 @@ impl App {
 
     /// Something on screen moves by itself: the tuner, the tap-tempo LED, the dialog's caret.
     fn animating(&self) -> bool {
-        self.tuner_open || self.dialog.is_some() || (self.page == 4 && self.params.post[3].on.value())
+        self.tuner_open || self.dialog.is_some() || (self.page == 4 && self.params.post[3].on.value()) || self.tubes_changing()
+    }
+
+    /// Whether the power is on (always, in a plugin, where the host runs audio).
+    pub fn power_on(&self) -> bool {
+        self.audio.is_none() || self.audio_running()
+    }
+
+    /// The MYNA is on screen and its tubes are still warming up or cooling down.
+    fn tubes_changing(&self) -> bool {
+        let shown = self.page == 1 && crate::spec::head_of(self.params.channel.value()) == crate::spec::HEAD_MYNA;
+        shown && self.tube_glow >= 0.0 && self.tube_glow != if self.power_on() { 1.0 } else { 0.0 }
     }
 
     /// Drawing without a GPU (a software adapter or the CPU renderer).
@@ -489,6 +514,9 @@ impl App {
     /// Applies a full state: everything missing goes to its default (effects off).
     /// Presets leave the global input/gate/output alone unless `globals` is set.
     fn apply_state(&mut self, st: &presets::State, globals: bool) {
+        let mut st = st.clone();
+        crate::spec::retire_lead_ii(&mut st);
+        let st = &st;
         let mut full = TubeParams::default().to_map();
         if !globals {
             full.retain(|k, _| !k.starts_with("global."));
@@ -592,6 +620,16 @@ impl App {
 
     fn restore_standalone(&mut self) {
         self.restored = true;
+        // a plugin session saved on LEAD II: move its knobs to the MYNA (the DSP already plays it there)
+        if self.params.channel.value() == crate::spec::HIGAIN {
+            let mut m = self.params.to_map();
+            crate::spec::retire_lead_ii(&mut m);
+            for k in crate::spec::MYNA_KNOBS.iter().map(|s| format!("myna.{}", s.name)).chain(["myna.OD BRIGHT".to_string(), "amp.CHANNEL".to_string()]) {
+                if let Some(v) = m.get(&k) {
+                    self.set_key(&k, *v);
+                }
+            }
+        }
         if !self.shared.standalone.load(Ordering::Relaxed) {
             return;
         }
@@ -605,7 +643,7 @@ impl App {
             self.apply_state(&st, false);
         }
         if !saved.preset.is_empty() {
-            self.preset_name = saved.preset;
+            self.preset_name = presets::current_name(&saved.preset).to_string();
         }
         self.dirty = false;
         // power is on by default: start audio with the last device
@@ -900,7 +938,7 @@ impl App {
             Hit::HeadMenu => self.head_menu = !self.head_menu,
             Hit::AmpModel(m) => {
                 self.head_menu = false;
-                use crate::spec::{head_of, ACOUSTIC, HEAD_K800, HEAD_ONYX, HEAD_ORIOLE};
+                use crate::spec::{head_of, ACOUSTIC, HEAD_K800, HEAD_MYNA, HEAD_ONYX, HEAD_ORIOLE};
                 let cur = p.channel.value();
                 let head = head_of(cur);
                 if m as usize != head {
@@ -909,12 +947,14 @@ impl App {
                         HEAD_ONYX => self.onyx_channel = cur,
                         HEAD_K800 => self.k800_channel = cur,
                         HEAD_ORIOLE => self.oriole_channel = cur,
+                        HEAD_MYNA => self.myna_channel = cur,
                         _ => {}
                     }
                     let to = match m as usize {
                         HEAD_ONYX => self.onyx_channel,
                         HEAD_K800 => self.k800_channel,
                         HEAD_ORIOLE => self.oriole_channel,
+                        HEAD_MYNA => self.myna_channel,
                         _ => ACOUSTIC,
                     };
                     self.set_int(&p.channel, to);
@@ -936,6 +976,13 @@ impl App {
                     self.set_bool(&p.standby, false);
                     self.set_bool(&p.half_power, m == 2);
                 }
+                self.changed();
+            }
+            Hit::MynaSwitch(i) => {
+                // the one BRIGHT toggle acts on the selected channel
+                let od = p.channel.value() == crate::spec::MYNA_OVERDRIVE;
+                let sw = [if od { &p.myna_od_bright } else { &p.myna_bright }, &p.myna_crunch][i as usize];
+                self.set_bool(sw, !sw.value());
                 self.changed();
             }
             Hit::Acoustic(i) => {

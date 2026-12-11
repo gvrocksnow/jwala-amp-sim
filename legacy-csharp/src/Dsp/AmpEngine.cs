@@ -1,19 +1,42 @@
 using System;
+using System.Collections.Generic;
 
 namespace Jwala.Dsp;
 
-/// <summary>LEAD II comes after Acoustic so saved presets keep their channel numbers. K800High and K800Low are
+/// <summary>LEAD II (4) is retired into the MYNA, whose OVERDRIVE channel is the same circuit: a state on it loads as
+/// MynaOverdrive (Channels.RetireLeadII); its number stays taken so saved presets keep theirs. K800High and K800Low are
 /// the KESTREL K-800 head's HIGH and LOW input jacks, a second amp on the amp page; OrioleClean and OrioleDirty
-/// the ORIOLE head's two channels, a third.</summary>
-public enum Channel { Clean = 0, Crunch = 1, Lead = 2, Acoustic = 3, LeadII = 4, K800High = 5, K800Low = 6, OrioleClean = 7, OrioleDirty = 8 }
+/// the ORIOLE head's two channels, a third; MynaNormal and MynaOverdrive the MYNA head's.</summary>
+public enum Channel { Clean = 0, Crunch = 1, Lead = 2, Acoustic = 3, LeadII = 4, K800High = 5, K800Low = 6, OrioleClean = 7, OrioleDirty = 8, MynaNormal = 9, MynaOverdrive = 10 }
 
 public static class Channels
 {
     /// <summary>Display names, by channel number.</summary>
-    public static readonly string[] Names = { "CLEAN", "CRUNCH", "LEAD", "ACOUSTIC", "LEAD II", "K-800 HIGH", "K-800 LOW", "ORIOLE-100 CLEAN", "ORIOLE-100 DIRTY" };
+    public static readonly string[] Names = { "CLEAN", "CRUNCH", "LEAD", "ACOUSTIC", "LEAD II (OLD)", "K-800 HIGH", "K-800 LOW", "ORIOLE-100 CLEAN", "ORIOLE-100 DIRTY", "MYNA NORMAL", "MYNA OVERDRIVE" };
     public static bool IsK800(Channel c) => c is Channel.K800High or Channel.K800Low;
-    public static bool IsOriole(Channel c) => c >= Channel.OrioleClean;
+    public static bool IsOriole(Channel c) => c is Channel.OrioleClean or Channel.OrioleDirty;
+    public static bool IsMyna(Channel c) => c >= Channel.MynaNormal;
     public static string Name(Channel c) => Names[Math.Clamp((int)c, 0, Names.Length - 1)];
+
+    /// <summary>A state on the retired LEAD II becomes MYNA OVERDRIVE with the ONYX knobs it used: GAIN, BASS, MIDDLE,
+    /// TREBLE, PRESENCE and DEPTH carry straight over; LEAD II's MASTER becomes OVERDRIVE VOLUME (the same taper, with
+    /// the MYNA's MASTER at 7.5, where it is 0 dB); BRIGHT becomes OVERDRIVE BRIGHT. The sound is unchanged. A port of
+    /// rust/src/spec.rs retire_lead_ii.</summary>
+    public static void RetireLeadII(IDictionary<string, float> st)
+    {
+        if (st == null || !st.TryGetValue("amp.CHANNEL", out var ch) || (int)Math.Round(ch) != (int)Channel.LeadII) return;
+        var amp = new AmpParams();
+        float Amp(Param p) => st.TryGetValue("amp." + p.Name, out var v) ? v : p.Default;
+        var moves = new (Param From, int To)[]
+        {
+            (amp.Gain, MynaKnob.OverdriveGain), (amp.Bass, MynaKnob.Bass), (amp.Middle, MynaKnob.Middle), (amp.Treble, MynaKnob.Treble),
+            (amp.Presence, MynaKnob.Presence), (amp.Depth, MynaKnob.Depth), (amp.Master, MynaKnob.OverdriveVolume),
+        };
+        foreach (var (from, to) in moves) st["myna." + amp.Myna[to].Name] = Amp(from);
+        st["myna." + amp.Myna[MynaKnob.Master].Name] = 0.75f;
+        st["myna.OD BRIGHT"] = st.TryGetValue("amp.BRIGHT", out var b) ? b : 0;
+        st["amp.CHANNEL"] = (int)Channel.MynaOverdrive;
+    }
 }
 
 /// <summary>Amp head knobs plus the global input/gate/output controls.</summary>
@@ -21,6 +44,13 @@ public static class Channels
 public static class OrioleKnob
 {
     public const int CleanVolume = 0, CleanTreble = 1, CleanBass = 2, Gain = 3, Bass = 4, Middle = 5, Treble = 6, Volume = 7, Attenuator = 8, Reverb = 9;
+}
+
+/// <summary>Indices into AmpParams.Myna.</summary>
+public static class MynaKnob
+{
+    public const int NormalGain = 0, NormalVolume = 1, OverdriveGain = 2, OverdriveVolume = 3, Bass = 4, Middle = 5, Treble = 6,
+        Presence = 7, Depth = 8, Master = 9;
 }
 
 public sealed class AmpParams
@@ -46,6 +76,16 @@ public sealed class AmpParams
     };
     /// <summary>The ORIOLE's FULL / HALF power switch.</summary>
     public volatile bool HalfPower;
+    /// <summary>The MYNA's own knobs, in MynaKnob order (preset keys "myna.NAME"): each channel's GAIN and VOLUME,
+    /// the shared tone stack, PRESENCE and DEPTH, and a MASTER for both channels.</summary>
+    public readonly Param[] Myna =
+    {
+        new("NORMAL GAIN", 0.35f), new("NORMAL VOLUME", 0.55f), new("OVERDRIVE GAIN", 0.6f), new("OVERDRIVE VOLUME", 0.5f),
+        new("BASS", 0.5f), new("MIDDLE", 0.55f), new("TREBLE", 0.6f), new("PRESENCE", 0.5f), new("DEPTH", 0.4f), new("MASTER", 0.75f),
+    };
+    /// <summary>The MYNA's NORMAL channel's BRIGHT and CRUNCH switches, and its OVERDRIVE channel's BRIGHT (the panel's
+    /// one BRIGHT toggle acts on the selected channel).</summary>
+    public volatile bool MynaBright, MynaCrunch, MynaOdBright;
 
     public Param[] HeadKnobs => new[] { Gain, Bass, Middle, Treble, Presence, Depth, Master };
     public Param[] Globals => new[] { Input, Gate, Output };
@@ -92,12 +132,12 @@ sealed class TriodeStage
 /// <summary>
 /// Preamp + tone stack + power amp, all at 4x oversampling. Oversampled-slot pedals
 /// (drives/fuzz) run inside the same oversampled region so they don't alias either.
-/// Channel.Acoustic swaps the tube stages for the acoustic-guitar simulator; Channel.LeadII
-/// swaps the preamp stages for the circuit-level one in HiGain and the power stage for the
-/// one in PowerAmp, with its own tone stack values, all at 8x. Channel.K800High / K800Low are the KESTREL
+/// Channel.Acoustic swaps the tube stages for the acoustic-guitar simulator. Channel.LeadII is retired: it plays as
+/// MynaOverdrive, the same circuit (Channels.RetireLeadII). Channel.K800High / K800Low are the KESTREL
 /// K-800 head: its own circuit-level preamp (K800), the JCM800 tone stack and the EL34 power amp, also at 8x.
 /// Channel.OrioleClean / OrioleDirty are the ORIOLE head: its two-channel preamp (Oriole), a spring tank at
-/// the base rate and four EL34s at full or half power, at 8x.
+/// the base rate and four EL34s at full or half power, at 8x. Channel.MynaNormal / MynaOverdrive are the MYNA head:
+/// LEAD II's preamp with a NORMAL channel built round it (Myna), LEAD II's tone stack and power amp, at 8x.
 /// </summary>
 public sealed class AmpEngine
 {
@@ -118,14 +158,9 @@ public sealed class AmpEngine
     Channel lastCh = (Channel)(-1);
     bool lastBright;
     readonly AcousticSim acoustic;
-    readonly HiGain hg;
-    readonly PowerAmp pa;
-    /// <summary>LEAD II's tone stack and power amp input high-pass, at its 8x rate.</summary>
-    readonly ToneStack hgTone;
-    Biquad hgHp;
-    /// <summary>The 2x stage that takes LEAD II from the 4x region up to 8x and back.</summary>
+    /// <summary>The 2x stage that takes the 8x heads from the 4x region up to 8x and back.</summary>
     readonly HalfBandDoubler x2 = new();
-    /// <summary>Level out of LEAD II's tone stack into its power amp.</summary>
+    /// <summary>Level out of the MYNA's (LEAD II's) tone stack into its power amp.</summary>
     const double HgToneMakeup = 3.2;
     /// <summary>The KESTREL K-800: preamp, tone stack, power amp input high-pass and power amp, at 8x.</summary>
     readonly K800 k800;
@@ -155,6 +190,12 @@ public sealed class AmpEngine
     const double OriolePresence = 0.35;
     /// <summary>Spring return level at REVERB 10, against the dry signal.</summary>
     const double OrioleReverb = 1.6;
+    /// <summary>The MYNA: preamp (LEAD II's, with its NORMAL channel), tone stack, power amp input high-pass and
+    /// power amp, at 8x.</summary>
+    readonly Myna myna;
+    readonly ToneStack mTone;
+    Biquad mHp;
+    readonly PowerAmp mPa;
     /// <summary>The K-800 has no DEPTH control: its EL34 power amp's light feedback already lets the 4x12's
     /// low resonance through.</summary>
     const double K800Depth = 0.0;
@@ -170,10 +211,6 @@ public sealed class AmpEngine
         sagRel = 1 - Math.Exp(-1 / (fsOs * 0.18));
         smooth = 1 - Math.Exp(-1 / (sampleRate * 0.02));
         acoustic = new AcousticSim(sampleRate);
-        hg = new HiGain(fsOs * 2);
-        pa = new PowerAmp(fsOs * 2);
-        hgTone = new ToneStack(fsOs * 2, ToneStack.SLO);
-        hgHp.HighPass(fsOs * 2, 35, 0.7);
         k800 = new K800(fsOs * 2);
         kTone = new ToneStack(fsOs * 2, ToneStack.JCM800);
         kHp.HighPass(fsOs * 2, 35, 0.7);
@@ -183,6 +220,10 @@ public sealed class AmpEngine
         oPa = new PowerAmp(fsOs * 2, Voicing.EL34);
         oPaHalf = new PowerAmp(fsOs * 2, Voicing.EL34Half);
         tank = new SpringTank(sampleRate);
+        myna = new Myna(fsOs * 2);
+        mTone = new ToneStack(fsOs * 2, ToneStack.SLO);
+        mHp.HighPass(fsOs * 2, 35, 0.7);
+        mPa = new PowerAmp(fsOs * 2);
     }
 
     static double Db(double db) => Math.Pow(10, db / 20);
@@ -241,13 +282,20 @@ public sealed class AmpEngine
         }
         acousticBlock = false;
         var chNow = p.Channel;
-        bool isHg = chNow == Channel.LeadII;
+        // (a state on the retired LEAD II was moved to the MYNA when it was loaded; one left there plays as OVERDRIVE)
+        if (chNow == Channel.LeadII) chNow = Channel.MynaOverdrive;
         bool isK = Channels.IsK800(chNow);
         bool isO = Channels.IsOriole(chNow);
-        if (isO && chNow > Channel.OrioleDirty) chNow = Channel.OrioleDirty;
+        bool isM = Channels.IsMyna(chNow);
+        if (isM && chNow > Channel.MynaOverdrive) chNow = Channel.MynaOverdrive;
         if (chNow != lastCh || p.Bright != lastBright)
         {
-            if (isO)
+            if (isM)
+            {
+                // NORMAL <-> OVERDRIVE is the head's own relay
+                if (!Channels.IsMyna(lastCh)) { myna.Reset(); mPa.Reset(); mHp.Reset(); x2.Reset(); }
+            }
+            else if (isO)
             {
                 // CLEAN <-> DIRTY is the head's own relay: the amp keeps running
                 if (!Channels.IsOriole(lastCh))
@@ -261,20 +309,8 @@ public sealed class AmpEngine
                 // HIGH <-> LOW is only a different jack: the amp keeps running
                 if (!Channels.IsK800(lastCh)) { k800.Reset(); kPa.Reset(); kHp.Reset(); x2.Reset(); }
             }
-            else if (isHg)
-            {
-                if (lastCh != Channel.LeadII) { hg.Reset(); pa.Reset(); hgHp.Reset(); x2.Reset(); }
-            }
             else ConfigureChannel(chNow, p.Bright);
             lastCh = chNow; lastBright = p.Bright;
-        }
-        if (isHg)
-        {
-            // its GAIN knob is a pot inside the preamp, not a level in front of it
-            hg.Set(p.Gain.Value, p.Bright, buf.Length, SampleRate);
-            // and its PRESENCE and DEPTH sit in the power amp's feedback loop
-            pa.Set(p.Presence.Value, p.Depth.Value);
-            hgTone.Set(p.Treble.Value, p.Middle.Value, p.Bass.Value);
         }
         if (isK)
         {
@@ -305,6 +341,20 @@ public sealed class AmpEngine
             tAtt = a * a;
             tRev = OrioleReverb * Math.Pow(q[OrioleKnob.Reverb].Value, 1.6);
         }
+        bool mOd = chNow == Channel.MynaOverdrive;
+        bool mCrunch = p.MynaCrunch;
+        if (isM)
+        {
+            var q = p.Myna;
+            myna.Set(q[MynaKnob.NormalGain].Value, q[MynaKnob.OverdriveGain].Value, p.MynaBright, p.MynaOdBright, buf.Length, SampleRate);
+            mPa.Set(q[MynaKnob.Presence].Value, q[MynaKnob.Depth].Value);
+            mTone.Set(q[MynaKnob.Treble].Value, q[MynaKnob.Middle].Value, q[MynaKnob.Bass].Value);
+            // each channel's VOLUME is its master, with LEAD II's MASTER taper; MASTER sets both, 0 dB at 7.5
+            double vol = q[mOd ? MynaKnob.OverdriveVolume : MynaKnob.NormalVolume].Value;
+            tVol = Db(-16 + 26 * vol) * Math.Min(vol * 8, 1);
+            double a = q[MynaKnob.Master].Value;
+            tAtt = Db(30 * (a - 0.75)) * Math.Min(a * 8, 1);
+        }
         tone.Set(p.Treble.Value, p.Middle.Value, p.Bass.Value);
         if (p.Presence.Value != lastPres || p.Depth.Value != lastRes)
         {
@@ -317,8 +367,9 @@ public sealed class AmpEngine
         double g = p.Gain.Value;
         double gainDb = lastCh switch { Channel.Clean => -10 + 30 * g, Channel.Crunch => -6 + 34 * g, _ => 34 * g };
         // DI level (~0.1-0.3 peak) -> grid volts scale; LEAD II takes real volts at its input jack
-        double tGain = isHg || isK || isO ? HiGain.InputVolts : Db(gainDb) * 4.0;
-        double tMaster = Db(-16 + 26 * p.Master.Value); // power amp drive
+        double tGain = isK || isO || isM ? HiGain.InputVolts : Db(gainDb) * 4.0;
+        // power amp drive; the MYNA's is its channel VOLUME times its MASTER, ramped as one (as LEAD II's MASTER was)
+        double tMaster = isM ? tVol * tAtt : Db(-16 + 26 * p.Master.Value);
         double chMakeup = lastCh == Channel.Clean ? 1.6 : 1.0;
         const double toneMakeup = 3.2;
 
@@ -340,6 +391,12 @@ public sealed class AmpEngine
                 double v = ob[k];
                 for (int e = 0; e < osPedals.Length; e++) v = osPedals[e].Run(v);
                 v *= sGain;
+                if (isM)
+                {
+                    var (m0, m1) = x2.Up(v);
+                    ob[k] = x2.Down(MSample(m0, mOd, mCrunch), MSample(m1, mOd, mCrunch)) * kOperate;
+                    continue;
+                }
                 if (isO)
                 {
                     var (o0, o1) = x2.Up(v);
@@ -350,13 +407,6 @@ public sealed class AmpEngine
                 {
                     var (k0, k1) = x2.Up(v);
                     ob[k] = x2.Down(KSample(k0), KSample(k1)) * kOperate;
-                    continue;
-                }
-                if (isHg)
-                {
-                    // the whole amp at twice the rate of the region around it
-                    var (w0, w1) = x2.Up(v);
-                    ob[k] = x2.Down(HgSample(w0), HgSample(w1));
                     continue;
                 }
                 double first = 0;
@@ -404,20 +454,21 @@ public sealed class AmpEngine
         return pa.Process(oHp.Process(t));
     }
 
+    /// <summary>One MYNA sample at its 8x rate: preamp, the shared tone stack, the channel's VOLUME and the MASTER,
+    /// power amp.</summary>
+    double MSample(double w, bool overdrive, bool crunchOn)
+    {
+        // the preamp's rail droops a little with the power amp's supply, as LEAD II's
+        double t = myna.Process(w, overdrive, crunchOn) * mPa.Rail;
+        t = mTone.Process(t) * HgToneMakeup;
+        return mPa.Process(mHp.Process(t) * sMaster);
+    }
+
     /// <summary>One K-800 sample at its 8x rate: preamp, tone stack, power amp.</summary>
     double KSample(double w)
     {
         double t = k800.Process(w) * kPa.Rail;
         t = kTone.Process(t) * K800ToneMakeup;
         return kPa.Process(kHp.Process(t) * sMaster);
-    }
-
-    /// <summary>One LEAD II sample at its 8x rate: preamp, tone stack, power amp.</summary>
-    double HgSample(double w)
-    {
-        // the preamp's rail droops a little with the power amp's supply
-        double t = hg.Process(w) * pa.Rail;
-        t = hgTone.Process(t) * HgToneMakeup;
-        return pa.Process(hgHp.Process(t) * sMaster);
     }
 }

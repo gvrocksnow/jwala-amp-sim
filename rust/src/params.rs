@@ -30,11 +30,16 @@ pub struct TubeParams {
     pub decay: BoolParam,
     pub attack: BoolParam,
     pub dynamic: BoolParam,
-    /// The KESTREL K-800's and the ORIOLE's STANDBY switch.
+    /// The KESTREL K-800's, the ORIOLE's and the MYNA's STANDBY switch.
     pub standby: BoolParam,
     /// The ORIOLE's knobs (`spec::ORIOLE_KNOBS`) and its FULL / HALF power switch.
     pub oriole: Vec<FloatParam>,
     pub half_power: BoolParam,
+    /// The MYNA's knobs (`spec::MYNA_KNOBS`) and its BRIGHT and CRUNCH switches.
+    pub myna: Vec<FloatParam>,
+    pub myna_bright: BoolParam,
+    pub myna_crunch: BoolParam,
+    pub myna_od_bright: BoolParam,
     pub cab_on: BoolParam,
     pub cab_model: IntParam,
     pub cab: Vec<FloatParam>,
@@ -85,6 +90,10 @@ impl Default for TubeParams {
             standby: BoolParam::new("Amp Standby", false),
             oriole: spec::ORIOLE_KNOBS.iter().map(|p| knob("Oriole-100", p)).collect(),
             half_power: BoolParam::new("Oriole-100 Half Power", false),
+            myna: spec::MYNA_KNOBS.iter().map(|p| knob("Myna", p)).collect(),
+            myna_bright: BoolParam::new("Myna Bright", false),
+            myna_crunch: BoolParam::new("Myna Crunch", false),
+            myna_od_bright: BoolParam::new("Myna OD Bright", false),
             cab_on: BoolParam::new("Cab On", true),
             cab_model: IntParam::new("Cab Model", 0, IntRange::Linear { min: 0, max: 3 })
                 .with_value_to_string(Arc::new(|v| spec::CAB_MODELS[v.clamp(0, 3) as usize].to_string())),
@@ -105,6 +114,8 @@ pub enum Knob {
     Amp(usize),
     /// `spec::ORIOLE_KNOBS`
     Oriole(usize),
+    /// `spec::MYNA_KNOBS`
+    Myna(usize),
     Cab(usize),
     Eq(usize),
     Pre(usize, usize),
@@ -117,6 +128,7 @@ impl TubeParams {
             Knob::Global(i) => &self.globals[i],
             Knob::Amp(i) => &self.amp[i],
             Knob::Oriole(i) => &self.oriole[i],
+            Knob::Myna(i) => &self.myna[i],
             Knob::Cab(i) => &self.cab[i],
             Knob::Eq(i) => &self.eq[i],
             Knob::Pre(f, i) => &self.pre[f].knobs[i],
@@ -129,6 +141,7 @@ impl TubeParams {
             Knob::Global(i) => &spec::GLOBALS[i],
             Knob::Amp(i) => &spec::AMP_KNOBS[i],
             Knob::Oriole(i) => &spec::ORIOLE_KNOBS[i],
+            Knob::Myna(i) => &spec::MYNA_KNOBS[i],
             Knob::Cab(i) => &spec::CAB_KNOBS[i],
             Knob::Eq(i) => &spec::EQ_KNOBS[i],
             Knob::Pre(f, i) => &spec::PRE[f].params[i],
@@ -166,6 +179,10 @@ impl TubeParams {
                 standby: self.standby.value(),
                 oriole: std::array::from_fn(|i| self.oriole[i].value()),
                 half_power: self.half_power.value(),
+                myna: std::array::from_fn(|i| self.myna[i].value()),
+                myna_bright: self.myna_bright.value(),
+                myna_crunch: self.myna_crunch.value(),
+                myna_od_bright: self.myna_od_bright.value(),
             },
             cab: CabState {
                 enabled: self.cab_on.value(),
@@ -184,6 +201,7 @@ impl TubeParams {
         for (s, f) in st.post.iter_mut().zip(&self.post) {
             *s = fxs(f);
         }
+        st.amp.retire_lead_ii();
         st
     }
 
@@ -206,6 +224,12 @@ impl TubeParams {
             d.insert(format!("oriole.{}", s.name), p.value());
         }
         d.insert("oriole.HALF".into(), self.half_power.value() as i32 as f32);
+        for (p, s) in self.myna.iter().zip(&spec::MYNA_KNOBS) {
+            d.insert(format!("myna.{}", s.name), p.value());
+        }
+        d.insert("myna.BRIGHT".into(), self.myna_bright.value() as i32 as f32);
+        d.insert("myna.CRUNCH".into(), self.myna_crunch.value() as i32 as f32);
+        d.insert("myna.OD BRIGHT".into(), self.myna_od_bright.value() as i32 as f32);
         d.insert("cab.ON".into(), self.cab_on.value() as i32 as f32);
         d.insert("cab.MODEL".into(), self.cab_model.value() as f32);
         for (p, s) in self.cab.iter().zip(&spec::CAB_KNOBS) {
@@ -243,6 +267,12 @@ impl TubeParams {
             v.push((format!("oriole.{}", s.name), p.as_ptr(), "Oriole-100".into()));
         }
         v.push(("oriole.HALF".into(), self.half_power.as_ptr(), "Oriole-100".into()));
+        for (p, s) in self.myna.iter().zip(&spec::MYNA_KNOBS) {
+            v.push((format!("myna.{}", s.name), p.as_ptr(), "Myna".into()));
+        }
+        v.push(("myna.BRIGHT".into(), self.myna_bright.as_ptr(), "Myna".into()));
+        v.push(("myna.CRUNCH".into(), self.myna_crunch.as_ptr(), "Myna".into()));
+        v.push(("myna.OD BRIGHT".into(), self.myna_od_bright.as_ptr(), "Myna".into()));
         v.push(("cab.ON".into(), self.cab_on.as_ptr(), "Cab".into()));
         v.push(("cab.MODEL".into(), self.cab_model.as_ptr(), "Cab".into()));
         for (p, s) in self.cab.iter().zip(&spec::CAB_KNOBS) {
