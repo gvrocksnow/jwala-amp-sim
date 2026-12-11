@@ -2,7 +2,7 @@
 
 All notable changes to Jwala are recorded here, newest first.
 
-## [Unreleased]
+## [0.7.0] - 2026-12-11
 
 ### Added
 - **MYNA amp head (Rust and C#):** a fifth head in the **HEAD** dropdown: a two-channel 100 W lead head in the classic high-gain American style, at 8x oversampling.
@@ -13,6 +13,9 @@ All notable changes to Jwala are recorded here, newest first.
 - **New parameters:** `amp.CHANNEL` 9 (MYNA NORMAL) and 10 (MYNA OVERDRIVE), `myna.NORMAL GAIN`, `myna.NORMAL VOLUME`, `myna.OVERDRIVE GAIN`, `myna.OVERDRIVE VOLUME`, `myna.BASS`, `myna.MIDDLE`, `myna.TREBLE`, `myna.PRESENCE`, `myna.DEPTH`, `myna.MASTER`, `myna.BRIGHT` and `myna.CRUNCH`. Factory presets **Myna Clean**, **Myna Crunch** and **Myna Lead** (22 in all).
 
 ### Changed
+- **KESTREL K-800 face plate:** the grille cloth above the panel is now a polished gunmetal plate cut with fine diagonal grooves, under soft overhead light; the KESTREL badge, panel and controls are unchanged.
+- **ORIOLE-100 face plate:** the grille band above the saffron panel is now a glossy black plate with a chevron pattern, and a saffron rail runs under the panel.
+- **README screenshots:** the amp pages (ONYX, KESTREL K-800, WREN, ORIOLE-100 and the new MYNA) are retaken at 0.7.0 with the power on, so the lamps are lit and the MYNA's tubes glow.
 - **LEAD II retired into the MYNA:** the ONYX's fourth channel was the same circuit as the MYNA's OVERDRIVE channel, so the ONYX now has three channels (CLEAN, CRUNCH, LEAD). Anything saved on LEAD II (`amp.CHANNEL` 4: factory and user presets, the last session, a plugin session in a DAW, host automation) opens on MYNA OVERDRIVE with its knobs carried over: GAIN, BASS, MIDDLE, TREBLE, PRESENCE and DEPTH as they were, MASTER as OVERDRIVE VOLUME with the MYNA's MASTER at 7.5, BRIGHT as the overdrive BRIGHT. Renders of the old LEAD II presets are bit-identical to before. Channel number 4 stays reserved.
 - **Presets:** Lead II Rhythm and Lead II Solo are now **Myna Rhythm** and **Myna Solo** (a session saved under the old names finds them); they and **Aggro Lush** use the MYNA's own keys.
 - **MYNA BRIGHT** acts on the selected channel: on NORMAL the cap across its gain pot, on OVERDRIVE LEAD II's bright shelf (new parameter `myna.OD BRIGHT`). The MYNA's VOLUME and MASTER now ramp as one, as LEAD II's MASTER did.
@@ -21,6 +24,9 @@ All notable changes to Jwala are recorded here, newest first.
 
 ### Fixed
 - Switching from the ORIOLE-100 straight to the K-800 now resets the K-800's preamp state.
+
+### Version
+- Bumped to 0.7.0 in `rust/Cargo.toml` and `legacy-csharp/src/Jwala.csproj`.
 
 ## [0.6.0] - 2026-12-07
 

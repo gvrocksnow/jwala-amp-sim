@@ -56,7 +56,7 @@ The **HEAD** dropdown at the top right of the amp page picks the head: **ONYX**,
 
 ![The KESTREL K-800 head on the K-800 Crunch preset](docs/screenshots/k800.png)
 
-A 100 W single-channel master-volume lead head in the classic early-80s British style. ONYX and the KESTREL each remember their own channel.
+A 100 W single-channel master-volume lead head in the classic early-80s British style, with a polished gunmetal face plate cut with fine diagonal grooves. ONYX and the KESTREL each remember their own channel.
 
 - **HIGH** and **LOW** input jacks are its channels: click one to plug in (LOW is 6 dB down). The **BRIGHT** mini toggle sits between them.
 - **PRESENCE, BASS, MIDDLE, TREBLE, MASTER, PREAMP** and **VOLUME** (the rig's output level), then, continuing the knob row, a **STANDBY** toggle that mutes the head and a **POWER** toggle with the jewel lamp.
@@ -80,7 +80,7 @@ The acoustic channel's own head: it turns an electric DI into an acoustic guitar
 
 ![The ORIOLE-100 head on the Oriole-100 Crunch preset](docs/screenshots/oriole.png)
 
-A two-channel 100 W British head with spring reverb: black tolex and a saffron panel, its knobs on one row with even printed scales.
+A two-channel 100 W British head with spring reverb: black tolex, a glossy black chevron face plate and a saffron panel, its knobs on one row with even printed scales.
 
 - **CLEAN** (VOLUME, TREBLE, BASS) and **DIRTY** (GAIN, BASS, MIDDLE, TREBLE, VOLUME), picked with a slot toggle; each channel's VOLUME is its own master.
 - A shared **REVERB** and **ATTENUATOR**, a three-way **HALF / STANDBY / FULL** bat toggle and a jewel **POWER** lamp.
@@ -88,6 +88,8 @@ A two-channel 100 W British head with spring reverb: black tolex and a saffron p
 - The **REVERB** is a three-spring tank with the long chirp and drip of a real one. Four EL34s with light feedback follow; **HALF** drops their plate supply about 100 V, for less headroom, more sag and earlier power-amp breakup. It runs at 8x oversampling.
 
 #### MYNA
+
+![The MYNA head on the Myna Lead preset](docs/screenshots/myna.png)
 
 A two-channel 100 W lead head in the classic high-gain American style: black tolex, tubes glowing behind polished chrome bars (they cool to grey glass when the power is off) and a clean silver panel.
 
