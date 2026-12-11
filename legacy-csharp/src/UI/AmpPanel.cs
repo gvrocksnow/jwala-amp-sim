@@ -144,16 +144,16 @@ sealed class AmpPanel : WidgetSurface
     RectangleF tubeRect;
 
     // ---- NIGHTJAR (a port of the Rust amp page's nightjar_page): a three-channel 100 W head in the 5150III style. The
-    // faceplate is the concept render (concepts/nightjar_red_100w_ticks.png), whose panel carries the knobs and all the print;
+    // faceplate is the concept render (concepts/nightjar_panel_F_final.png: panel concept F, gloss black with a racing stripe), whose panel carries the knobs and all the print;
     // tools/cut_nightjar.py paints out the pointers, cuts the sprites and prints these positions as fractions of
     // nightjar_head.png.
     /// <summary>The knobs, channel by channel: GAIN LOW MID HIGH VOLUME PRESENCE (NightjarKnob order).</summary>
-    static readonly float[] NKnobX = { 0.0723f, 0.1066f, 0.1418f, 0.1769f, 0.2111f, 0.2460f, 0.3214f, 0.3564f, 0.3912f, 0.4255f, 0.4606f, 0.4949f, 0.5699f, 0.6050f, 0.6392f, 0.6741f, 0.7097f, 0.7447f };
-    static readonly float[] NKnobY = { 0.8314f, 0.8322f, 0.8313f, 0.8310f, 0.8293f, 0.8331f, 0.8330f, 0.8334f, 0.8329f, 0.8325f, 0.8314f, 0.8322f, 0.8313f, 0.8310f, 0.8293f, 0.8331f, 0.8330f, 0.8334f };
+    static readonly float[] NKnobX = { 0.0713f, 0.1054f, 0.1404f, 0.1753f, 0.2097f, 0.2445f, 0.3202f, 0.3549f, 0.3899f, 0.4243f, 0.4595f, 0.4951f, 0.5698f, 0.6042f, 0.6388f, 0.6733f, 0.7084f, 0.7434f };
+    static readonly float[] NKnobY = { 0.8319f, 0.8307f, 0.8300f, 0.8316f, 0.8299f, 0.8322f, 0.8302f, 0.8314f, 0.8340f, 0.8309f, 0.8331f, 0.8302f, 0.8321f, 0.8337f, 0.8307f, 0.8322f, 0.8330f, 0.8325f };
     const float NKnobTexD = 0.0431f, NKnobD = 0.0343f;
     static readonly float[] NSelectX = { 0.2788f, 0.5277f, 0.7765f };
-    const float NSelectY = 0.8279f, NSelectD = 0.0265f;
-    static readonly PointF NStandby = new(0.8739f, 0.8331f), NPower = new(0.8197f, 0.8538f), NLamp = new(0.8722f, 0.8926f);
+    const float NSelectY = 0.8305f, NSelectD = 0.0265f;
+    static readonly PointF NStandby = new(0.8739f, 0.8331f), NPower = new(0.8197f, 0.8577f), NLamp = new(0.8720f, 0.8978f);
     const float NStandbyD = 0.0420f, NPowerD = 0.0277f, NLampD = 0.0155f, NWidth = 0.96f;
     static readonly Color[] NSelectGlow = { Color.FromArgb(51, 255, 89), Color.FromArgb(64, 115, 255), Color.FromArgb(255, 51, 38) };
     Channel nightjarChannel = Channel.NightjarLead;

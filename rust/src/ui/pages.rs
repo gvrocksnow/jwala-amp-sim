@@ -1628,25 +1628,25 @@ fn myna_page(app: &mut App, p: &mut Painter, r: Rect) {
 // ------------------------------------------------------------------ NIGHTJAR
 
 // The NIGHTJAR: a three-channel 100 W head in the 5150III family (dsp::amp_nightjar). The faceplate is the concept render
-// (concepts/nightjar_red_100w_ticks.png), whose panel already carries the knobs and all the print; tools/cut_nightjar.py paints
+// (concepts/nightjar_panel_F_final.png: panel concept F, gloss black with a racing stripe), whose panel already carries the knobs and all the print; tools/cut_nightjar.py paints
 // out the knobs' pointers and darkens the SELECT lamps, cuts the sprites the page draws over it, and prints these
 // positions as fractions of nightjar_head.png.
 /// The knobs, channel by channel: GAIN LOW MID HIGH VOLUME PRESENCE (`spec::nightjar::idx` order).
-const N_KNOB_X: [f32; 18] = [0.0723, 0.1066, 0.1418, 0.1769, 0.2111, 0.2460, 0.3214, 0.3564, 0.3912, 0.4255, 0.4606, 0.4949, 0.5699, 0.6050, 0.6392, 0.6741, 0.7097, 0.7447];
-const N_KNOB_Y: [f32; 18] = [0.8314, 0.8322, 0.8313, 0.8310, 0.8293, 0.8331, 0.8330, 0.8334, 0.8329, 0.8325, 0.8314, 0.8322, 0.8313, 0.8310, 0.8293, 0.8331, 0.8330, 0.8334];
+const N_KNOB_X: [f32; 18] = [0.0713, 0.1054, 0.1404, 0.1753, 0.2097, 0.2445, 0.3202, 0.3549, 0.3899, 0.4243, 0.4595, 0.4951, 0.5698, 0.6042, 0.6388, 0.6733, 0.7084, 0.7434];
+const N_KNOB_Y: [f32; 18] = [0.8319, 0.8307, 0.8300, 0.8316, 0.8299, 0.8322, 0.8302, 0.8314, 0.8340, 0.8309, 0.8331, 0.8302, 0.8321, 0.8337, 0.8307, 0.8322, 0.8330, 0.8325];
 /// The pointer sprite (a square as wide as a knob with its skirt), and a knob's hit area, as fractions of the head's width.
 const N_KNOB_TEX_D: f32 = 0.0431;
 const N_KNOB_D: f32 = 0.0343;
 /// Each channel's SELECT button (lit sprites `nightjar_select1..3.png`).
 const N_SELECT_X: [f32; 3] = [0.2788, 0.5277, 0.7765];
-const N_SELECT_Y: f32 = 0.8279;
+const N_SELECT_Y: f32 = 0.8305;
 const N_SELECT_D: f32 = 0.0265;
 /// The STANDBY rocker, the POWER switch (a hit area only) and the pilot lamp.
 const N_STANDBY: (f32, f32) = (0.8739, 0.8331);
 const N_STANDBY_D: f32 = 0.0420;
-const N_POWER: (f32, f32) = (0.8197, 0.8538);
+const N_POWER: (f32, f32) = (0.8197, 0.8577);
 const N_POWER_D: f32 = 0.0277;
-const N_LAMP: (f32, f32) = (0.8722, 0.8926);
+const N_LAMP: (f32, f32) = (0.8720, 0.8978);
 const N_LAMP_D: f32 = 0.0155;
 /// The SELECT lamps' colours, for their glow.
 const N_SELECT_GLOW: [Color; 3] = [[0.2, 1.0, 0.35, 1.0], [0.25, 0.45, 1.0, 1.0], [1.0, 0.2, 0.15, 1.0]];
