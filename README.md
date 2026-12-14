@@ -9,15 +9,15 @@ Jwala is a guitar amp simulator with a full signal chain: pedals, a tube amp, a 
 ## Features at a glance
 
 - **Signal chain:** Pedals → Amp → Cab → EQ → Effects, one page per stage.
-- **Amp:** five heads. **ONYX** has three tube channels (Clean, Crunch, Lead). The **KESTREL K-800** is a circuit-modelled single-channel British master-volume lead head with an EL34 power amp. **WREN** is an **acoustic-guitar simulator** for electric DI. The **ORIOLE-100** is a two-channel British head with spring reverb and a half-power switch. The **MYNA** is a circuit-modelled two-channel high-gain lead head with tubes that glow behind its chrome bars.
+- **Amp:** six heads. **ONYX** has three tube channels (Clean, Crunch, Lead). The **KESTREL K-800** is a circuit-modelled single-channel British master-volume lead head with an EL34 power amp. **WREN** is an **acoustic-guitar simulator** for electric DI. The **ORIOLE-100** is a two-channel British head with spring reverb and a half-power switch. The **MYNA** is a circuit-modelled two-channel high-gain lead head with tubes that glow behind its chrome bars. The **NIGHTJAR** is a three-channel modern high-gain head with 6L6s, each channel with its own gain, EQ, volume and presence.
 - **4 drive and dynamics pedals:** compressor, overdrive, distortion and fuzz.
 - **Cabinet:** 3 built-in speaker models or your own impulse response, with a mic you drag across the speaker.
 - **9-band graphic EQ** with analog-matched bands and a live response curve.
 - **5 stereo effects:** doubler, chorus, phaser, tape echo and a shimmer reverb. Delay and reverb tails keep ringing when switched off.
 - **Chromatic tuner** with strobe and adjustable A4 reference.
-- **22 factory presets**, user presets, and the last state restored on launch.
+- **26 factory presets**, user presets, and the last state restored on launch.
 - **In-app updates:** the standalone finds new releases and updates itself and your installed plugins.
-- **Plugin parameters are host-automatable**, and the DSP runs at **4x oversampling** for the drive stages (8x on the K-800, the ORIOLE-100 and the MYNA).
+- **Plugin parameters are host-automatable**, and the DSP runs at **4x oversampling** for the drive stages (8x on the K-800, the ORIOLE-100, the MYNA and the NIGHTJAR).
 - Builds for **Windows, macOS and Linux** (the macOS and Linux builds compile in CI but haven't been tested).
 
 ## The rig
@@ -41,7 +41,7 @@ Click a footswitch to engage a pedal.
 
 ### Amplifier
 
-The **HEAD** dropdown at the top right of the amp page picks the head: **MYNA**, **ONYX**, **KESTREL K-800**, **WREN** or **ORIOLE-100**.
+The **HEAD** dropdown at the top right of the amp page picks the head: **MYNA**, **NIGHTJAR**, **ONYX**, **KESTREL K-800**, **WREN** or **ORIOLE-100**.
 
 #### MYNA
 
@@ -53,6 +53,16 @@ A two-channel 100 W lead head in the classic high-gain American style: black tol
 - **OVERDRIVE** models a high-gain preamp at circuit level: five cascaded 12AX7 stages in real volts, where blocking distortion and bias shift come from the capacitor states (this was ONYX's Lead II channel).
 - **NORMAL** shares its input stage, then a 470 pF bright cap across the 1M gain pot (a treble lift that fades as the gain comes up) and one partly bypassed gain stage: clean low down, breaking up near the top. **CRUNCH** switches in a cold-biased stage behind it.
 - The one **BRIGHT** toggle acts on the selected channel. Both channels feed the same tone stack and a 6L6 push-pull power amp with an output transformer, speaker load and a negative-feedback loop that **PRESENCE** and **DEPTH** act on, so the amp loosens and brightens when pushed. It runs at 8x oversampling.
+
+#### NIGHTJAR
+
+![The NIGHTJAR head on the Nightjar Lead preset](docs/screenshots/nightjar.png)
+
+A three-channel 100 W head with 6L6s in the modern high-gain American style: a red lacquer plate with pinstripes over a gloss black control panel, a red and white racing stripe running behind the knobs, and chrome-framed **SELECT** buttons that light green, blue or red for the selected channel.
+
+- Each of the three channels is complete: its own **GAIN, LOW, MID, HIGH, VOLUME** and **PRESENCE**. There is no master; each channel's VOLUME is its own. A **STANDBY** rocker and a **POWER** switch with a pilot lamp.
+- All three share the MYNA's circuit-level input stage. **CHANNEL 1** (clean) is a bright cap across its GAIN pot and one stage. **CHANNEL 2** (crunch) adds a cold clipper and a recovery stage, running from light crunch low down to high gain at the top. **CHANNEL 3** (lead) is the MYNA's high-gain stages with the bass cut ahead of them, so it stays tight, and restored after them.
+- The selected channel's PRESENCE acts on a 6L6 push-pull power amp. At noon the three channels sit within about 2 dB of each other. It runs at 8x oversampling.
 
 #### ONYX
 
@@ -134,7 +144,7 @@ Shows the note, a cents needle, a strobe and the nearest standard-tuning string.
 
 ## Presets
 
-22 factory presets: **Init, Glass Clean, Ambient Shimmer, Classic Crunch, Blues Lead, K-800 Crunch, K-800 Boosted Lead, Oriole-100 Clean, Oriole-100 Crunch, Oriole-100 Doom, Myna Clean, Myna Crunch, Myna Rhythm, Myna Lead, Myna Solo, Aggro Lush, Fuzz Wall, Rodent Grunge, Acoustic 1, Acoustic 2, Acoustic 3, Acoustic Lake**.
+26 factory presets: **Init, Glass Clean, Ambient Shimmer, Classic Crunch, Blues Lead, K-800 Crunch, K-800 Boosted Lead, Oriole-100 Clean, Oriole-100 Crunch, Oriole-100 Doom, Myna Clean, Myna Crunch, Myna Rhythm, Myna Lead, Myna Solo, Nightjar Clean, Nightjar Crunch, Nightjar Rhythm, Nightjar Lead, Aggro Lush, Fuzz Wall, Rodent Grunge, Acoustic 1, Acoustic 2, Acoustic 3, Acoustic Lake**.
 
 **SAVE** stores your own presets as JSON in `%AppData%\Jwala\presets\`. **Ctrl+←/→** steps through presets.
 
@@ -216,12 +226,12 @@ Jwala.exe --render in.wav out.wav "Classic Crunch" amp.GAIN=0.7 ir=my_cab.wav
 - **Framework:** [nih-plug](https://github.com/robbert-vdh/nih-plug) for VST3/CLAP. The DSP in `rust/src/dsp/` is independent of the plugin layer.
 - **UI:** a custom **wgpu** renderer. One instanced shader draws every primitive (rounded rects, mipmapped images, glyph-atlas text, glows, lines); pedal and knob soft shadows are real GPU blur passes, cached until the layout changes.
 - **Fonts:** embedded (in the C# version too), so the UI looks the same on every platform: Selawik (Segoe UI's open substitute) and Arimo Bold (for Arial Bold), both SIL OFL, with DejaVu Sans for symbols. Licences are in `assets/fonts/`. The "Jwala" title is a pre-rendered Segoe Script image (`assets/logo_*.png`); regenerate it on Windows with `cargo test --lib bake_logo -- --ignored --nocapture`.
-- **Amp DSP:** 4x oversampled pedals, preamp, tone stack and power amp (8x for the K-800, the ORIOLE-100 and the MYNA, whose triodes use the Koren plate-current model); the tone stack uses the Yeh & Smith circuit discretization. The circuit-level power amp takes its part values from a voicing: cold-biased beam tetrodes under heavy feedback for the MYNA, EL34s with light feedback for the K-800 and the ORIOLE-100 (with a lower plate supply at HALF power). The ORIOLE-100's spring reverb is three delay lines with dispersive all-pass chains in their loops, so each return is smeared into a chirp.
+- **Amp DSP:** 4x oversampled pedals, preamp, tone stack and power amp (8x for the K-800, the ORIOLE-100, the MYNA and the NIGHTJAR, whose triodes use the Koren plate-current model); the tone stack uses the Yeh & Smith circuit discretization. The circuit-level power amp takes its part values from a voicing: cold-biased beam tetrodes under heavy feedback for the MYNA and the NIGHTJAR, EL34s with light feedback for the K-800 and the ORIOLE-100 (with a lower plate supply at HALF power). The ORIOLE-100's spring reverb is three delay lines with dispersive all-pass chains in their loops, so each return is smeared into a chirp.
 - **Reverb:** a 16-line Hadamard feedback delay network with allpass diffusers, slowly wandering line lengths and a phase-aligned octave-up grain shifter for the shimmer.
 - **EQ:** the band gains are fitted with the Välimäki & Liski cascade graphic-EQ method.
 - **Cab:** a zero-latency partitioned convolver (direct head plus FFT partitions sharing one input FFT).
 - **Acoustic sim:** corrects the magnetic pickup's coil resonance, adds string sparkle with a level-independent 2nd-harmonic exciter, then convolves with a synthetic modal body IR plus air-cavity and top-plate resonators. Its tone was matched against a real acoustic recording.
-- `legacy-csharp/` holds the original C# / .NET 8 / NAudio version of the app. It's kept in step with the Rust version (the KESTREL K-800, the ORIOLE-100, the MYNA, the high-quality pedals, EQ and cab), and offline renders from the two match to float rounding for every factory preset.
+- `legacy-csharp/` holds the original C# / .NET 8 / NAudio version of the app. It's kept in step with the Rust version (the KESTREL K-800, the ORIOLE-100, the MYNA, the NIGHTJAR, the high-quality pedals, EQ and cab), and offline renders from the two match to float rounding for every factory preset.
 - See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 
 ## License

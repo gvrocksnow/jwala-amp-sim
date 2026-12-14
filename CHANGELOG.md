@@ -2,6 +2,26 @@
 
 All notable changes to Jwala are recorded here, newest first.
 
+## [0.8.0] - 2026-12-14
+
+### Added
+- **NIGHTJAR amp head (Rust and C#):** a sixth head in the **HEAD** dropdown, listed after the MYNA: a three-channel 100 W head with 6L6s in the modern high-gain American style, at 8x oversampling. Each channel is complete: its own GAIN, LOW, MID, HIGH, VOLUME and PRESENCE. There is no master and no resonance.
+  - All three channels share LEAD II's input stage.
+  - **CHANNEL 1 (clean):** a 470 pF bright cap across its GAIN pot, then one stage.
+  - **CHANNEL 2 (crunch):** a stage, then a cold clipper behind a 1M / 47k pad, then a recovery stage. It runs from a light crunch at 2 to high gain at 10.
+  - **CHANNEL 3 (lead):** LEAD II's gain stages, with the bass cut ahead of them at about 160 Hz to keep it tight and a shelf after them to restore the lows.
+  - Each channel has its own tone stack and its VOLUME is its master. The selected channel's PRESENCE goes into LEAD II's 6L6 power amp with a fixed depth. At noon the three channels sit within about 2 dB of each other.
+- **NIGHTJAR panel:** a red lacquer plate with pinstripes over a gloss black 100 W-layout control panel, with a red and white racing stripe running behind the knobs and chrome-framed SELECT buttons.
+  - The knobs turn a red pointer over an even printed scale of 11 ticks, all on one row.
+  - The **SELECT** buttons light green, blue or red for the selected channel. **STANDBY** rocks down for standby, and **POWER** has a pilot lamp.
+- **New parameters:** `amp.CHANNEL` 11, 12 and 13 (NIGHTJAR CLEAN, CRUNCH and LEAD), and `nightjar.CH<n> GAIN / LOW / MID / HIGH / VOLUME / PRESENCE` for n = 1–3. Factory presets **Nightjar Clean**, **Nightjar Crunch**, **Nightjar Rhythm** and **Nightjar Lead** (26 in all).
+
+### Changed
+- **README screenshots:** retaken at 0.8.0, with a new one of the NIGHTJAR on the Nightjar Lead preset.
+
+### Version
+- Bumped to 0.8.0 in `rust/Cargo.toml` and `legacy-csharp/src/Jwala.csproj`.
+
 ## [0.7.0] - 2026-12-11
 
 ### Added
