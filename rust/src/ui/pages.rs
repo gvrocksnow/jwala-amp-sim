@@ -699,12 +699,12 @@ fn amp_page(app: &mut App, p: &mut Painter, r: Rect) {
 
 /// The heads offered by the amp page's HEAD dropdown, in `spec::HEAD_*` order: (name, blurb, faceplate image).
 const HEADS: [(&str, &str, &str); 6] = [
-    ("ONYX", "Three tube channels", "amp_head.png"),
-    ("KESTREL K-800", "100 W master-volume lead", "kestrel_head.png"),
-    ("WREN", "Acoustic guitar simulator", "wren_head.png"),
-    ("ORIOLE-100", "Two-channel 100 W with spring reverb", "oriole_head.png"),
-    ("MYNA", "Two-channel 100 W lead, SLO style", "myna_head.png"),
-    ("NIGHTJAR", "Three-channel 100 W, 6L6, 5150III style", "nightjar_head.png"),
+    ("ONYX", "Three tube channels (original design)", "amp_head.png"),
+    ("KESTREL K-800", "Lead head, Marshall JCM800 2203", "kestrel_head.png"),
+    ("WREN", "Acoustic guitar simulator (original design)", "wren_head.png"),
+    ("ORIOLE-100", "2-channel, Orange Rockerverb 100", "oriole_head.png"),
+    ("MYNA", "2-channel lead, Soldano SLO-100", "myna_head.png"),
+    ("NIGHTJAR", "Three-channel 100 W, EVH 5150III 6L6", "nightjar_head.png"),
 ];
 
 /// A head's faceplate shrunk to fit `b` (aspect kept, centred), on a dark well.
@@ -787,11 +787,19 @@ fn head_select(app: &mut App, p: &mut Painter, r: Rect, cur: usize) {
 
     let row = 52.0;
     let mw = 320.0;
-    let m = Rect::new(br.right() - mw, br.bottom() + 4.0, mw, HEADS.len() as f32 * row + 8.0);
+    let notice = wrap_lines(Font::Regular, NOTICE_PT, TRADEMARK_NOTICE, mw - 28.0);
+    let foot = 14.0 + notice.len() as f32 * NOTICE_LINE;
+    let m = Rect::new(br.right() - mw, br.bottom() + 4.0, mw, HEADS.len() as f32 * row + 8.0 + foot);
     p.rrect(Rect::new(m.x + 4.0, m.y + 6.0, m.w, m.h), 8.0, rgba(0, 0, 0, 120));
     p.rrect(m, 8.0, rgb(27, 27, 30));
     p.rrect_stroke(m, 8.0, 1.0, rgb(71, 71, 74));
     app.hits.push((m, Hit::Block));
+    // the footer: the trademark notice under the list
+    let fy = m.y + 4.0 + HEADS.len() as f32 * row + 6.0;
+    p.line(m.x + 14.0, fy, m.right() - 14.0, fy, 1.0, rgba(255, 255, 255, 18));
+    for (k, line) in notice.iter().enumerate() {
+        p.text(Font::Regular, NOTICE_PT, line, m.x + 14.0, fy + 6.0 + k as f32 * NOTICE_LINE, rgba(205, 210, 220, 110));
+    }
     for (slot, &i) in spec::HEAD_ORDER.iter().enumerate() {
         let (name, blurb, img) = HEADS[i];
         let hit = Hit::AmpModel(i as u8);
@@ -814,6 +822,29 @@ fn head_select(app: &mut App, p: &mut Painter, r: Rect, cur: usize) {
     }
 }
 
+/// The legal notice at the foot of the HEAD dropdown: the real amps the heads are based on are named only to describe them.
+pub(crate) const TRADEMARK_NOTICE: &str = "Marshall, JCM800, Orange, Rockerverb, Soldano, SLO-100, EVH and 5150III are trademarks or registered trademarks of their respective owners (e.g. Boutique Amps Distribution for Soldano and SLO-100). They are named only to identify the amps whose sound was studied. Jwala is not affiliated with or endorsed by them.";
+const NOTICE_PT: f32 = 7.0;
+const NOTICE_LINE: f32 = 11.0;
+
+/// `s` word-wrapped to lines no wider than `width`.
+fn wrap_lines(font: Font, pt: f32, s: &str, width: f32) -> Vec<String> {
+    let mut lines: Vec<String> = Vec::new();
+    let mut cur = String::new();
+    for w in s.split(' ') {
+        let trial = if cur.is_empty() { w.to_string() } else { format!("{cur} {w}") };
+        if !cur.is_empty() && text::measure(font, pt, &trial) > width {
+            lines.push(std::mem::replace(&mut cur, w.to_string()));
+        } else {
+            cur = trial;
+        }
+    }
+    if !cur.is_empty() {
+        lines.push(cur);
+    }
+    lines
+}
+
 fn onyx_page(app: &mut App, p: &mut Painter, r: Rect) {
     const PRINT: Color = [232.0 / 255.0, 230.0 / 255.0, 222.0 / 255.0, 0.92];
     let l = amp_layout(app, r);
@@ -823,7 +854,7 @@ fn onyx_page(app: &mut App, p: &mut Painter, r: Rect) {
 
     p.fill(r, SLATE);
     p.text(Font::Semibold, 15.0, "AMPLIFIER", 30.0, r.y + 20.0, rgb(240, 242, 245));
-    p.text(Font::Regular, 9.0, "ONYX: three tube channels — click a channel LED to switch, drag knobs (Shift = fine, double-click = reset)", 33.0, r.y + 52.0, rgba(205, 210, 220, 150));
+    p.text(Font::Regular, 9.0, "ONYX: three tube channels, an original design with a Marshall-style tone stack — click a channel LED to switch, drag knobs (Shift = fine, double-click = reset)", 33.0, r.y + 52.0, rgba(205, 210, 220, 150));
 
     // GPU soft shadows like the pedal pages: the stack on the slate, then the knobs and LEDs on the faceplate
     let u = hw / 1.6;
@@ -979,7 +1010,7 @@ fn kestrel_page(app: &mut App, p: &mut Painter, r: Rect) {
 
     p.fill(r, SLATE);
     p.text(Font::Semibold, 15.0, "AMPLIFIER", 30.0, r.y + 20.0, rgb(240, 242, 245));
-    p.text(Font::Regular, 9.0, "KESTREL K-800: a 100 W single-channel master-volume lead head — click a jack for the HIGH or LOW input, drag knobs (Shift = fine, double-click = reset)", 33.0, r.y + 52.0, rgba(205, 210, 220, 150));
+    p.text(Font::Regular, 9.0, "KESTREL K-800: a 100 W single-channel master-volume lead head based on the Marshall JCM800 2203 — click a jack for the HIGH or LOW input, drag knobs (Shift = fine, double-click = reset)", 33.0, r.y + 52.0, rgba(205, 210, 220, 150));
 
     let u = kw / 1.6;
     let key = layout_key(r, 8);
@@ -1131,7 +1162,7 @@ fn wren_page(app: &mut App, p: &mut Painter, r: Rect) {
 
     p.fill(r, SLATE);
     p.text(Font::Semibold, 15.0, "AMPLIFIER", 30.0, r.y + 20.0, rgb(240, 242, 245));
-    p.text(Font::Regular, 9.0, "WREN: turns a magnetic-pickup DI into a miked acoustic guitar — drag knobs (Shift = fine, double-click = reset), flip the toggles", 33.0, r.y + 52.0, rgba(205, 210, 220, 150));
+    p.text(Font::Regular, 9.0, "WREN: an original acoustic simulator, not based on a real amp; it turns a magnetic-pickup DI into a miked acoustic guitar — drag knobs (Shift = fine, double-click = reset), flip the toggles", 33.0, r.y + 52.0, rgba(205, 210, 220, 150));
 
     // GPU soft shadows like the Onyx page: the stack on the slate, then the knobs on the panel
     let u = ww / 1.6;
@@ -1309,7 +1340,7 @@ fn oriole_page(app: &mut App, p: &mut Painter, r: Rect) {
 
     p.fill(r, SLATE);
     p.text(Font::Semibold, 15.0, "AMPLIFIER", 30.0, r.y + 20.0, rgb(240, 242, 245));
-    p.text(Font::Regular, 9.0, "ORIOLE-100: a two-channel 100 W head with spring reverb — flip the slot toggle for CLEAN or DIRTY, drag knobs (Shift = fine, double-click = reset)", 33.0, r.y + 52.0, rgba(205, 210, 220, 150));
+    p.text(Font::Regular, 9.0, "ORIOLE-100: a two-channel 100 W head with spring reverb, based on the Orange Rockerverb 100 — flip the slot toggle for CLEAN or DIRTY, drag knobs (Shift = fine, double-click = reset)", 33.0, r.y + 52.0, rgba(205, 210, 220, 150));
 
     let u = ow / 1.6;
     let key = layout_key(r, 11);
@@ -1485,7 +1516,7 @@ fn myna_page(app: &mut App, p: &mut Painter, r: Rect) {
 
     p.fill(r, SLATE);
     p.text(Font::Semibold, 15.0, "AMPLIFIER", 30.0, r.y + 20.0, rgb(240, 242, 245));
-    p.text(Font::Regular, 9.0, "MYNA: a two-channel 100 W lead head in the SLO style — flip the slot toggle for NORMAL or OVERDRIVE, drag knobs (Shift = fine, double-click = reset)", 33.0, r.y + 52.0, rgba(205, 210, 220, 150));
+    p.text(Font::Regular, 9.0, "MYNA: a two-channel 100 W lead head based on the Soldano SLO-100 — flip the slot toggle for NORMAL or OVERDRIVE, drag knobs (Shift = fine, double-click = reset)", 33.0, r.y + 52.0, rgba(205, 210, 220, 150));
 
     let u = mw / 1.6;
     let key = layout_key(r, 12);
@@ -1665,7 +1696,7 @@ fn nightjar_page(app: &mut App, p: &mut Painter, r: Rect) {
 
     p.fill(r, SLATE);
     p.text(Font::Semibold, 15.0, "AMPLIFIER", 30.0, r.y + 20.0, rgb(240, 242, 245));
-    p.text(Font::Regular, 9.0, "NIGHTJAR: a three-channel 100 W head in the 5150III style — press SELECT for a channel, drag knobs (Shift = fine, double-click = reset)", 33.0, r.y + 52.0, rgba(205, 210, 220, 150));
+    p.text(Font::Regular, 9.0, "NIGHTJAR: a three-channel 100 W head based on the EVH 5150III 100W 6L6 — press SELECT for a channel, drag knobs (Shift = fine, double-click = reset)", 33.0, r.y + 52.0, rgba(205, 210, 220, 150));
 
     let u = nw / 1.6;
     let key = layout_key(r, 13);

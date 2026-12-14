@@ -9,7 +9,7 @@ Jwala is a guitar amp simulator with a full signal chain: pedals, a tube amp, a 
 ## Features at a glance
 
 - **Signal chain:** Pedals → Amp → Cab → EQ → Effects, one page per stage.
-- **Amp:** six heads. **ONYX** has three tube channels (Clean, Crunch, Lead). The **KESTREL K-800** is a circuit-modelled single-channel British master-volume lead head with an EL34 power amp. **WREN** is an **acoustic-guitar simulator** for electric DI. The **ORIOLE-100** is a two-channel British head with spring reverb and a half-power switch. The **MYNA** is a circuit-modelled two-channel high-gain lead head with tubes that glow behind its chrome bars. The **NIGHTJAR** is a three-channel modern high-gain head with 6L6s, each channel with its own gain, EQ, volume and presence.
+- **Amp:** six heads. **ONYX** has three tube channels (Clean, Crunch, Lead), an original design. The **KESTREL K-800** is a circuit-modelled single-channel British master-volume lead head with an EL34 power amp, based on the Marshall JCM800 2203. **WREN** is an original **acoustic-guitar simulator** for electric DI. The **ORIOLE-100** is a two-channel British head with spring reverb and a half-power switch, based on the Orange Rockerverb 100. The **MYNA** is a circuit-modelled two-channel high-gain lead head with tubes that glow behind its chrome bars, based on the Soldano SLO-100. The **NIGHTJAR** is a three-channel modern high-gain head with 6L6s, each channel with its own gain, EQ, volume and presence, based on the EVH 5150III 100W 6L6.
 - **4 drive and dynamics pedals:** compressor, overdrive, distortion and fuzz.
 - **Cabinet:** 3 built-in speaker models or your own impulse response, with a mic you drag across the speaker.
 - **9-band graphic EQ** with analog-matched bands and a live response curve.
@@ -41,13 +41,13 @@ Click a footswitch to engage a pedal.
 
 ### Amplifier
 
-The **HEAD** dropdown at the top right of the amp page picks the head: **MYNA**, **NIGHTJAR**, **ONYX**, **KESTREL K-800**, **WREN** or **ORIOLE-100**.
+The **HEAD** dropdown at the top right of the amp page picks the head: **MYNA**, **NIGHTJAR**, **ONYX**, **KESTREL K-800**, **WREN** or **ORIOLE-100**. Each head's hint on the amp page names the amp it's based on (see [Trademarks](#trademarks-and-legal-notice)).
 
 #### MYNA
 
 ![The MYNA head on the Myna Lead preset](docs/screenshots/myna.png)
 
-A two-channel 100 W lead head in the classic high-gain American style: black tolex, tubes glowing behind polished chrome bars (they cool to grey glass when the power is off) and a clean silver panel.
+Based on the **Soldano SLO-100**. A two-channel 100 W lead head: black tolex, tubes glowing behind polished chrome bars (they cool to grey glass when the power is off) and a clean silver panel.
 
 - **NORMAL** (GAIN, VOLUME, with **BRIGHT** and **CRUNCH** toggles) and **OVERDRIVE** (GAIN, VOLUME), picked with a slot toggle; a shared **BASS, MIDDLE, TREBLE, PRESENCE, DEPTH** and **MASTER**; **STANDBY** and **POWER** toggles and a jewel lamp.
 - **OVERDRIVE** models a high-gain preamp at circuit level: five cascaded 12AX7 stages in real volts, where blocking distortion and bias shift come from the capacitor states (this was ONYX's Lead II channel).
@@ -58,7 +58,7 @@ A two-channel 100 W lead head in the classic high-gain American style: black tol
 
 ![The NIGHTJAR head on the Nightjar Lead preset](docs/screenshots/nightjar.png)
 
-A three-channel 100 W head with 6L6s in the modern high-gain American style: a red lacquer plate with pinstripes over a gloss black control panel, a red and white racing stripe running behind the knobs, and chrome-framed **SELECT** buttons that light green, blue or red for the selected channel.
+Based on the **EVH 5150III 100W 6L6**. A three-channel 100 W head with 6L6s: a red lacquer plate with pinstripes over a gloss black control panel, a red and white racing stripe running behind the knobs, and chrome-framed **SELECT** buttons that light green, blue or red for the selected channel.
 
 - Each of the three channels is complete: its own **GAIN, LOW, MID, HIGH, VOLUME** and **PRESENCE**. There is no master; each channel's VOLUME is its own. A **STANDBY** rocker and a **POWER** switch with a pilot lamp.
 - All three share the MYNA's circuit-level input stage. **CHANNEL 1** (clean) is a bright cap across its GAIN pot and one stage. **CHANNEL 2** (crunch) adds a cold clipper and a recovery stage, running from light crunch low down to high gain at the top. **CHANNEL 3** (lead) is the MYNA's high-gain stages with the bass cut ahead of them, so it stays tight, and restored after them.
@@ -67,6 +67,8 @@ A three-channel 100 W head with 6L6s in the modern high-gain American style: a r
 #### ONYX
 
 ![Amp on the Crunch channel](docs/screenshots/amp.png)
+
+An original design, not based on one real amp, with a Marshall-style tone stack.
 
 - **Clean / Crunch / Lead** channels with 2, 3 or 4 triode stages. Each stage has asymmetric grid-conduction clipping and dynamic bias shift, so the amp responds to how hard you pick.
 - **GAIN, BASS, MID, TREBLE** (a Marshall-style tone stack), **PRESENCE, DEPTH, MASTER** (drives the push-pull power amp, with supply sag) and a **BRIGHT** switch.
@@ -77,7 +79,7 @@ A three-channel 100 W head with 6L6s in the modern high-gain American style: a r
 
 ![The KESTREL K-800 head on the K-800 Crunch preset](docs/screenshots/k800.png)
 
-A 100 W single-channel master-volume lead head in the classic early-80s British style, with a polished gunmetal face plate cut with fine diagonal grooves. ONYX and the KESTREL each remember their own channel.
+Based on the **Marshall JCM800 2203**. A 100 W single-channel master-volume lead head with a polished gunmetal face plate cut with fine diagonal grooves. ONYX and the KESTREL each remember their own channel.
 
 - **HIGH** and **LOW** input jacks are its channels: click one to plug in (LOW is 6 dB down). The **BRIGHT** mini toggle sits between them.
 - **PRESENCE, BASS, MIDDLE, TREBLE, MASTER, PREAMP** and **VOLUME** (the rig's output level), then, continuing the knob row, a **STANDBY** toggle that mutes the head and a **POWER** toggle with the jewel lamp.
@@ -88,7 +90,7 @@ A 100 W single-channel master-volume lead head in the classic early-80s British 
 
 ![The WREN acoustic head on the Acoustic 1 preset](docs/screenshots/acoustic.png)
 
-The acoustic channel's own head: it turns an electric DI into an acoustic guitar. It's a light ash wood head with a fine grey grille, on a matching cabinet with brass corners, cream piping and rubber feet.
+An original design, not based on a real amp. The acoustic channel's own head: it turns an electric DI into an acoustic guitar. It's a light ash wood head with a fine grey grille, on a matching cabinet with brass corners, cream piping and rubber feet.
 
 - **BODY, BASS, MID, TREBLE, AIR, RESO** and **LEVEL** wood knobs, a brass **BRIGHT** toggle and a **POWER** lamp.
 - The cab's speaker is bypassed, and the guitar is heard through a spaced stereo pair of room mics.
@@ -101,7 +103,7 @@ The acoustic channel's own head: it turns an electric DI into an acoustic guitar
 
 ![The ORIOLE-100 head on the Oriole-100 Crunch preset](docs/screenshots/oriole.png)
 
-A two-channel 100 W British head with spring reverb: black tolex, a glossy black chevron face plate and a saffron panel, its knobs on one row with even printed scales.
+Based on the **Orange Rockerverb 100**. A two-channel 100 W British head with spring reverb: black tolex, a glossy black chevron face plate and a saffron panel, its knobs on one row with even printed scales.
 
 - **CLEAN** (VOLUME, TREBLE, BASS) and **DIRTY** (GAIN, BASS, MIDDLE, TREBLE, VOLUME), picked with a slot toggle; each channel's VOLUME is its own master.
 - A shared **REVERB** and **ATTENUATOR**, a three-way **HALF / STANDBY / FULL** bat toggle and a jewel **POWER** lamp.
@@ -237,3 +239,7 @@ Jwala.exe --render in.wav out.wav "Classic Crunch" amp.GAIN=0.7 ir=my_cab.wav
 ## License
 
 Code: [GPL-3.0](LICENSE). Artwork in `assets/`: [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+## Trademarks and legal notice
+
+Soldano and SLO-100 are trademarks or registered trademarks of their respective owners (e.g. Boutique Amps Distribution). Marshall and JCM800, Orange and Rockerverb, EVH and 5150III, Fender, Ibanez and every other reference to a real amplifier, guitar or company in this project and in the app are likewise trademarks or registered trademarks of their respective owners. They are named only to identify the amps whose sound and circuits were studied in building Jwala's own models; the heads have their own names, artwork and panels. Jwala is not affiliated with, sponsored by or endorsed by any of these companies. The app shows the same notice at the foot of the amp page's **HEAD** dropdown.

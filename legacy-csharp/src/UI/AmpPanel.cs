@@ -179,12 +179,12 @@ sealed class AmpPanel : WidgetSurface
     /// <summary>The heads offered by the HEAD dropdown: (name, blurb, faceplate image).</summary>
     static readonly (string Name, string Blurb, string Img)[] Heads =
     {
-        ("ONYX", "Three tube channels", "amp_head.png"),
-        ("KESTREL K-800", "100 W master-volume lead", "kestrel_head.png"),
-        ("WREN", "Acoustic guitar simulator", "wren_head.png"),
-        ("ORIOLE-100", "Two-channel 100 W with spring reverb", "oriole_head.png"),
-        ("MYNA", "Two-channel 100 W lead, SLO style", "myna_head.png"),
-        ("NIGHTJAR", "Three-channel 100 W, 6L6, 5150III style", "nightjar_head.png"),
+        ("ONYX", "Three tube channels (original design)", "amp_head.png"),
+        ("KESTREL K-800", "Lead head, Marshall JCM800 2203", "kestrel_head.png"),
+        ("WREN", "Acoustic guitar simulator (original design)", "wren_head.png"),
+        ("ORIOLE-100", "2-channel, Orange Rockerverb 100", "oriole_head.png"),
+        ("MYNA", "2-channel lead, Soldano SLO-100", "myna_head.png"),
+        ("NIGHTJAR", "Three-channel 100 W, EVH 5150III 6L6", "nightjar_head.png"),
     };
     /// <summary>The HEAD dropdown is open.</summary>
     bool headMenu;
@@ -301,7 +301,8 @@ sealed class AmpPanel : WidgetSurface
         // a click anywhere else closes the list
         W.Add(new CustomWidget { Bounds = r, OnPaint = (_, _, _, _) => { }, OnDown = (_, _) => CloseHeadMenu() });
         const float row = 52, mw = 320;
-        var mr = new RectangleF(br.Right - mw, br.Bottom + 4, mw, Heads.Length * row + 8);
+        float noticeH = NoticeHeight(mw - 28);
+        var mr = new RectangleF(br.Right - mw, br.Bottom + 4, mw, Heads.Length * row + 8 + 14 + noticeH);
         W.Add(new CustomWidget
         {
             Bounds = mr, Reach = 8,
@@ -312,6 +313,12 @@ sealed class AmpPanel : WidgetSurface
                 using var path = Gfx.Round(b, 8);
                 using (var bg = new SolidBrush(Color.FromArgb(27, 27, 30))) g.FillPath(bg, path);
                 using (var pen = new Pen(Color.FromArgb(71, 71, 74), 1)) g.DrawPath(pen, path);
+                // the footer: the trademark notice under the list
+                float fy = b.Y + 4 + Heads.Length * row + 6;
+                using (var lp = new Pen(Color.FromArgb(18, 255, 255, 255), 1)) g.DrawLine(lp, b.X + 14, fy, b.Right - 14, fy);
+                using (var f = Fonts.Get("Segoe UI", 7f))
+                using (var tb = new SolidBrush(Color.FromArgb(110, 205, 210, 220)))
+                    g.DrawString(TrademarkNotice, f, tb, new RectangleF(b.X + 14, fy + 6, b.Width - 28, noticeH + 2), Gfx.Typo);
             },
         });
         for (int slot = 0; slot < HeadOrder.Length; slot++)
@@ -537,7 +544,7 @@ sealed class AmpPanel : WidgetSurface
             g.DrawString("AMPLIFIER", tf, tb, 30, 20, Gfx.Typo);
         using (var sf = Fonts.Get("Segoe UI", 9f))
         using (var sbr = new SolidBrush(Color.FromArgb(150, 205, 210, 220)))
-            g.DrawString("WREN: turns a magnetic-pickup DI into a miked acoustic guitar — drag knobs (Shift = fine, double-click = reset), flip the toggles", sf, sbr, 33, 52, Gfx.Typo);
+            g.DrawString("WREN: an original acoustic simulator, not based on a real amp; it turns a magnetic-pickup DI into a miked acoustic guitar — drag knobs (Shift = fine, double-click = reset), flip the toggles", sf, sbr, 33, 52, Gfx.Typo);
         HeadLabel(g, r);
         var headImg = Assets.Image("wren_head.png");
         var cabImg = Assets.Image("wren_cab.png");
@@ -696,7 +703,7 @@ sealed class AmpPanel : WidgetSurface
             g.DrawString("AMPLIFIER", tf, tb, 30, 20, Gfx.Typo);
         using (var sf = Fonts.Get("Segoe UI", 9f))
         using (var sbr = new SolidBrush(Color.FromArgb(150, 205, 210, 220)))
-            g.DrawString("ORIOLE-100: a two-channel 100 W head with spring reverb — flip the slot toggle for CLEAN or DIRTY, drag knobs (Shift = fine, double-click = reset)", sf, sbr, 33, 52, Gfx.Typo);
+            g.DrawString("ORIOLE-100: a two-channel 100 W head with spring reverb, based on the Orange Rockerverb 100 — flip the slot toggle for CLEAN or DIRTY, drag knobs (Shift = fine, double-click = reset)", sf, sbr, 33, 52, Gfx.Typo);
         HeadLabel(g, r);
         var headImg = Assets.Image("oriole_head.png");
         var cabImg = Assets.Image("amp_cab.png");
@@ -992,7 +999,7 @@ sealed class AmpPanel : WidgetSurface
             g.DrawString("AMPLIFIER", tf, tb, 30, 20, Gfx.Typo);
         using (var sf = Fonts.Get("Segoe UI", 9f))
         using (var sbr = new SolidBrush(Color.FromArgb(150, 205, 210, 220)))
-            g.DrawString("NIGHTJAR: a three-channel 100 W head in the 5150III style — press SELECT for a channel, drag knobs (Shift = fine, double-click = reset)", sf, sbr, 33, 52, Gfx.Typo);
+            g.DrawString("NIGHTJAR: a three-channel 100 W head based on the EVH 5150III 100W 6L6 — press SELECT for a channel, drag knobs (Shift = fine, double-click = reset)", sf, sbr, 33, 52, Gfx.Typo);
         HeadLabel(g, r);
         var headImg = Assets.Image("nightjar_head.png");
         var cabImg = Assets.Image("amp_cab.png");
@@ -1030,7 +1037,7 @@ sealed class AmpPanel : WidgetSurface
             g.DrawString("AMPLIFIER", tf, tb, 30, 20, Gfx.Typo);
         using (var sf = Fonts.Get("Segoe UI", 9f))
         using (var sbr = new SolidBrush(Color.FromArgb(150, 205, 210, 220)))
-            g.DrawString("MYNA: a two-channel 100 W lead head in the SLO style — flip the slot toggle for NORMAL or OVERDRIVE, drag knobs (Shift = fine, double-click = reset)", sf, sbr, 33, 52, Gfx.Typo);
+            g.DrawString("MYNA: a two-channel 100 W lead head based on the Soldano SLO-100 — flip the slot toggle for NORMAL or OVERDRIVE, drag knobs (Shift = fine, double-click = reset)", sf, sbr, 33, 52, Gfx.Typo);
         HeadLabel(g, r);
         var headImg = Assets.Image("myna_head.png");
         var cabImg = Assets.Image("amp_cab.png");
@@ -1086,6 +1093,18 @@ sealed class AmpPanel : WidgetSurface
     }
 
     /// <summary>"HEAD" beside the head dropdown.</summary>
+    // The legal notice at the foot of the HEAD dropdown: the real amps the heads are based on are named only to describe them.
+    internal const string TrademarkNotice = "Marshall, JCM800, Orange, Rockerverb, Soldano, SLO-100, EVH and 5150III are trademarks or registered trademarks of their respective owners (e.g. Boutique Amps Distribution for Soldano and SLO-100). They are named only to identify the amps whose sound was studied. Jwala is not affiliated with or endorsed by them.";
+
+    // the notice's height wrapped to `width` at 7 pt
+    static float NoticeHeight(float width)
+    {
+        using var bmp = new Bitmap(1, 1);
+        using var g = Graphics.FromImage(bmp);
+        using var f = Fonts.Get("Segoe UI", 7f);
+        return g.MeasureString(TrademarkNotice, f, (int)width, Gfx.Typo).Height;
+    }
+
     static void HeadLabel(Graphics g, Rectangle r)
     {
         var br = HeadButton(r);
@@ -1103,7 +1122,7 @@ sealed class AmpPanel : WidgetSurface
             g.DrawString("AMPLIFIER", tf, tb, 30, 20, Gfx.Typo);
         using (var sf = Fonts.Get("Segoe UI", 9f))
         using (var sbr = new SolidBrush(Color.FromArgb(150, 205, 210, 220)))
-            g.DrawString("KESTREL K-800: a 100 W single-channel master-volume lead head — click a jack for the HIGH or LOW input, drag knobs (Shift = fine, double-click = reset)", sf, sbr, 33, 52, Gfx.Typo);
+            g.DrawString("KESTREL K-800: a 100 W single-channel master-volume lead head based on the Marshall JCM800 2203 — click a jack for the HIGH or LOW input, drag knobs (Shift = fine, double-click = reset)", sf, sbr, 33, 52, Gfx.Typo);
         HeadLabel(g, r);
         var headImg = Assets.Image("kestrel_head.png");
         var cabImg = Assets.Image("amp_cab.png");
@@ -1235,7 +1254,7 @@ sealed class AmpPanel : WidgetSurface
             g.DrawString("AMPLIFIER", tf, tb, 30, 20, Gfx.Typo);
         using (var sf = Fonts.Get("Segoe UI", 9f))
         using (var sb = new SolidBrush(Color.FromArgb(150, 205, 210, 220)))
-            g.DrawString("ONYX: three tube channels — click a channel LED to switch, drag knobs (Shift = fine, double-click = reset)", sf, sb, 33, 52, Gfx.Typo);
+            g.DrawString("ONYX: three tube channels, an original design with a Marshall-style tone stack — click a channel LED to switch, drag knobs (Shift = fine, double-click = reset)", sf, sb, 33, 52, Gfx.Typo);
         HeadLabel(g, r);
 
         // soft shadows like the pedal pages: the stack on the slate, then the knobs and LEDs on the faceplate

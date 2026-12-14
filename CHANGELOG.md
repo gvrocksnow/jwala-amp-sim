@@ -5,7 +5,7 @@ All notable changes to Jwala are recorded here, newest first.
 ## [0.8.0] - 2026-12-14
 
 ### Added
-- **NIGHTJAR amp head (Rust and C#):** a sixth head in the **HEAD** dropdown, listed after the MYNA: a three-channel 100 W head with 6L6s in the modern high-gain American style, at 8x oversampling. Each channel is complete: its own GAIN, LOW, MID, HIGH, VOLUME and PRESENCE. There is no master and no resonance.
+- **NIGHTJAR amp head (Rust and C#):** a sixth head in the **HEAD** dropdown, listed after the MYNA: a three-channel 100 W head with 6L6s, based on the EVH 5150III 100W 6L6, at 8x oversampling. Each channel is complete: its own GAIN, LOW, MID, HIGH, VOLUME and PRESENCE. There is no master and no resonance.
   - All three channels share LEAD II's input stage.
   - **CHANNEL 1 (clean):** a 470 pF bright cap across its GAIN pot, then one stage.
   - **CHANNEL 2 (crunch):** a stage, then a cold clipper behind a 1M / 47k pad, then a recovery stage. It runs from a light crunch at 2 to high gain at 10.
@@ -17,6 +17,9 @@ All notable changes to Jwala are recorded here, newest first.
 - **New parameters:** `amp.CHANNEL` 11, 12 and 13 (NIGHTJAR CLEAN, CRUNCH and LEAD), and `nightjar.CH<n> GAIN / LOW / MID / HIGH / VOLUME / PRESENCE` for n = 1–3. Factory presets **Nightjar Clean**, **Nightjar Crunch**, **Nightjar Rhythm** and **Nightjar Lead** (26 in all).
 
 ### Changed
+- **Amp page hints and the HEAD dropdown (Rust and C#)** name the amp each head is based on: the KESTREL K-800 the Marshall JCM800 2203, the ORIOLE-100 the Orange Rockerverb 100, the MYNA the Soldano SLO-100 and the NIGHTJAR the EVH 5150III 100W 6L6; ONYX and WREN are marked as original designs.
+- **Trademark notice:** the HEAD dropdown has a footer under the list of heads, and the README ends with a trademarks and legal notice section: Soldano and SLO-100 and the other real amps named are trademarks or registered trademarks of their respective owners (e.g. Boutique Amps Distribution), named only to identify the amps studied, and Jwala is not affiliated with or endorsed by them.
+- The README describes each head as based on its real amp.
 - **README screenshots:** retaken at 0.8.0, with a new one of the NIGHTJAR on the Nightjar Lead preset.
 
 ### Version
