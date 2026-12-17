@@ -119,7 +119,7 @@ static class Program
         int ch = reader.WaveFormat.Channels;
         using var w = new WaveFileWriter(args[2], WaveFormat.CreateIeeeFloatWaveFormat(fs, 2));
         var inter = new float[256 * ch];
-        float[] mono = new float[256], l = new float[256], r = new float[256], st2 = new float[512];
+        float[] mono = new float[256], monoR = new float[256], l = new float[256], r = new float[256], st2 = new float[512];
         var sw = Stopwatch.StartNew();
         long total = 0;
         // render input followed by 4 s of silence so delay/reverb tails are audible
@@ -128,9 +128,9 @@ static class Program
         {
             int read = reader.Read(inter, 0, inter.Length);
             int frames = read / ch;
-            if (frames == 0) { if (tail <= 0) break; frames = (int)Math.Min(256, tail); tail -= frames; Array.Clear(mono); }
-            else for (int i = 0; i < frames; i++) mono[i] = inter[i * ch];
-            rig.Process(mono.AsSpan(0, frames), l.AsSpan(0, frames), r.AsSpan(0, frames));
+            if (frames == 0) { if (tail <= 0) break; frames = (int)Math.Min(256, tail); tail -= frames; Array.Clear(mono); Array.Clear(monoR); }
+            else for (int i = 0; i < frames; i++) { mono[i] = inter[i * ch]; monoR[i] = ch > 1 ? inter[i * ch + 1] : mono[i]; }
+            rig.Process(mono.AsSpan(0, frames), monoR.AsSpan(0, frames), l.AsSpan(0, frames), r.AsSpan(0, frames));
             for (int i = 0; i < frames; i++) { st2[2 * i] = l[i]; st2[2 * i + 1] = r[i]; }
             w.WriteSamples(st2, 0, frames * 2);
             total += frames;

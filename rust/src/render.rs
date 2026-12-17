@@ -25,7 +25,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     }
     let st = RigState::from_map(&state);
 
-    let (mono, fs) = read_mono(inp)?;
+    let (left, right, fs) = read_stereo(inp)?;
 
     let mut rig = Rig::new(fs as f64, &st, 256);
     let user = match &ir_path {
@@ -36,20 +36,22 @@ pub fn run(args: &[String]) -> Result<(), String> {
         None => None,
     };
     let cab = crate::dsp::convolver::build_cab(fs as f64, st.cab.model as usize, user.as_ref().map(|(d, r)| (&d[..], *r)));
-    rig.swap_cab(cab);
+    rig.swap_cab(cab.clone(), cab);
     let out_spec = hound::WavSpec { channels: 2, sample_rate: fs, bits_per_sample: 32, sample_format: hound::SampleFormat::Float };
     let mut w = hound::WavWriter::create(outp, out_spec).map_err(|e| e.to_string())?;
-    let total = mono.len() + fs as usize * 4;
+    let total = left.len() + fs as usize * 4;
     let (mut l, mut r) = (vec![0.0f32; 256], vec![0.0f32; 256]);
     let t0 = std::time::Instant::now();
     let mut pos = 0;
     while pos < total {
         let n = (total - pos).min(256);
         let mut block = [0.0f32; 256];
-        for (i, b) in block.iter_mut().enumerate().take(n) {
-            *b = mono.get(pos + i).copied().unwrap_or(0.0);
+        let mut block_r = [0.0f32; 256];
+        for (i, (a, b)) in block.iter_mut().zip(block_r.iter_mut()).enumerate().take(n) {
+            *a = left.get(pos + i).copied().unwrap_or(0.0);
+            *b = right.get(pos + i).copied().unwrap_or(0.0);
         }
-        rig.process(&block[..n], &mut l[..n], &mut r[..n], &st, false);
+        rig.process(&block[..n], Some(&block_r[..n]), &mut l[..n], &mut r[..n], &st, false);
         for i in 0..n {
             w.write_sample(l[i]).map_err(|e| e.to_string())?;
             w.write_sample(r[i]).map_err(|e| e.to_string())?;
@@ -64,6 +66,12 @@ pub fn run(args: &[String]) -> Result<(), String> {
 
 /// A .wav file's first channel and its sample rate.
 fn read_mono(path: &str) -> Result<(Vec<f32>, u32), String> {
+    let (l, _, fs) = read_stereo(path)?;
+    Ok((l, fs))
+}
+
+/// A .wav file's first two channels (a mono file is duplicated) and its sample rate.
+fn read_stereo(path: &str) -> Result<(Vec<f32>, Vec<f32>, u32), String> {
     let mut reader = hound::WavReader::open(path).map_err(|e| format!("{path}: {e}"))?;
     let spec = reader.spec();
     let ch = spec.channels.max(1) as usize;
@@ -74,5 +82,7 @@ fn read_mono(path: &str) -> Result<(Vec<f32>, u32), String> {
             reader.samples::<i32>().map(|s| s.unwrap_or(0) as f32 * scale).collect()
         }
     };
-    Ok((samples.chunks(ch).map(|f| f[0]).collect(), spec.sample_rate))
+    let left: Vec<f32> = samples.chunks(ch).map(|f| f[0]).collect();
+    let right: Vec<f32> = if ch > 1 { samples.chunks(ch).map(|f| f[1]).collect() } else { left.clone() };
+    Ok((left, right, spec.sample_rate))
 }

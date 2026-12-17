@@ -340,33 +340,43 @@ fn run_asio(
 
 // ------------------------------------------------------------------ WASAPI / Core Audio / ALSA / JACK (cpal)
 
-/// Single-producer single-consumer sample FIFO between the input and output callbacks.
+/// Single-producer single-consumer stereo sample FIFO between the input and output callbacks.
 struct Fifo {
-    buf: Vec<AtomicU32>,
+    l: Vec<AtomicU32>,
+    r: Vec<AtomicU32>,
     w: AtomicUsize,
-    r: AtomicUsize,
+    rd: AtomicUsize,
 }
 
 impl Fifo {
     fn new(n: usize) -> Fifo {
-        Fifo { buf: (0..n).map(|_| AtomicU32::new(0)).collect(), w: AtomicUsize::new(0), r: AtomicUsize::new(0) }
+        Fifo {
+            l: (0..n).map(|_| AtomicU32::new(0)).collect(),
+            r: (0..n).map(|_| AtomicU32::new(0)).collect(),
+            w: AtomicUsize::new(0),
+            rd: AtomicUsize::new(0),
+        }
     }
-    fn push(&self, v: f32) {
+    fn push(&self, l: f32, r: f32) {
         let w = self.w.load(Ordering::Relaxed);
-        self.buf[w % self.buf.len()].store(v.to_bits(), Ordering::Relaxed);
+        let i = w % self.l.len();
+        self.l[i].store(l.to_bits(), Ordering::Relaxed);
+        self.r[i].store(r.to_bits(), Ordering::Relaxed);
         self.w.store(w + 1, Ordering::Release);
     }
     fn len(&self) -> usize {
-        self.w.load(Ordering::Acquire).saturating_sub(self.r.load(Ordering::Relaxed))
+        self.w.load(Ordering::Acquire).saturating_sub(self.rd.load(Ordering::Relaxed))
     }
-    fn pop(&self) -> f32 {
-        let r = self.r.load(Ordering::Relaxed);
-        let v = f32::from_bits(self.buf[r % self.buf.len()].load(Ordering::Relaxed));
-        self.r.store(r + 1, Ordering::Release);
-        v
+    fn pop(&self) -> (f32, f32) {
+        let rd = self.rd.load(Ordering::Relaxed);
+        let i = rd % self.l.len();
+        let l = f32::from_bits(self.l[i].load(Ordering::Relaxed));
+        let r = f32::from_bits(self.r[i].load(Ordering::Relaxed));
+        self.rd.store(rd + 1, Ordering::Release);
+        (l, r)
     }
     fn skip(&self, n: usize) {
-        self.r.fetch_add(n, Ordering::AcqRel);
+        self.rd.fetch_add(n, Ordering::AcqRel);
     }
 }
 
@@ -455,7 +465,8 @@ fn input_stream(dev: &cpal::Device, rate: u32, channel: usize, fifo: Arc<Fifo>) 
     let config: cpal::StreamConfig = cfg.into();
     let ch = config.channels as usize;
     let pick = channel.min(ch - 1);
-    fn build<T: SizedSample>(dev: &cpal::Device, config: &cpal::StreamConfig, ch: usize, pick: usize, fifo: Arc<Fifo>) -> Result<cpal::Stream, String>
+    let pick2 = (pick + 1).min(ch - 1);
+    fn build<T: SizedSample>(dev: &cpal::Device, config: &cpal::StreamConfig, ch: usize, pick: usize, pick2: usize, fifo: Arc<Fifo>) -> Result<cpal::Stream, String>
     where
         f32: FromSample<T>,
     {
@@ -463,7 +474,7 @@ fn input_stream(dev: &cpal::Device, rate: u32, channel: usize, fifo: Arc<Fifo>) 
             config,
             move |data: &[T], _| {
                 for f in data.chunks(ch) {
-                    fifo.push(<f32 as FromSample<T>>::from_sample_(f[pick]));
+                    fifo.push(<f32 as FromSample<T>>::from_sample_(f[pick]), <f32 as FromSample<T>>::from_sample_(f[pick2]));
                 }
             },
             |e| eprintln!("audio input error: {e}"),
@@ -472,10 +483,10 @@ fn input_stream(dev: &cpal::Device, rate: u32, channel: usize, fifo: Arc<Fifo>) 
         .map_err(|e| e.to_string())
     }
     match fmt {
-        cpal::SampleFormat::F32 => build::<f32>(dev, &config, ch, pick, fifo),
-        cpal::SampleFormat::I16 => build::<i16>(dev, &config, ch, pick, fifo),
-        cpal::SampleFormat::I32 => build::<i32>(dev, &config, ch, pick, fifo),
-        cpal::SampleFormat::U16 => build::<u16>(dev, &config, ch, pick, fifo),
+        cpal::SampleFormat::F32 => build::<f32>(dev, &config, ch, pick, pick2, fifo),
+        cpal::SampleFormat::I16 => build::<i16>(dev, &config, ch, pick, pick2, fifo),
+        cpal::SampleFormat::I32 => build::<i32>(dev, &config, ch, pick, pick2, fifo),
+        cpal::SampleFormat::U16 => build::<u16>(dev, &config, ch, pick, pick2, fifo),
         f => Err(format!("unsupported input format {f:?}")),
     }
 }
@@ -496,8 +507,10 @@ fn run_cpal(s: &AudioSettings, params: Arc<TubeParams>, shared: Arc<Shared>, rx:
         if have > n * 3 + 1024 {
             f2.skip(have - n * 2);
         }
-        for v in l.iter_mut() {
-            *v = if f2.len() > 0 { f2.pop() } else { 0.0 };
+        for (a, b) in l.iter_mut().zip(r.iter_mut()) {
+            let (x, y) = if f2.len() > 0 { f2.pop() } else { (0.0, 0.0) };
+            *a = x;
+            *b = y;
         }
         process(l, r);
     })?;
@@ -529,20 +542,23 @@ fn run_file(s: &AudioSettings, params: Arc<TubeParams>, shared: Arc<Shared>, rx:
             reader.samples::<i32>().map(|v| v.unwrap_or(0) as f32 * scale).collect()
         }
     };
-    let mono: Vec<f32> = samples.chunks(ch).map(|f| f[0]).collect();
-    if mono.is_empty() {
+    let left: Vec<f32> = samples.chunks(ch).map(|f| f[0]).collect();
+    if left.is_empty() {
         return Err("the DI file is empty".into());
     }
+    let right: Vec<f32> = if ch > 1 { samples.chunks(ch).map(|f| f[1]).collect() } else { left.clone() };
     let host = cpal::default_host();
     let out_dev = find_device(&host, &s.output_device, false).ok_or("no output device")?;
     let fs = out_dev.default_output_config().map_err(|e| e.to_string())?.sample_rate().0;
-    let di = crate::dsp::convolver::resample(&mono, spec.sample_rate, fs);
+    let di_l = crate::dsp::convolver::resample(&left, spec.sample_rate, fs);
+    let di_r = crate::dsp::convolver::resample(&right, spec.sample_rate, fs);
     let mut process = engine_fn(&params, &shared, fs as f64);
     let mut pos = 0usize;
     let (out, _, _) = output_stream(&out_dev, move |l, r| {
-        for v in l.iter_mut() {
-            *v = di[pos];
-            pos = (pos + 1) % di.len();
+        for (a, b) in l.iter_mut().zip(r.iter_mut()) {
+            *a = di_l[pos];
+            *b = di_r[pos];
+            pos = (pos + 1) % di_l.len();
         }
         process(l, r);
     })?;

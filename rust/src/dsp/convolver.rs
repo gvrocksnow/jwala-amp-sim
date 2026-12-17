@@ -31,6 +31,7 @@ const BUILTIN_SECONDS: f64 = 0.045;
 // ------------------------------------------------------------------ FFT
 
 /// In-place radix-2 complex FFT.
+#[derive(Clone)]
 pub struct Fft {
     n: usize,
     cos: Vec<f64>,
@@ -83,6 +84,7 @@ impl Fft {
 // ------------------------------------------------------------------ convolver
 
 /// A set of IRs ready to swap into the convolver: everything is allocated off the audio thread.
+#[derive(Clone)]
 pub struct PreparedIr {
     n_ir: usize,
     /// FFT partitions after the direct head (0 for IRs no longer than `B`).

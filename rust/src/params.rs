@@ -24,6 +24,8 @@ pub struct Persisted {
 
 pub struct TubeParams {
     pub globals: Vec<FloatParam>,
+    /// Process the right input channel separately instead of ignoring it (mono input default).
+    pub stereo_input: BoolParam,
     pub amp: Vec<FloatParam>,
     pub channel: IntParam,
     pub bright: BoolParam,
@@ -82,6 +84,7 @@ impl Default for TubeParams {
     fn default() -> Self {
         TubeParams {
             globals: spec::GLOBALS.iter().map(|p| knob("Global", p)).collect(),
+            stereo_input: BoolParam::new("Global Stereo Input", false),
             amp: spec::AMP_KNOBS.iter().map(|p| knob("Amp", p)).collect(),
             channel: IntParam::new("Amp Channel", 1, IntRange::Linear { min: 0, max: spec::LAST_CHANNEL })
                 .with_value_to_string(Arc::new(|v| spec::CHANNELS[v.clamp(0, spec::LAST_CHANNEL) as usize].to_string())),
@@ -170,6 +173,7 @@ impl TubeParams {
             input: self.globals[0].value(),
             gate: self.globals[1].value(),
             output: self.globals[2].value(),
+            stereo_input: self.stereo_input.value(),
             amp: AmpState {
                 gain: a(0),
                 bass: a(1),
@@ -219,6 +223,7 @@ impl TubeParams {
         for (p, s) in self.globals.iter().zip(&spec::GLOBALS) {
             d.insert(format!("global.{}", s.name), p.value());
         }
+        d.insert("global.STEREO".into(), self.stereo_input.value() as i32 as f32);
         for (p, s) in self.amp.iter().zip(&spec::AMP_KNOBS) {
             d.insert(format!("amp.{}", s.name), p.value());
         }
@@ -265,6 +270,7 @@ impl TubeParams {
         for (p, s) in self.globals.iter().zip(&spec::GLOBALS) {
             v.push((format!("global.{}", s.name), p.as_ptr(), "Global".into()));
         }
+        v.push(("global.STEREO".into(), self.stereo_input.as_ptr(), "Global".into()));
         for (p, s) in self.amp.iter().zip(&spec::AMP_KNOBS) {
             v.push((format!("amp.{}", s.name), p.as_ptr(), "Amp".into()));
         }

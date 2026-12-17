@@ -30,8 +30,8 @@ pub struct Shared {
     /// The loaded user IR, if any; `user_ir_version` bumps whenever it changes.
     pub user_ir: Mutex<Option<UserIr>>,
     pub user_ir_version: AtomicU32,
-    /// A freshly built cab IR waiting for the audio thread.
-    pending_ir: Mutex<Option<PreparedIr>>,
+    /// A freshly built cab IR waiting for the audio thread (one per input channel).
+    pending_ir: Mutex<Option<(PreparedIr, PreparedIr)>>,
     /// Cab model the standalone host should build (-1 = none), set from the audio thread.
     pub cab_request: std::sync::atomic::AtomicI32,
     /// IRs the audio thread swapped out, dropped on the next build (keeps deallocation off the audio thread).
@@ -47,11 +47,12 @@ impl Shared {
         if fs <= 0.0 {
             return;
         }
-        let ir = {
+        let (ir_l, ir_r) = {
             let user = self.user_ir.lock().unwrap();
-            build_cab(fs, model, user.as_ref().map(|u| (u.data.as_slice(), u.rate)))
+            let ir = build_cab(fs, model, user.as_ref().map(|u| (u.data.as_slice(), u.rate)));
+            (ir.clone(), ir)
         };
-        *self.pending_ir.lock().unwrap() = Some(ir);
+        *self.pending_ir.lock().unwrap() = Some((ir_l, ir_r));
         self.retired_ir.lock().unwrap().clear();
     }
 
@@ -89,6 +90,7 @@ pub struct Engine {
     shared: Arc<Shared>,
     rig: Rig,
     input: Vec<f32>,
+    input_r: Vec<f32>,
     cab_built: (i32, u32),
 }
 
@@ -108,13 +110,15 @@ impl Engine {
         let model = st.cab.model as usize;
         {
             let user = shared.user_ir.lock().unwrap();
-            rig.swap_cab(build_cab(fs, model, user.as_ref().map(|u| (u.data.as_slice(), u.rate))));
+            let ir = build_cab(fs, model, user.as_ref().map(|u| (u.data.as_slice(), u.rate)));
+            rig.swap_cab(ir.clone(), ir);
         }
         let cab_built = (model as i32, shared.user_ir_version.load(Ordering::Relaxed));
-        Engine { params, shared, rig, input: vec![0.0; max], cab_built }
+        Engine { params, shared, rig, input: vec![0.0; max], input_r: vec![0.0; max], cab_built }
     }
 
-    /// `l` holds the mono input on entry; `l`/`r` hold the stereo output on return.
+    /// `l` holds the left input and `r` the right input on entry (the right is ignored unless the
+    /// stereo-input toggle is on); `l`/`r` hold the stereo output on return.
     /// `request_cab(model)` is called when the cab IR must be rebuilt off the audio thread.
     pub fn process(&mut self, l: &mut [f32], r: &mut [f32], request_cab: &mut dyn FnMut(usize)) {
         let t0 = std::time::Instant::now();
@@ -128,13 +132,14 @@ impl Engine {
             request_cab(want.0 as usize);
         }
         if let Ok(mut slot) = shared.pending_ir.try_lock() {
-            if let Some(ir) = slot.take() {
-                let old = self.rig.swap_cab(ir);
+            if let Some((ir_l, ir_r)) = slot.take() {
+                let (old_l, old_r) = self.rig.swap_cab(ir_l, ir_r);
                 if let Ok(mut retired) = shared.retired_ir.try_lock() {
-                    if retired.len() < retired.capacity() {
-                        retired.push(old);
+                    if retired.len() + 2 <= retired.capacity() {
+                        retired.push(old_l);
+                        retired.push(old_r);
                     } else {
-                        *slot = Some(old); // no room without allocating: park it in the slot instead
+                        *slot = Some((old_l, old_r)); // no room without allocating: park them in the slot instead
                     }
                 }
             }
@@ -146,8 +151,9 @@ impl Engine {
         while off < n {
             let len = (n - off).min(self.input.len());
             self.input[..len].copy_from_slice(&l[off..off + len]);
+            self.input_r[..len].copy_from_slice(&r[off..off + len]);
             shared.tuner.write(&self.input[..len]);
-            self.rig.process(&self.input[..len], &mut l[off..off + len], &mut r[off..off + len], &st, muted);
+            self.rig.process(&self.input[..len], Some(&self.input_r[..len]), &mut l[off..off + len], &mut r[off..off + len], &st, muted);
             off += len;
         }
 
@@ -176,7 +182,7 @@ impl Default for Jwala {
     fn default() -> Self {
         let shared = Shared::default();
         shared.standalone.store(crate::STANDALONE.load(Ordering::Relaxed), Ordering::Relaxed);
-        shared.retired_ir.lock().unwrap().reserve(8);
+        shared.retired_ir.lock().unwrap().reserve(16);
         shared.cab_request.store(-1, Ordering::Relaxed);
         Jwala { params: Arc::new(TubeParams::default()), shared: Arc::new(shared), engine: None, scratch: Vec::new() }
     }

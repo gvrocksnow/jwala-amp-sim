@@ -198,28 +198,44 @@ impl Driver {
             return Err("the driver has no inputs or outputs".into());
         }
         let input = input.min(ins - 1);
+        let input2 = (input + 1).min(ins - 1);
         let out_r = if outs > 1 { 1 } else { 0 };
         let mut infos = vec![
             BufferInfo { is_input: 1, channel_num: input as Long, buffers: [std::ptr::null_mut(); 2] },
-            BufferInfo { is_input: 0, channel_num: 0, buffers: [std::ptr::null_mut(); 2] },
-            BufferInfo { is_input: 0, channel_num: out_r, buffers: [std::ptr::null_mut(); 2] },
         ];
-        if outs == 1 {
-            infos.pop();
-        }
+        let in2_idx = if ins > 1 {
+            let i = infos.len();
+            infos.push(BufferInfo { is_input: 1, channel_num: input2 as Long, buffers: [std::ptr::null_mut(); 2] });
+            Some(i)
+        } else {
+            None
+        };
+        let out_l_idx = infos.len();
+        infos.push(BufferInfo { is_input: 0, channel_num: 0, buffers: [std::ptr::null_mut(); 2] });
+        let out_r_idx = if outs > 1 {
+            let i = infos.len();
+            infos.push(BufferInfo { is_input: 0, channel_num: out_r, buffers: [std::ptr::null_mut(); 2] });
+            Some(i)
+        } else {
+            None
+        };
         static CALLBACKS: Callbacks = Callbacks { buffer_switch, sample_rate_did_change, asio_message, buffer_switch_time_info };
         let err = unsafe { ((*self.vt()).create_buffers)(self.p, infos.as_mut_ptr(), infos.len() as Long, frames as Long, &CALLBACKS) };
         if err != ASE_OK {
             return Err(format!("the driver couldn't create {frames}-sample buffers (error {err})"));
         }
         rt.in_type = self.channel_info(input, true).sample_type;
+        rt.in2_type = if in2_idx.is_some() { self.channel_info(input2, true).sample_type } else { rt.in_type };
         rt.out_type = self.channel_info(0, false).sample_type;
-        for t in [rt.in_type, rt.out_type] {
+        for t in [rt.in_type, rt.in2_type, rt.out_type] {
             if bytes_per_sample(t).is_none() {
                 unsafe { ((*self.vt()).dispose_buffers)(self.p) };
                 return Err(format!("unsupported ASIO sample format {t}"));
             }
         }
+        rt.in2 = in2_idx;
+        rt.out_l = out_l_idx;
+        rt.out_r = out_r_idx;
         rt.infos = infos;
         rt.frames = frames;
         rt.driver = self.p;
@@ -262,7 +278,11 @@ pub struct Runtime {
     infos: Vec<BufferInfo>,
     frames: usize,
     in_type: Long,
+    in2_type: Long,
     out_type: Long,
+    in2: Option<usize>,
+    out_l: usize,
+    out_r: Option<usize>,
     driver: *mut Iasio,
     post_output: bool,
     l: Vec<f32>,
@@ -276,7 +296,11 @@ impl Runtime {
             infos: Vec::new(),
             frames: 0,
             in_type: 0,
+            in2_type: 0,
             out_type: 0,
+            in2: None,
+            out_l: 0,
+            out_r: None,
             driver: std::ptr::null_mut(),
             post_output: false,
             l: vec![0.0; max_frames],
@@ -354,10 +378,15 @@ extern "system" fn buffer_switch(index: Long, _direct: AsioBool) {
     let idx = (index & 1) as usize;
     unsafe {
         read(rt.infos[0].buffers[idx] as *const u8, rt.in_type, &mut rt.l[..n]);
+        if let Some(j) = rt.in2 {
+            read(rt.infos[j].buffers[idx] as *const u8, rt.in2_type, &mut rt.r[..n]);
+        } else {
+            rt.r[..n].copy_from_slice(&rt.l[..n]);
+        }
         (rt.process)(&mut rt.l[..n], &mut rt.r[..n]);
-        write(rt.infos[1].buffers[idx] as *mut u8, rt.out_type, &rt.l[..n]);
-        if let Some(r) = rt.infos.get(2) {
-            write(r.buffers[idx] as *mut u8, rt.out_type, &rt.r[..n]);
+        write(rt.infos[rt.out_l].buffers[idx] as *mut u8, rt.out_type, &rt.l[..n]);
+        if let Some(j) = rt.out_r {
+            write(rt.infos[j].buffers[idx] as *mut u8, rt.out_type, &rt.r[..n]);
         }
         if rt.post_output {
             ((*(*rt.driver).vtbl).output_ready)(rt.driver);

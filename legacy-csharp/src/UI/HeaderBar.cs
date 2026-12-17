@@ -50,6 +50,15 @@ sealed class HeaderBar : WidgetSurface
         }
 
 
+        // stereo-input toggle, between the logo and the preset controls
+        W.Add(new SwitchWidget
+        {
+            Bounds = new RectangleF(174, 17, 130, 32), Text = "STEREO INPUT",
+            Get = () => m.StereoInput,
+            Click = () => m.StereoInput = !m.StereoInput,
+            LedColor = Color.FromArgb(90, 176, 255),
+        });
+
         // preset group (◀ name ▶ SAVE TUNER) centred between the logo and the global knobs
         float cx = (270 + x) / 2f - 40;
         W.Add(new ButtonWidget { Bounds = new RectangleF(cx - 190, 17, 32, 32), Text = "◀", Click = (_, _) => PrevPreset?.Invoke() });

@@ -103,6 +103,7 @@ pub enum Hit {
     PresetMenu,
     Save,
     Tuner,
+    StereoInput,
     Channel(u8),
     /// A head in the amp page's HEAD dropdown (`spec::HEAD_*`): 0 Onyx, 1 KESTREL K-800, 2 WREN, 3 ORIOLE, 4 MYNA,
     /// 5 NIGHTJAR.
@@ -389,7 +390,7 @@ impl App {
         for v in [st.input, st.gate, st.output, st.amp.gain, st.amp.bass, st.amp.middle, st.amp.treble, st.amp.presence, st.amp.depth, st.amp.master] {
             v.to_bits().hash(&mut h);
         }
-        (st.amp.channel, st.amp.bright, st.cab.enabled, st.cab.model).hash(&mut h);
+        (st.stereo_input, st.amp.channel, st.amp.bright, st.cab.enabled, st.cab.model).hash(&mut h);
         for v in st.amp.oriole.iter().chain(st.amp.myna.iter()).chain(st.amp.nightjar.iter()) {
             v.to_bits().hash(&mut h);
         }
@@ -934,6 +935,10 @@ impl App {
                 self.dialog = Some(Dialog::new(n));
             }
             Hit::Tuner => self.set_tuner(!self.tuner_open),
+            Hit::StereoInput => {
+                self.set_bool(&p.stereo_input, !p.stereo_input.value());
+                self.changed();
+            }
             Hit::Channel(c) => {
                 self.set_int(&p.channel, c as i32);
                 self.changed();

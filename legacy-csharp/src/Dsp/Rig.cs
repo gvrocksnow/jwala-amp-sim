@@ -22,6 +22,8 @@ public sealed class CabParams
 public sealed class RigModel
 {
     public readonly AmpParams Amp = new();
+    /// <summary>Process the right input channel separately instead of ignoring it (mono input default).</summary>
+    public volatile bool StereoInput;
     public readonly CabParams Cab = new();
     public readonly EqParams Eq = new();
     public readonly Tuner Tuner = new();
@@ -34,6 +36,7 @@ public sealed class RigModel
     {
         var d = new Dictionary<string, float>();
         foreach (var p in Amp.Globals) d["global." + p.Name] = p.Value;
+        d["global.STEREO"] = StereoInput ? 1 : 0;
         foreach (var p in Amp.HeadKnobs) d["amp." + p.Name] = p.Value;
         d["amp.CHANNEL"] = (int)Amp.Channel; d["amp.BRIGHT"] = Amp.Bright ? 1 : 0;
         d["amp.DECAY"] = Amp.Decay ? 1 : 0; d["amp.ATTACK"] = Amp.Attack ? 1 : 0; d["amp.DYNAMIC"] = Amp.Dynamic ? 1 : 0;
@@ -64,6 +67,7 @@ public sealed class RigModel
         if (d != null) { d = new Dictionary<string, float>(d); Channels.RetireLeadII(d); }
         float Get(string k, float def) => d != null && d.TryGetValue(k, out var v) ? v : def;
         if (includeGlobals) foreach (var p in Amp.Globals) p.Value = Get("global." + p.Name, p.Default);
+        if (includeGlobals) StereoInput = Get("global.STEREO", 0) > 0.5f;
         foreach (var p in Amp.HeadKnobs) p.Value = Get("amp." + p.Name, p.Default);
         Amp.Channel = (Channel)(int)Get("amp.CHANNEL", 1); Amp.Bright = Get("amp.BRIGHT", 0) > 0.5f;
         Amp.Decay = Get("amp.DECAY", 0) > 0.5f; Amp.Attack = Get("amp.ATTACK", 0) > 0.5f; Amp.Dynamic = Get("amp.DYNAMIC", 0) > 0.5f;
@@ -95,57 +99,21 @@ public sealed class Rig
     public readonly RigModel M;
     public float InputPeak, OutputPeakL, OutputPeakR, GateOpen;
 
-    /// <summary>Early reflections off the room (delay in seconds, gain), slightly different per side.</summary>
-    static readonly (double T, double G)[] RoomL = { (0.0029, 0.55), (0.0047, -0.42), (0.0073, 0.33), (0.0109, -0.24), (0.0157, 0.17) };
-    static readonly (double T, double G)[] RoomR = { (0.0034, 0.52), (0.0055, -0.40), (0.0082, 0.31), (0.0121, -0.22), (0.0171, 0.15) };
-
-    /// <summary>Schroeder allpass: smears the room's reflections so they don't ring.</summary>
-    sealed class Allpass
-    {
-        readonly double[] buf; int i; readonly double g;
-        public Allpass(double len, double g) { buf = new double[Math.Max((int)len, 1)]; this.g = g; }
-        public double Process(double x)
-        {
-            double d = buf[i], w = x + g * d;
-            buf[i] = w;
-            i = (i + 1) % buf.Length;
-            return d - g * w;
-        }
-    }
-
-    readonly AmpEngine amp;
-    readonly Convolver cab = new();
-    readonly GraphicEq eq;
+    readonly RigChannel left, right;
     int cabModel = -1; float[] cabIr;
-    // both sides share coefficients; each keeps its own state
-    readonly Biquad[] micShelf = new Biquad[2], micLp = new Biquad[2], proximity = new Biquad[2], lowCut = new Biquad[2], highCut = new Biquad[2];
-    readonly DelayLine room;
-    readonly OnePole[] roomLp = new OnePole[2];
-    readonly Allpass[][] roomAp;
-    float lpPos = -1, lpDist = -1, lpLow = -1, lpHigh = -1;
-    OnePole inHp, outDcL, outDcR;
-    double gateEnv, gateGain, gateDet, gateAtk, gateRel, sIn, sOut, smooth;
-    float[] tmp = new float[0];
+    readonly GraphicEq eq;
+    OnePole outDcL, outDcR;
+    double sOut, smooth;
+    float[] dummy = new float[0];
 
     public Rig(double fs, RigModel m)
     {
         SampleRate = fs; M = m;
-        foreach (var e in m.Pre) if (e.Slot == EffectSlot.Mono) e.Prepare(fs);
-        var os = Array.FindAll(m.Pre, e => e.Slot == EffectSlot.Oversampled);
-        amp = new AmpEngine(fs, m.Amp, os);
-        foreach (var e in m.Post) e.Prepare(fs);
+        left = new RigChannel(fs, m);
+        right = new RigChannel(fs, m);
         eq = new GraphicEq(fs, m.Eq);
-        room = new DelayLine((int)(fs * 0.02));
-        for (int c = 0; c < 2; c++) roomLp[c].SetLowPass(fs, 5500); // the walls soak up the top
-        roomAp = new[]
-        {
-            new[] { new Allpass(fs * 0.0013, 0.5), new Allpass(fs * 0.0023, 0.5) },
-            new[] { new Allpass(fs * 0.0017, 0.5), new Allpass(fs * 0.0029, 0.5) },
-        };
-        inHp.SetLowPass(fs, 25); outDcL.SetLowPass(fs, 10); outDcR.SetLowPass(fs, 10);
-        gateDet = 1 - Math.Exp(-1 / (fs * 0.04));
-        gateAtk = 1 - Math.Exp(-1 / (fs * 0.0008));
-        gateRel = 1 - Math.Exp(-1 / (fs * 0.07));
+        foreach (var e in m.Post) e.Prepare(fs);
+        outDcL.SetLowPass(fs, 10); outDcR.SetLowPass(fs, 10);
         smooth = 1 - Math.Exp(-1 / (fs * 0.02));
         UpdateCabIr();
     }
@@ -157,117 +125,56 @@ public sealed class Rig
     {
         var c = M.Cab;
         int model = c.Model; float[] data = c.IrData; int rate = c.IrRate;
-        cab.Swap(Cab.Build(SampleRate, model, data, rate));
+        left.SwapCab(Cab.Build(SampleRate, model, data, rate));
+        right.SwapCab(Cab.Build(SampleRate, model, data, rate));
         cabModel = model; cabIr = data;
     }
 
     public bool CabStale => cabModel != M.Cab.Model || cabIr != M.Cab.IrData;
 
-    static void Set(Biquad[] f, Action<Biquad[]> design) { design(f); f[1].CopyCoefs(f[0]); }
+    /// <summary>Mono input overload (the right input is ignored unless stereo input is on).</summary>
+    public void Process(ReadOnlySpan<float> input, Span<float> l, Span<float> r) => Process(input, input, l, r);
 
-    void UpdateMic()
+    /// <summary>Stereo-capable input: left and right inputs run separate front ends and cabs when
+    /// M.StereoInput is on, then the resulting stereo pair goes through the shared EQ and post effects.</summary>
+    public void Process(ReadOnlySpan<float> inputL, ReadOnlySpan<float> inputR, Span<float> l, Span<float> r)
     {
-        var c = M.Cab; double fs = SampleRate;
-        cab.SetMic(c.MicPos.Value);
-        if (c.MicPos.Value != lpPos)
-        {
-            lpPos = c.MicPos.Value;
-            // only for user IRs and the acoustic channel: the built-in cabs are designed per position
-            double p = lpPos;
-            Set(micShelf, f => f[0].HighShelf(fs, 2500, 2.5 - 10 * p));   // cap = bright, cone = dark
-            Set(micLp, f => f[0].LowPass(fs, 16000 - 9000 * p, 0.7));
-        }
-        if (c.Distance.Value != lpDist)
-        {
-            lpDist = c.Distance.Value;
-            double d = lpDist;
-            Set(proximity, f => f[0].LowShelf(fs, 180, 3.5 - 8 * d));     // proximity effect fades with distance
-        }
-        if (c.LowCut.Value != lpLow) { lpLow = c.LowCut.Value; double v = lpLow; Set(lowCut, f => f[0].HighPass(fs, 20 * Math.Pow(15, v), 0.707)); }
-        if (c.HighCut.Value != lpHigh) { lpHigh = c.HighCut.Value; double v = lpHigh; Set(highCut, f => f[0].LowPass(fs, Math.Min(0.45 * fs, 3000 * Math.Pow(20000 / 3000.0, v)), 0.707)); }
-    }
-
-    double Reflections((double T, double G)[] taps)
-    {
-        double fs = SampleRate, e = 0;
-        foreach (var (t, g) in taps) e += g * room.Read(fs * t);
-        return e;
-    }
-
-    public void Process(ReadOnlySpan<float> input, Span<float> l, Span<float> r)
-    {
-        int n = input.Length;
-        if (tmp.Length < n) tmp = new float[n];
-        var buf = tmp.AsSpan(0, n);
+        int n = inputL.Length;
+        if (dummy.Length < n) dummy = new float[n];
+        M.Tuner.Write(inputL);
         var a = M.Amp;
-        double tIn = Db(-12 + 24 * a.Input.Value);
         double tOut = a.Output.Value < 0.001 || (M.Tuner.Active && M.Tuner.MuteOutput) ? 0 : Db(-40 + 46 * a.Output.Value);
-        M.Tuner.Write(input);
-        double gateThr = a.Gate.Value < 0.01 ? 0 : Db(-80 + 50 * a.Gate.Value);
 
-        // input gain, DC/rumble block, noise gate, base-rate pedals (compressor)
-        float inPk = 0;
-        foreach (var e in M.Pre) if (e.Slot == EffectSlot.Mono) e.Update();
-        for (int i = 0; i < n; i++)
+        bool stereo = M.StereoInput && inputR.Length >= n;
+        float inPk;
+        if (stereo)
         {
-            sIn += smooth * (tIn - sIn);
-            double x = inHp.HighPass(input[i] * sIn);
-            float ax = (float)Math.Abs(x); if (ax > inPk) inPk = ax;
-            gateEnv += gateDet * (Math.Abs(x) - gateEnv);
-            double gt = gateThr == 0 ? 1 : gateEnv > gateThr ? 1 : gateEnv < gateThr * 0.5 ? 0 : (gateGain > 0.5 ? 1 : 0);
-            gateGain += (gt > gateGain ? gateAtk : gateRel) * (gt - gateGain);
-            x *= gateGain;
-            foreach (var e in M.Pre) if (e.Slot == EffectSlot.Mono) x = e.Run(x);
-            buf[i] = (float)x;
+            var d = dummy.AsSpan(0, n);
+            float pl = left.Process(inputL, l, d, M);
+            float pr = right.Process(inputR, d, r, M);
+            inPk = Math.Max(pl, pr);
+        }
+        else
+        {
+            inPk = left.Process(inputL, l, r, M);
         }
 
-        amp.Process(buf);
-
-        // an acoustic guitar isn't played through a speaker: keep only the mic and room
-        bool acoustic = M.Amp.Channel == Channel.Acoustic;
-        bool cabOn = M.Cab.Enabled;
-        if (cabOn) UpdateMic();
-        if (cabOn && !acoustic) cab.Process(buf, l, r);
-        else { buf.CopyTo(l); buf.CopyTo(r); }
-        if (cabOn)
-        {
-            bool micEq = acoustic || !cab.Positional;
-            double roomMix = M.Cab.Distance.Value * 0.3;
-            for (int i = 0; i < n; i++)
-            {
-                double xl = l[i], xr = r[i];
-                room.Write(0.5 * (xl + xr));
-                double el = Reflections(RoomL), er = Reflections(RoomR);
-                for (int c = 0; c < 2; c++)
-                {
-                    double x = c == 0 ? xl : xr;
-                    double e = roomAp[c][1].Process(roomAp[c][0].Process(roomLp[c].LowPass(c == 0 ? el : er)));
-                    double y = proximity[c].Process(x + roomMix * e);
-                    if (micEq) y = micLp[c].Process(micShelf[c].Process(y));
-                    float o = (float)highCut[c].Process(lowCut[c].Process(y));
-                    if (c == 0) l[i] = o; else r[i] = o;
-                }
-            }
-        }
-        // the acoustic channel is a stereo pair of mics; its side skips the cab's mic and room
-        var side = amp.AcousticSide(n);
-        for (int i = 0; i < side.Length; i++) { l[i] += side[i]; r[i] -= side[i]; }
         eq.Process(l, r);
         foreach (var e in M.Post) e.Process(l, r);
 
-        float pl = 0, pr = 0;
+        float pkL = 0, pkR = 0;
         for (int i = 0; i < n; i++)
         {
             sOut += smooth * (tOut - sOut);
             double ol = Clip(outDcL.HighPass(l[i]) * sOut), or = Clip(outDcR.HighPass(r[i]) * sOut);
             l[i] = (float)ol; r[i] = (float)or;
-            if (Math.Abs(l[i]) > pl) pl = Math.Abs(l[i]);
-            if (Math.Abs(r[i]) > pr) pr = Math.Abs(r[i]);
+            if (Math.Abs(l[i]) > pkL) pkL = Math.Abs(l[i]);
+            if (Math.Abs(r[i]) > pkR) pkR = Math.Abs(r[i]);
         }
         InputPeak = Math.Max(inPk, InputPeak * 0.85f);
-        OutputPeakL = Math.Max(pl, OutputPeakL * 0.85f);
-        OutputPeakR = Math.Max(pr, OutputPeakR * 0.85f);
-        GateOpen = (float)gateGain;
+        OutputPeakL = Math.Max(pkL, OutputPeakL * 0.85f);
+        OutputPeakR = Math.Max(pkR, OutputPeakR * 0.85f);
+        GateOpen = left.GateGain;
     }
 
     /// <summary>Transparent below 0.8, smooth limiting above, never exceeds ±1.</summary>
@@ -279,6 +186,7 @@ public sealed class Rig
         return Math.Sign(x) * (0.8 + 0.2 * Math.Tanh((ax - 0.8) / 0.2));
     }
 }
+
 
 /// <summary>Factory presets (partial states; unspecified values use defaults, effects off).</summary>
 public static class FactoryPresets

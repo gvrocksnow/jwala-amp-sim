@@ -58,17 +58,15 @@ pub struct Meters {
     pub out_r: f32,
 }
 
-pub struct Rig {
-    pub sample_rate: f64,
-    pub meters: Meters,
+/// One channel of the mono front end (input/gate/stomps/amp) through its cabinet, mic and room.
+/// Two of these run when stereo input is enabled; in mono mode only the left one is used.
+struct Channel {
     amp: AmpEngine,
     /// Base-rate pedals (compressor), with their index in `spec::PRE`.
     mono: Vec<(usize, Stomp)>,
     /// Pedals inside the amp's oversampled region, with their index in `spec::PRE`.
     os: Vec<(usize, Stomp)>,
     os_on: Vec<bool>,
-    post: Vec<Box<dyn StereoFx>>,
-    eq: GraphicEq,
     cab: Convolver,
     mic_shelf: [Biquad; 2],
     mic_lp: [Biquad; 2],
@@ -80,22 +78,18 @@ pub struct Rig {
     room_ap: [[Allpass; 2]; 2],
     last_mic: [f32; 4],
     in_hp: OnePole,
-    out_dc_l: OnePole,
-    out_dc_r: OnePole,
     gate_env: f64,
     gate_gain: f64,
     gate_det: f64,
     gate_atk: f64,
     gate_rel: f64,
     s_in: f64,
-    s_out: f64,
     smooth: f64,
     tmp: Vec<f32>,
 }
 
-impl Rig {
-    /// Allocates everything; call off the audio thread. `max_block` sizes the scratch buffer.
-    pub fn new(fs: f64, st: &RigState, max_block: usize) -> Self {
+impl Channel {
+    fn new(fs: f64, st: &RigState, max_block: usize) -> Self {
         let amp = AmpEngine::new(fs, max_block.max(1));
         let mut mono = Vec::new();
         let mut os = Vec::new();
@@ -109,24 +103,11 @@ impl Rig {
                 os.push((i, s));
             }
         }
-        let post = spec::POST
-            .iter()
-            .enumerate()
-            .map(|(i, sp)| {
-                let mut fx = make_post(sp.id);
-                fx.prepare(fs, st.post[i].on, &st.post[i].p);
-                fx
-            })
-            .collect();
-        let mut rig = Rig {
-            sample_rate: fs,
-            meters: Meters::default(),
+        let mut ch = Channel {
             amp,
             os_on: vec![false; os.len()],
             mono,
             os,
-            post,
-            eq: GraphicEq::new(fs, &st.eq),
             cab: Convolver::default(),
             mic_shelf: [Biquad::default(); 2],
             mic_lp: [Biquad::default(); 2],
@@ -141,35 +122,28 @@ impl Rig {
             ],
             last_mic: [-1.0; 4],
             in_hp: OnePole::default(),
-            out_dc_l: OnePole::default(),
-            out_dc_r: OnePole::default(),
             gate_env: 0.0,
             gate_gain: 0.0,
             gate_det: 1.0 - (-1.0 / (fs * 0.04)).exp(),
             gate_atk: 1.0 - (-1.0 / (fs * 0.0008)).exp(),
             gate_rel: 1.0 - (-1.0 / (fs * 0.07)).exp(),
             s_in: 0.0,
-            s_out: 0.0,
             smooth: 1.0 - (-1.0 / (fs * 0.02)).exp(),
             tmp: vec![0.0; max_block.max(1)],
         };
-        rig.in_hp.set_low_pass(fs, 25.0);
-        rig.out_dc_l.set_low_pass(fs, 10.0);
-        rig.out_dc_r.set_low_pass(fs, 10.0);
-        for lp in rig.room_lp.iter_mut() {
+        ch.in_hp.set_low_pass(fs, 25.0);
+        for lp in ch.room_lp.iter_mut() {
             lp.set_low_pass(fs, 5500.0); // the walls soak up the top
         }
-        rig
+        ch
     }
 
-    /// Installs a cab IR (built off the audio thread); returns the old one to drop elsewhere.
-    pub fn swap_cab(&mut self, ir: PreparedIr) -> PreparedIr {
+    fn swap_cab(&mut self, ir: PreparedIr) -> PreparedIr {
         self.cab.swap(ir)
     }
 
-    fn update_mic(&mut self, st: &RigState) {
+    fn update_mic(&mut self, st: &RigState, fs: f64) {
         let c = &st.cab;
-        let fs = self.sample_rate;
         // both channels share coefficients; each keeps its own state
         fn set(f: &mut [Biquad; 2], design: impl FnOnce(&mut Biquad)) {
             design(&mut f[0]);
@@ -201,22 +175,11 @@ impl Rig {
         }
     }
 
-    /// Mono in, stereo out. `muted` silences the output (tuner open with mute on).
-    /// Blocks longer than `max_block` are processed in chunks.
-    pub fn process(&mut self, input: &[f32], l: &mut [f32], r: &mut [f32], st: &RigState, muted: bool) {
-        let max = self.tmp.len();
-        let mut off = 0;
-        while off < input.len() {
-            let n = (input.len() - off).min(max);
-            self.process_chunk(&input[off..off + n], &mut l[off..off + n], &mut r[off..off + n], st, muted);
-            off += n;
-        }
-    }
-
-    fn process_chunk(&mut self, input: &[f32], l: &mut [f32], r: &mut [f32], st: &RigState, muted: bool) {
+    /// Runs one mono input through the front end and cab, writing its stereo pair to `l`/`r`.
+    /// Returns the input peak for the meter.
+    fn process(&mut self, input: &[f32], l: &mut [f32], r: &mut [f32], st: &RigState, fs: f64) -> f32 {
         let n = input.len();
         let t_in = db(-12.0 + 24.0 * st.input as f64);
-        let t_out = if st.output < 0.001 || muted { 0.0 } else { db(-40.0 + 46.0 * st.output as f64) };
         let gate_thr = if st.gate < 0.01 { 0.0 } else { db(-80.0 + 50.0 * st.gate as f64) };
 
         // input gain, DC/rumble block, noise gate, base-rate pedals (compressor)
@@ -225,7 +188,7 @@ impl Rig {
             s.fx.update(&st.pre[*i].p);
         }
         if st.cab.enabled {
-            self.update_mic(st);
+            self.update_mic(st, fs);
         }
         let buf = &mut self.tmp[..n];
         for i in 0..n {
@@ -267,7 +230,6 @@ impl Rig {
             r.copy_from_slice(buf);
         }
         if st.cab.enabled {
-            let fs = self.sample_rate;
             let mic_eq = acoustic || !self.cab.positional();
             let room_mix = st.cab.distance as f64 * 0.3;
             for i in 0..n {
@@ -292,18 +254,108 @@ impl Rig {
             }
         }
 
-        if st.amp.channel == 3 {
+        if acoustic {
             // the acoustic channel is a stereo pair of mics; its side skips the cab's mic and room
             for ((l, r), s) in l.iter_mut().zip(r.iter_mut()).zip(self.amp.acoustic_side(n)) {
                 *l += s;
                 *r -= s;
             }
         }
+        in_pk
+    }
+}
+
+pub struct Rig {
+    pub sample_rate: f64,
+    pub meters: Meters,
+    left: Channel,
+    /// The right input's chain when stereo input is enabled. Kept allocated so enabling the
+    /// toggle never allocates on the audio thread.
+    right: Channel,
+    post: Vec<Box<dyn StereoFx>>,
+    eq: GraphicEq,
+    out_dc_l: OnePole,
+    out_dc_r: OnePole,
+    s_out: f64,
+    smooth: f64,
+    /// Scratch for the unused side of a channel's stereo cab output in stereo-input mode.
+    dummy: Vec<f32>,
+}
+
+impl Rig {
+    /// Allocates everything; call off the audio thread. `max_block` sizes the scratch buffer.
+    pub fn new(fs: f64, st: &RigState, max_block: usize) -> Self {
+        let left = Channel::new(fs, st, max_block);
+        let right = Channel::new(fs, st, max_block);
+        let post = spec::POST
+            .iter()
+            .enumerate()
+            .map(|(i, sp)| {
+                let mut fx = make_post(sp.id);
+                fx.prepare(fs, st.post[i].on, &st.post[i].p);
+                fx
+            })
+            .collect();
+        let mut rig = Rig {
+            sample_rate: fs,
+            meters: Meters::default(),
+            left,
+            right,
+            post,
+            eq: GraphicEq::new(fs, &st.eq),
+            out_dc_l: OnePole::default(),
+            out_dc_r: OnePole::default(),
+            s_out: 0.0,
+            smooth: 1.0 - (-1.0 / (fs * 0.02)).exp(),
+            dummy: vec![0.0; max_block.max(1)],
+        };
+        rig.out_dc_l.set_low_pass(fs, 10.0);
+        rig.out_dc_r.set_low_pass(fs, 10.0);
+        rig
+    }
+
+    /// Installs cab IRs (built off the audio thread) into both input channels; returns the old
+    /// ones to drop elsewhere.
+    pub fn swap_cab(&mut self, left: PreparedIr, right: PreparedIr) -> (PreparedIr, PreparedIr) {
+        (self.left.swap_cab(left), self.right.swap_cab(right))
+    }
+
+    /// Mono or stereo in, stereo out. `input_r` is the right input when `st.stereo_input` is on.
+    /// `muted` silences the output (tuner open with mute on). Blocks longer than `max_block` are
+    /// processed in chunks.
+    pub fn process(&mut self, input: &[f32], input_r: Option<&[f32]>, l: &mut [f32], r: &mut [f32], st: &RigState, muted: bool) {
+        let max = self.dummy.len();
+        let stereo = st.stereo_input && input_r.is_some_and(|ir| ir.len() >= input.len());
+        let mut off = 0;
+        while off < input.len() {
+            let n = (input.len() - off).min(max);
+            let ir = if stereo { Some(&input_r.unwrap()[off..off + n]) } else { None };
+            self.process_chunk(&input[off..off + n], ir, &mut l[off..off + n], &mut r[off..off + n], st, muted);
+            off += n;
+        }
+    }
+
+    fn process_chunk(&mut self, input: &[f32], input_r: Option<&[f32]>, l: &mut [f32], r: &mut [f32], st: &RigState, muted: bool) {
+        let n = input.len();
+        let fs = self.sample_rate;
+        let in_pk = match input_r {
+            Some(ir) => {
+                // Each input channel runs its own front end and cab; keep the left chain's left
+                // output and the right chain's right output, then process the resulting stereo
+                // pair through the shared EQ and stereo effects.
+                let pl = self.left.process(input, l, &mut self.dummy[..n], st, fs);
+                let pr = self.right.process(ir, &mut self.dummy[..n], r, st, fs);
+                pl.max(pr)
+            }
+            None => self.left.process(input, l, r, st, fs),
+        };
+
         self.eq.process(l, r, &st.eq);
         for (fx, s) in self.post.iter_mut().zip(st.post.iter()) {
             fx.process(l, r, &s.p, s.on);
         }
 
+        let t_out = if st.output < 0.001 || muted { 0.0 } else { db(-40.0 + 46.0 * st.output as f64) };
         let (mut pl, mut pr): (f32, f32) = (0.0, 0.0);
         for i in 0..n {
             self.s_out += self.smooth * (t_out - self.s_out);
@@ -318,4 +370,3 @@ impl Rig {
         m.out_r = pr.max(m.out_r * 0.85);
     }
 }
-

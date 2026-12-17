@@ -83,6 +83,7 @@ pub struct RigState {
     pub input: f32,
     pub gate: f32,
     pub output: f32,
+    pub stereo_input: bool,
     pub amp: AmpState,
     pub cab: CabState,
     pub eq: EqState,
@@ -100,6 +101,7 @@ impl RigState {
             input: get("global.INPUT", spec::GLOBALS[0].default),
             gate: get("global.GATE", spec::GLOBALS[1].default),
             output: get("global.OUTPUT", spec::GLOBALS[2].default),
+            stereo_input: get("global.STEREO", 0.0) > 0.5,
             ..Default::default()
         };
         let a: Vec<f32> = spec::AMP_KNOBS.iter().map(|p| get(&format!("amp.{}", p.name), p.default)).collect();
