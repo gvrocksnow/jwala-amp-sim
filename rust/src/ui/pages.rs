@@ -233,11 +233,10 @@ fn header(app: &mut App, p: &mut Painter, w: f32) {
     p.text_in(Font::ArialBold, 6.5, "IN", Rect::new(meter_in.x - 8.0, meter_in.bottom() + 1.0, 24.0, 10.0), 0.5, 0.5, DIM);
     p.text_in(Font::ArialBold, 6.5, "OUT", Rect::new(meter_l.x - 12.0, meter_l.bottom() + 1.0, 42.0, 10.0), 0.5, 0.5, DIM);
 
-    // stereo-input toggle, between the logo and the preset controls
-    switch(app, p, Rect::new(174.0, 17.0, 130.0, 32.0), "STEREO INPUT", Hit::StereoInput, app.params.stereo_input.value(), rgb(90, 176, 255));
-
     // preset group centred between the logo and the global knobs
     let cx = (270.0 + x) / 2.0 - 40.0;
+    // stereo-input toggle just left of the preset selector
+    switch(app, p, Rect::new(cx - 330.0, 17.0, 130.0, 32.0), "STEREO INPUT", Hit::StereoInput, app.params.stereo_input.value(), rgb(90, 176, 255));
     button(app, p, Rect::new(cx - 190.0, 17.0, 32.0, 32.0), "◀", Hit::PresetPrev, false, 8.5);
     let pr = Rect::new(cx - 152.0, 17.0, 304.0, 32.0);
     p.rrect(pr, 6.0, if hot(app, Hit::PresetMenu) { rgb(41, 41, 44) } else { rgb(27, 27, 30) });
