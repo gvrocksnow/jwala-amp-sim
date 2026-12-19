@@ -2,6 +2,24 @@
 
 All notable changes to Jwala are recorded here, newest first.
 
+## [0.9.0] - 2026-12-19
+
+### Added
+- **SILVERBIRD amp head (Rust and C#):** a seventh head in the **HEAD** dropdown, listed after the NIGHTJAR: a three-channel 100 W head based on the Mesa/Boogie Dual Rectifier, in polished diamond plate and steel. Channel 1 is **CLEAN / PUSHED**; channels 2 and 3 are **RAW / VINTAGE / MODERN**. Each channel has its own GAIN, TREBLE, MID, BASS, PRESENCE and MASTER and a **100 / 50 WATT** switch; **OUTPUT** sets the whole head and **SOLO** lifts it by up to 12 dB. A strip above the head holds the rear panel's **DIODE / TUBE** rectifier per channel, **BIAS 6L6 / EL34** and **BOLD / SPONGY** mains. Factory presets **Silverbird Clean**, **Silverbird Pushed**, **Silverbird Liquid Lead** and **Silverbird Modern Rhythm**.
+- **New ONYX amp head (Rust and C#):** a two-channel lead head based on the Mesa/Boogie Mark IIC+, in black tolex, steel and gloss black. **RHYTHM** and **LEAD** share VOLUME 1, TREBLE, BASS, MIDDLE and MASTER; LEAD adds LEAD DRIVE and LEAD MASTER. A five-band **GRAPHIC EQUALIZER** (80, 240, 750, 2200, 6600 Hz, ±12 dB) after the MASTER has an **AUTO / OUT / IN** toggle. A knob's **PULL** label switches its second function: BRIGHT, TREBLE SHIFT, BASS SHIFT, DEEP, LEAD (the channel) and LEAD BRIGHT. A strip above the head holds the **SIMUL / CLASS A** switch, PRESENCE and spring REVERB. Factory presets **Onyx Clean**, **Onyx Crunch Rhythm** and **Onyx Liquid Lead**.
+- **Stereo input toggle (Rust and C#):** a new **STEREO INPUT** switch in the header (`global.STEREO`, off by default).
+  - **Plugin:** the host's right input channel is used when the toggle is on.
+  - **Standalone:** ASIO and WASAPI/Core Audio/ALSA capture the selected input channel and the next one.
+  - **Offline render:** `--render` now reads stereo WAV input as well.
+
+### Changed
+- **Preset list (Rust and C#):** presets whose name starts with an amp's name, factory and user alike, are in a folder per amp under **AMPS** instead of the main list. The previous / next buttons step through them in the list's new order.
+- **The first ONYX is retired:** presets, sessions and automation on its CLEAN, CRUNCH and LEAD channels open on the new ONYX, with the knobs carried over as closely as its controls allow. It is a different amp, so they sound different.
+- The trademark notice also names Mesa/Boogie, Mark IIC+ and Dual Rectifier.
+
+### Version
+- Bumped to 0.9.0 in `rust/Cargo.toml` and `legacy-csharp/src/Jwala.csproj`.
+
 ## [0.8.0] - 2026-12-14
 
 ### Added
