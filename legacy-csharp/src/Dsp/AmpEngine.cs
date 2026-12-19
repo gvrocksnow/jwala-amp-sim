@@ -7,17 +7,18 @@ namespace Jwala.Dsp;
 /// MynaOverdrive (Channels.RetireLeadII); its number stays taken so saved presets keep theirs. K800High and K800Low are
 /// the KESTREL K-800 head's HIGH and LOW input jacks, a second amp on the amp page; OrioleClean and OrioleDirty
 /// the ORIOLE head's two channels, a third; MynaNormal and MynaOverdrive the MYNA head's; NightjarClean, NightjarCrunch
-/// and NightjarLead the NIGHTJAR head's.</summary>
-public enum Channel { Clean = 0, Crunch = 1, Lead = 2, Acoustic = 3, LeadII = 4, K800High = 5, K800Low = 6, OrioleClean = 7, OrioleDirty = 8, MynaNormal = 9, MynaOverdrive = 10, NightjarClean = 11, NightjarCrunch = 12, NightjarLead = 13 }
+/// and NightjarLead the NIGHTJAR head's; SilverbirdCh1 to 3 the SILVERBIRD head's.</summary>
+public enum Channel { Clean = 0, Crunch = 1, Lead = 2, Acoustic = 3, LeadII = 4, K800High = 5, K800Low = 6, OrioleClean = 7, OrioleDirty = 8, MynaNormal = 9, MynaOverdrive = 10, NightjarClean = 11, NightjarCrunch = 12, NightjarLead = 13, SilverbirdCh1 = 14, SilverbirdCh2 = 15, SilverbirdCh3 = 16 }
 
 public static class Channels
 {
     /// <summary>Display names, by channel number.</summary>
-    public static readonly string[] Names = { "CLEAN", "CRUNCH", "LEAD", "ACOUSTIC", "LEAD II (OLD)", "K-800 HIGH", "K-800 LOW", "ORIOLE-100 CLEAN", "ORIOLE-100 DIRTY", "MYNA NORMAL", "MYNA OVERDRIVE", "NIGHTJAR CLEAN", "NIGHTJAR CRUNCH", "NIGHTJAR LEAD" };
+    public static readonly string[] Names = { "CLEAN", "CRUNCH", "LEAD", "ACOUSTIC", "LEAD II (OLD)", "K-800 HIGH", "K-800 LOW", "ORIOLE-100 CLEAN", "ORIOLE-100 DIRTY", "MYNA NORMAL", "MYNA OVERDRIVE", "NIGHTJAR CLEAN", "NIGHTJAR CRUNCH", "NIGHTJAR LEAD", "SILVERBIRD CH1", "SILVERBIRD CH2", "SILVERBIRD CH3" };
     public static bool IsK800(Channel c) => c is Channel.K800High or Channel.K800Low;
     public static bool IsOriole(Channel c) => c is Channel.OrioleClean or Channel.OrioleDirty;
     public static bool IsMyna(Channel c) => c is Channel.MynaNormal or Channel.MynaOverdrive;
-    public static bool IsNightjar(Channel c) => c >= Channel.NightjarClean;
+    public static bool IsNightjar(Channel c) => c is >= Channel.NightjarClean and <= Channel.NightjarLead;
+    public static bool IsSilverbird(Channel c) => c >= Channel.SilverbirdCh1;
     public static string Name(Channel c) => Names[Math.Clamp((int)c, 0, Names.Length - 1)];
 
     /// <summary>A state on the retired LEAD II becomes MYNA OVERDRIVE with the ONYX knobs it used: GAIN, BASS, MIDDLE,
@@ -62,6 +63,16 @@ public static class NightjarKnob
     public static int Idx(int ch, int k) => ch * Per + k;
 }
 
+/// <summary>Indices into AmpParams.Silverbird: six knobs per channel, then OUTPUT and SOLO.</summary>
+public static class SilverbirdKnob
+{
+    public const int Gain = 0, Treble = 1, Mid = 2, Bass = 3, Presence = 4, Master = 5, Per = 6, Output = 18, Solo = 19;
+    public static int Idx(int ch, int k) => ch * Per + k;
+    /// <summary>Each channel's modes, top to bottom of its toggle, and the one it starts on.</summary>
+    public static readonly string[][] Modes = { new[] { "CLEAN", "PUSHED" }, new[] { "RAW", "VINTAGE", "MODERN" }, new[] { "RAW", "VINTAGE", "MODERN" } };
+    public static readonly int[] ModeDefault = { 0, 1, 2 };
+}
+
 public sealed class AmpParams
 {
     public readonly Param Input = new("INPUT", 0.5f, v => ((-12 + 24 * v) >= 0 ? "+" : "") + (-12 + 24 * v).ToString("0.0") + " dB");
@@ -103,6 +114,20 @@ public sealed class AmpParams
         new("CH2 GAIN", 0.55f), new("CH2 LOW", 0.55f), new("CH2 MID", 0.5f), new("CH2 HIGH", 0.55f), new("CH2 VOLUME", 0.5f), new("CH2 PRESENCE", 0.5f),
         new("CH3 GAIN", 0.6f), new("CH3 LOW", 0.5f), new("CH3 MID", 0.5f), new("CH3 HIGH", 0.55f), new("CH3 VOLUME", 0.5f), new("CH3 PRESENCE", 0.5f),
     };
+
+    /// <summary>The SILVERBIRD's own knobs, in SilverbirdKnob order (preset keys "silverbird.NAME"). A port of rust/src/spec.rs
+    /// SILVERBIRD_KNOBS.</summary>
+    public readonly Param[] Silverbird =
+    {
+        new("CH1 GAIN", 0.45f), new("CH1 TREBLE", 0.55f), new("CH1 MID", 0.4f), new("CH1 BASS", 0.5f), new("CH1 PRESENCE", 0.55f), new("CH1 MASTER", 0.55f),
+        new("CH2 GAIN", 0.5f), new("CH2 TREBLE", 0.5f), new("CH2 MID", 0.5f), new("CH2 BASS", 0.5f), new("CH2 PRESENCE", 0.45f), new("CH2 MASTER", 0.5f),
+        new("CH3 GAIN", 0.5f), new("CH3 TREBLE", 0.55f), new("CH3 MID", 0.4f), new("CH3 BASS", 0.5f), new("CH3 PRESENCE", 0.5f), new("CH3 MASTER", 0.45f),
+        new("OUTPUT", 0.5f), new("SOLO", 0.35f),
+    };
+    /// <summary>The SILVERBIRD's switches: per channel its mode, 50 WATT and valve rectifier; then EL34s, SPONGY mains and SOLO.</summary>
+    public readonly int[] SbMode = (int[])SilverbirdKnob.ModeDefault.Clone();
+    public readonly bool[] SbHalf = new bool[3], SbTube = new bool[3];
+    public volatile bool SbEL34, SbSpongy, SbSolo;
 
     public Param[] HeadKnobs => new[] { Gain, Bass, Middle, Treble, Presence, Depth, Master };
     public Param[] Globals => new[] { Input, Gate, Output };
@@ -223,6 +248,14 @@ public sealed class AmpEngine
     readonly ToneStack[] nTone;
     Biquad nHp;
     readonly PowerAmp nPa;
+    /// <summary>The SILVERBIRD: preamp (with its tone stacks), power amp input high-pass, its power amp with 6L6s and with EL34s.</summary>
+    readonly Silverbird silverbird;
+    Biquad sHp;
+    readonly PowerAmp[] sPa;
+    int sEL34;
+    (int, Silverbird.Power)? sPower;
+    /// <summary>The SILVERBIRD's SOLO at 10: how far above OUTPUT it can go.</summary>
+    const double SilverbirdSoloDb = 12;
     /// <summary>The NIGHTJAR has no RESONANCE: the fixed depth its power amp's feedback network leaves.</summary>
     const double NightjarDepth = 0.4;
 
@@ -254,6 +287,9 @@ public sealed class AmpEngine
         nTone = new[] { new ToneStack(fsOs * 2, ToneStack.JCM800), new ToneStack(fsOs * 2, ToneStack.SLO), new ToneStack(fsOs * 2, ToneStack.SLO) };
         nHp.HighPass(fsOs * 2, 35, 0.7);
         nPa = new PowerAmp(fsOs * 2);
+        silverbird = new Silverbird(fsOs * 2);
+        sHp.HighPass(fsOs * 2, 24, 0.7);
+        sPa = new[] { new PowerAmp(fsOs * 2, Silverbird.Recto6L6), new PowerAmp(fsOs * 2, Silverbird.RectoEL34) };
     }
 
     static double Db(double db) => Math.Pow(10, db / 20);
@@ -318,10 +354,16 @@ public sealed class AmpEngine
         bool isO = Channels.IsOriole(chNow);
         bool isM = Channels.IsMyna(chNow);
         bool isN = Channels.IsNightjar(chNow);
-        if (isN && chNow > Channel.NightjarLead) chNow = Channel.NightjarLead;
+        bool isS = Channels.IsSilverbird(chNow);
+        if (isS && chNow > Channel.SilverbirdCh3) chNow = Channel.SilverbirdCh3;
         if (chNow != lastCh || p.Bright != lastBright)
         {
-            if (isN)
+            if (isS)
+            {
+                // as are the SILVERBIRD's three
+                if (!Channels.IsSilverbird(lastCh)) { silverbird.Reset(); sPa[0].Reset(); sPa[1].Reset(); sHp.Reset(); x2.Reset(); }
+            }
+            else if (isN)
             {
                 // the three channels are the head's own relays
                 if (!Channels.IsNightjar(lastCh)) { nightjar.Reset(); nPa.Reset(); nHp.Reset(); x2.Reset(); }
@@ -405,6 +447,29 @@ public sealed class AmpEngine
             double vol = K(NightjarKnob.Volume);
             tVol = Db(-16 + 26 * vol) * Math.Min(vol * 8, 1);
         }
+        if (isS)
+        {
+            int c = chNow - Channel.SilverbirdCh1;
+            var q = p.Silverbird;
+            double K(int k) => q[SilverbirdKnob.Idx(c, k)].Value;
+            int mode = Math.Clamp(p.SbMode[c], 0, c == 0 ? 1 : 2);
+            bool modern = c > 0 && mode == Silverbird.Modern;
+            silverbird.Set(c, new(K(SilverbirdKnob.Gain), K(SilverbirdKnob.Treble), K(SilverbirdKnob.Mid), K(SilverbirdKnob.Bass), K(SilverbirdKnob.Presence), mode, p.SbSpongy), buf.Length, SampleRate);
+            int valves = p.SbEL34 ? 1 : 0;
+            if (valves != sEL34) { sEL34 = valves; sPa[valves].Reset(); }
+            var power = new Silverbird.Power(modern, p.SbHalf[c], p.SbTube[c], p.SbSpongy);
+            if (sPower != (valves, power))
+            {
+                sPower = (valves, power);
+                sPa[valves].Rewire(Silverbird.Voice(valves == 1 ? Silverbird.RectoEL34 : Silverbird.Recto6L6, power));
+            }
+            // MODERN has PRESENCE in the preamp instead
+            sPa[valves].Set(modern ? 0 : K(SilverbirdKnob.Presence), 0);
+            // the channel's MASTER, then OUTPUT (0 dB at noon); SOLO adds to OUTPUT, so it can't go below it
+            double vol = K(SilverbirdKnob.Master), o = q[SilverbirdKnob.Output].Value;
+            double solo = p.SbSolo ? SilverbirdSoloDb * q[SilverbirdKnob.Solo].Value : 0;
+            tVol = Db(-16 + 26 * vol) * Math.Min(vol * 8, 1) * Db(30 * (o - 0.5) + solo) * Math.Min(o * 8, 1);
+        }
         tone.Set(p.Treble.Value, p.Middle.Value, p.Bass.Value);
         if (p.Presence.Value != lastPres || p.Depth.Value != lastRes)
         {
@@ -417,9 +482,9 @@ public sealed class AmpEngine
         double g = p.Gain.Value;
         double gainDb = lastCh switch { Channel.Clean => -10 + 30 * g, Channel.Crunch => -6 + 34 * g, _ => 34 * g };
         // DI level (~0.1-0.3 peak) -> grid volts scale; LEAD II takes real volts at its input jack
-        double tGain = isK || isO || isM || isN ? HiGain.InputVolts : Db(gainDb) * 4.0;
+        double tGain = isK || isO || isM || isN || isS ? HiGain.InputVolts : Db(gainDb) * 4.0;
         // power amp drive; the MYNA's is its channel VOLUME times its MASTER, ramped as one (as LEAD II's MASTER was)
-        double tMaster = isM ? tVol * tAtt : isN ? tVol : Db(-16 + 26 * p.Master.Value);
+        double tMaster = isM ? tVol * tAtt : isN || isS ? tVol : Db(-16 + 26 * p.Master.Value);
         double chMakeup = lastCh == Channel.Clean ? 1.6 : 1.0;
         const double toneMakeup = 3.2;
 
@@ -441,6 +506,12 @@ public sealed class AmpEngine
                 double v = ob[k];
                 for (int e = 0; e < osPedals.Length; e++) v = osPedals[e].Run(v);
                 v *= sGain;
+                if (isS)
+                {
+                    var (s0, s1) = x2.Up(v);
+                    ob[k] = x2.Down(SSample(s0), SSample(s1)) * kOperate;
+                    continue;
+                }
                 if (isN)
                 {
                     var (n0, n1) = x2.Up(v);
@@ -527,6 +598,14 @@ public sealed class AmpEngine
         double t = nightjar.Process(w, ch) * nPa.Rail;
         t = nTone[ch].Process(t) * HgToneMakeup;
         return nPa.Process(nHp.Process(t) * sMaster);
+    }
+
+    /// <summary>One SILVERBIRD sample at its 8x rate: preamp with its tone stack, the MASTERs, power amp.</summary>
+    double SSample(double w)
+    {
+        var pa = sPa[sEL34];
+        double t = silverbird.Process(w) * pa.Rail;
+        return pa.Process(sHp.Process(t) * sMaster);
     }
 
     /// <summary>One K-800 sample at its 8x rate: preamp, tone stack, power amp.</summary>

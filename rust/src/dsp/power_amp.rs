@@ -365,6 +365,12 @@ impl PowerAmp {
         (a[0] + f * di, a[1] + f * dover, di * (1.0 / TAB_STEP), dover * (1.0 / TAB_STEP))
     }
 
+    /// Changes what is round the valves (supply, load, feedback, levels) while the amp runs. The valves themselves, the
+    /// speaker and the transformer keep the voicing the amp was built with. Call `set` after it.
+    pub fn rewire(&mut self, v: Voicing) {
+        self.v = Voicing { bias: self.v.bias, cutoff: self.v.cutoff, law: self.v.law, ..v };
+    }
+
     /// PRESENCE and DEPTH, 0..1.
     pub fn set(&mut self, presence: f64, depth: f64) {
         self.kp = self.v.tone_range * presence.clamp(0.0, 1.0);

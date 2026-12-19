@@ -44,6 +44,14 @@ pub struct TubeParams {
     pub myna_od_bright: BoolParam,
     /// The NIGHTJAR's knobs (`spec::NIGHTJAR_KNOBS`).
     pub nightjar: Vec<FloatParam>,
+    /// The SILVERBIRD's knobs (`spec::SILVERBIRD_KNOBS`) and switches (see `AmpState::sb_mode` and on).
+    pub silverbird: Vec<FloatParam>,
+    pub sb_mode: Vec<IntParam>,
+    pub sb_half: Vec<BoolParam>,
+    pub sb_tube: Vec<BoolParam>,
+    pub sb_el34: BoolParam,
+    pub sb_spongy: BoolParam,
+    pub sb_solo: BoolParam,
     pub cab_on: BoolParam,
     pub cab_model: IntParam,
     pub cab: Vec<FloatParam>,
@@ -100,6 +108,19 @@ impl Default for TubeParams {
             myna_crunch: BoolParam::new("Myna Crunch", false),
             myna_od_bright: BoolParam::new("Myna OD Bright", false),
             nightjar: spec::NIGHTJAR_KNOBS.iter().map(|p| knob("Nightjar", p)).collect(),
+            silverbird: spec::SILVERBIRD_KNOBS.iter().map(|p| knob("Silverbird", p)).collect(),
+            sb_mode: (0..3)
+                .map(|c| {
+                    let m = spec::SILVERBIRD_MODES[c];
+                    IntParam::new(format!("Silverbird Ch{} Mode", c + 1), spec::SILVERBIRD_MODE_DEFAULT[c], IntRange::Linear { min: 0, max: m.len() as i32 - 1 })
+                        .with_value_to_string(Arc::new(move |v| m[v.clamp(0, m.len() as i32 - 1) as usize].to_string()))
+                })
+                .collect(),
+            sb_half: (1..=3).map(|c| BoolParam::new(format!("Silverbird Ch{c} 50 Watt"), false)).collect(),
+            sb_tube: (1..=3).map(|c| BoolParam::new(format!("Silverbird Ch{c} Tube Rectifier"), false)).collect(),
+            sb_el34: BoolParam::new("Silverbird EL34", false),
+            sb_spongy: BoolParam::new("Silverbird Spongy", false),
+            sb_solo: BoolParam::new("Silverbird Solo On", false),
             cab_on: BoolParam::new("Cab On", true),
             cab_model: IntParam::new("Cab Model", 0, IntRange::Linear { min: 0, max: 3 })
                 .with_value_to_string(Arc::new(|v| spec::CAB_MODELS[v.clamp(0, 3) as usize].to_string())),
@@ -124,6 +145,8 @@ pub enum Knob {
     Myna(usize),
     /// `spec::NIGHTJAR_KNOBS`
     Nightjar(usize),
+    /// `spec::SILVERBIRD_KNOBS`
+    Silverbird(usize),
     Cab(usize),
     Eq(usize),
     Pre(usize, usize),
@@ -138,6 +161,7 @@ impl TubeParams {
             Knob::Oriole(i) => &self.oriole[i],
             Knob::Myna(i) => &self.myna[i],
             Knob::Nightjar(i) => &self.nightjar[i],
+            Knob::Silverbird(i) => &self.silverbird[i],
             Knob::Cab(i) => &self.cab[i],
             Knob::Eq(i) => &self.eq[i],
             Knob::Pre(f, i) => &self.pre[f].knobs[i],
@@ -152,6 +176,7 @@ impl TubeParams {
             Knob::Oriole(i) => &spec::ORIOLE_KNOBS[i],
             Knob::Myna(i) => &spec::MYNA_KNOBS[i],
             Knob::Nightjar(i) => &spec::NIGHTJAR_KNOBS[i],
+            Knob::Silverbird(i) => &spec::SILVERBIRD_KNOBS[i],
             Knob::Cab(i) => &spec::CAB_KNOBS[i],
             Knob::Eq(i) => &spec::EQ_KNOBS[i],
             Knob::Pre(f, i) => &spec::PRE[f].params[i],
@@ -195,6 +220,13 @@ impl TubeParams {
                 myna_crunch: self.myna_crunch.value(),
                 myna_od_bright: self.myna_od_bright.value(),
                 nightjar: std::array::from_fn(|i| self.nightjar[i].value()),
+                silverbird: std::array::from_fn(|i| self.silverbird[i].value()),
+                sb_mode: std::array::from_fn(|i| self.sb_mode[i].value() as u8),
+                sb_half: std::array::from_fn(|i| self.sb_half[i].value()),
+                sb_tube: std::array::from_fn(|i| self.sb_tube[i].value()),
+                sb_el34: self.sb_el34.value(),
+                sb_spongy: self.sb_spongy.value(),
+                sb_solo: self.sb_solo.value(),
             },
             cab: CabState {
                 enabled: self.cab_on.value(),
@@ -246,6 +278,17 @@ impl TubeParams {
         for (p, s) in self.nightjar.iter().zip(&spec::NIGHTJAR_KNOBS) {
             d.insert(format!("nightjar.{}", s.name), p.value());
         }
+        for (p, s) in self.silverbird.iter().zip(&spec::SILVERBIRD_KNOBS) {
+            d.insert(format!("silverbird.{}", s.name), p.value());
+        }
+        for c in 0..3 {
+            d.insert(format!("silverbird.CH{} MODE", c + 1), self.sb_mode[c].value() as f32);
+            d.insert(format!("silverbird.CH{} 50W", c + 1), self.sb_half[c].value() as i32 as f32);
+            d.insert(format!("silverbird.CH{} TUBE", c + 1), self.sb_tube[c].value() as i32 as f32);
+        }
+        d.insert("silverbird.EL34".into(), self.sb_el34.value() as i32 as f32);
+        d.insert("silverbird.SPONGY".into(), self.sb_spongy.value() as i32 as f32);
+        d.insert("silverbird.SOLO ON".into(), self.sb_solo.value() as i32 as f32);
         d.insert("cab.ON".into(), self.cab_on.value() as i32 as f32);
         d.insert("cab.MODEL".into(), self.cab_model.value() as f32);
         for (p, s) in self.cab.iter().zip(&spec::CAB_KNOBS) {
@@ -293,6 +336,17 @@ impl TubeParams {
         for (p, s) in self.nightjar.iter().zip(&spec::NIGHTJAR_KNOBS) {
             v.push((format!("nightjar.{}", s.name), p.as_ptr(), "Nightjar".into()));
         }
+        for (p, s) in self.silverbird.iter().zip(&spec::SILVERBIRD_KNOBS) {
+            v.push((format!("silverbird.{}", s.name), p.as_ptr(), "Silverbird".into()));
+        }
+        for c in 0..3 {
+            v.push((format!("silverbird.CH{} MODE", c + 1), self.sb_mode[c].as_ptr(), "Silverbird".into()));
+            v.push((format!("silverbird.CH{} 50W", c + 1), self.sb_half[c].as_ptr(), "Silverbird".into()));
+            v.push((format!("silverbird.CH{} TUBE", c + 1), self.sb_tube[c].as_ptr(), "Silverbird".into()));
+        }
+        v.push(("silverbird.EL34".into(), self.sb_el34.as_ptr(), "Silverbird".into()));
+        v.push(("silverbird.SPONGY".into(), self.sb_spongy.as_ptr(), "Silverbird".into()));
+        v.push(("silverbird.SOLO ON".into(), self.sb_solo.as_ptr(), "Silverbird".into()));
         v.push(("cab.ON".into(), self.cab_on.as_ptr(), "Cab".into()));
         v.push(("cab.MODEL".into(), self.cab_model.as_ptr(), "Cab".into()));
         for (p, s) in self.cab.iter().zip(&spec::CAB_KNOBS) {

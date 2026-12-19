@@ -92,7 +92,7 @@ pub const ACOUSTIC_KNOB_NAMES: [&str; 7] = ["BODY", "BASS", "MID", "TREBLE", "AI
 /// The acoustic channel's switches (see `dsp::acoustic`), as printed under their LEDs.
 pub const ACOUSTIC_SWITCHES: [&str; 3] = ["DECAY", "ATTACK", "DYNAMIC"];
 
-pub const CHANNELS: [&str; 14] = ["CLEAN", "CRUNCH", "LEAD", "ACOUSTIC", "LEAD II (OLD)", "K-800 HIGH", "K-800 LOW", "ORIOLE-100 CLEAN", "ORIOLE-100 DIRTY", "MYNA NORMAL", "MYNA OVERDRIVE", "NIGHTJAR CLEAN", "NIGHTJAR CRUNCH", "NIGHTJAR LEAD"];
+pub const CHANNELS: [&str; 17] = ["CLEAN", "CRUNCH", "LEAD", "ACOUSTIC", "LEAD II (OLD)", "K-800 HIGH", "K-800 LOW", "ORIOLE-100 CLEAN", "ORIOLE-100 DIRTY", "MYNA NORMAL", "MYNA OVERDRIVE", "NIGHTJAR CLEAN", "NIGHTJAR CRUNCH", "NIGHTJAR LEAD", "SILVERBIRD CH1", "SILVERBIRD CH2", "SILVERBIRD CH3"];
 /// The highest channel number.
 pub const LAST_CHANNEL: i32 = CHANNELS.len() as i32 - 1;
 /// Index of the ACOUSTIC channel.
@@ -158,6 +158,16 @@ pub fn is_nightjar(channel: i32) -> bool {
     (NIGHTJAR_CLEAN..=NIGHTJAR_LEAD).contains(&channel)
 }
 
+/// The SILVERBIRD head (see `dsp::amp_silverbird`): its three channels, after the NIGHTJAR's.
+pub const SILVERBIRD_CH1: i32 = 14;
+pub const SILVERBIRD_CH2: i32 = 15;
+pub const SILVERBIRD_CH3: i32 = 16;
+
+/// Whether `channel` is one of the SILVERBIRD's.
+pub fn is_silverbird(channel: i32) -> bool {
+    (SILVERBIRD_CH1..=SILVERBIRD_CH3).contains(&channel)
+}
+
 /// The amp page's heads (ids; the HEAD dropdown lists them in `HEAD_ORDER`).
 pub const HEAD_ONYX: usize = 0;
 pub const HEAD_K800: usize = 1;
@@ -166,8 +176,9 @@ pub const HEAD_WREN: usize = 2;
 pub const HEAD_ORIOLE: usize = 3;
 pub const HEAD_MYNA: usize = 4;
 pub const HEAD_NIGHTJAR: usize = 5;
+pub const HEAD_SILVERBIRD: usize = 6;
 /// The order the HEAD dropdown lists the heads in.
-pub const HEAD_ORDER: [usize; 6] = [HEAD_MYNA, HEAD_NIGHTJAR, HEAD_ONYX, HEAD_K800, HEAD_WREN, HEAD_ORIOLE];
+pub const HEAD_ORDER: [usize; 7] = [HEAD_MYNA, HEAD_NIGHTJAR, HEAD_SILVERBIRD, HEAD_ONYX, HEAD_K800, HEAD_WREN, HEAD_ORIOLE];
 
 /// The head that plays `channel`.
 pub fn head_of(channel: i32) -> usize {
@@ -179,6 +190,8 @@ pub fn head_of(channel: i32) -> usize {
         HEAD_MYNA
     } else if is_nightjar(channel) {
         HEAD_NIGHTJAR
+    } else if is_silverbird(channel) {
+        HEAD_SILVERBIRD
     } else if channel == ACOUSTIC {
         HEAD_WREN
     } else {
@@ -286,6 +299,52 @@ pub mod nightjar {
         ch * PER + k
     }
 }
+
+/// The SILVERBIRD's own knobs (preset keys "silverbird.<NAME>"): like the three-channel Dual Rectifier it is modelled on,
+/// each channel has its own GAIN, TREBLE, MID, BASS, PRESENCE and MASTER (channel 1 first, `silverbird::idx`), and OUTPUT
+/// and SOLO set the whole head's level. Its switches are "silverbird.CH<n> MODE" (`SILVERBIRD_MODES`), "CH<n> 50W",
+/// "CH<n> TUBE" (rectifier), "EL34", "SPONGY" and "SOLO ON"; its STANDBY is "amp.STANDBY".
+pub const SILVERBIRD_KNOBS: [ParamSpec; 20] = [
+    p("CH1 GAIN", 0.45, ten),
+    p("CH1 TREBLE", 0.55, ten),
+    p("CH1 MID", 0.4, ten),
+    p("CH1 BASS", 0.5, ten),
+    p("CH1 PRESENCE", 0.55, ten),
+    p("CH1 MASTER", 0.55, ten),
+    p("CH2 GAIN", 0.5, ten),
+    p("CH2 TREBLE", 0.5, ten),
+    p("CH2 MID", 0.5, ten),
+    p("CH2 BASS", 0.5, ten),
+    p("CH2 PRESENCE", 0.45, ten),
+    p("CH2 MASTER", 0.5, ten),
+    p("CH3 GAIN", 0.5, ten),
+    p("CH3 TREBLE", 0.55, ten),
+    p("CH3 MID", 0.4, ten),
+    p("CH3 BASS", 0.5, ten),
+    p("CH3 PRESENCE", 0.5, ten),
+    p("CH3 MASTER", 0.45, ten),
+    p("OUTPUT", 0.5, ten),
+    p("SOLO", 0.35, ten),
+];
+/// `SILVERBIRD_KNOBS` layout: knob `k` of channel `ch` (0..3) is `idx(ch, k)`, then OUTPUT and SOLO.
+pub mod silverbird {
+    pub const GAIN: usize = 0;
+    pub const TREBLE: usize = 1;
+    pub const MID: usize = 2;
+    pub const BASS: usize = 3;
+    pub const PRESENCE: usize = 4;
+    pub const MASTER: usize = 5;
+    /// Knobs per channel.
+    pub const PER: usize = 6;
+    pub const OUTPUT: usize = 18;
+    pub const SOLO: usize = 19;
+    pub const fn idx(ch: usize, k: usize) -> usize {
+        ch * PER + k
+    }
+}
+/// Each SILVERBIRD channel's modes, top to bottom of its toggle, and the one it starts on.
+pub const SILVERBIRD_MODES: [&[&str]; 3] = [&["CLEAN", "PUSHED"], &["RAW", "VINTAGE", "MODERN"], &["RAW", "VINTAGE", "MODERN"]];
+pub const SILVERBIRD_MODE_DEFAULT: [i32; 3] = [0, 1, 2];
 
 pub const CAB_KNOBS: [ParamSpec; 4] = [
     p("MIC POS", 0.3, |v| (if v < 0.15 { "CAP" } else if v < 0.6 { "CAP EDGE" } else { "CONE" }).into()),

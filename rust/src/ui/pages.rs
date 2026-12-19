@@ -289,13 +289,13 @@ fn header(app: &mut App, p: &mut Painter, w: f32) {
             let s = if i == 1 {
                 let c = app.params.channel.value();
                 let ch = spec::CHANNELS[c.clamp(0, spec::LAST_CHANNEL) as usize];
-                // the selected head's own BRIGHT: the MYNA's selected channel's, none on the ORIOLE or the NIGHTJAR
+                // the selected head's own BRIGHT: the MYNA's selected channel's, none on the ORIOLE, the NIGHTJAR or the SILVERBIRD
                 let bright = if c == spec::MYNA_NORMAL {
                     app.params.myna_bright.value()
                 } else if c == spec::MYNA_OVERDRIVE {
                     app.params.myna_od_bright.value()
                 } else {
-                    !spec::is_oriole(c) && !spec::is_nightjar(c) && app.params.bright.value()
+                    !spec::is_oriole(c) && !spec::is_nightjar(c) && !spec::is_silverbird(c) && app.params.bright.value()
                 };
                 if bright { format!("{ch} · BRIGHT") } else { ch.to_string() }
             } else if !app.params.cab_on.value() {
@@ -694,19 +694,21 @@ fn amp_page(app: &mut App, p: &mut Painter, r: Rect) {
         spec::HEAD_ORIOLE => oriole_page(app, p, r),
         spec::HEAD_MYNA => myna_page(app, p, r),
         spec::HEAD_NIGHTJAR => nightjar_page(app, p, r),
+        spec::HEAD_SILVERBIRD => silverbird_page(app, p, r),
         _ => onyx_page(app, p, r),
     }
     head_select(app, p, r, head);
 }
 
 /// The heads offered by the amp page's HEAD dropdown, in `spec::HEAD_*` order: (name, blurb, faceplate image).
-const HEADS: [(&str, &str, &str); 6] = [
+const HEADS: [(&str, &str, &str); 7] = [
     ("ONYX", "Three tube channels (original design)", "amp_head.png"),
     ("KESTREL K-800", "Lead head, Marshall JCM800 2203", "kestrel_head.png"),
     ("WREN", "Acoustic guitar simulator (original design)", "wren_head.png"),
     ("ORIOLE-100", "2-channel, Orange Rockerverb 100", "oriole_head.png"),
     ("MYNA", "2-channel lead, Soldano SLO-100", "myna_head.png"),
     ("NIGHTJAR", "Three-channel 100 W, EVH 5150III 6L6", "nightjar_head.png"),
+    ("SILVERBIRD", "Three-channel 100 W, Mesa Dual Rectifier", "silverbird_head.png"),
 ];
 
 /// A head's faceplate shrunk to fit `b` (aspect kept, centred), on a dark well.
@@ -765,6 +767,20 @@ fn head_thumb(app: &App, p: &mut Painter, b: Rect, img: &str) {
         // the NIGHTJAR's knobs and print are in the render; light its LEAD channel's SELECT
         let c = (head.x + head.w * N_SELECT_X[2], head.y + head.h * N_SELECT_Y);
         p.image(app.tex("nightjar_select3.png"), Rect::centered(c.0, c.1, head.w * N_SELECT_D, head.w * N_SELECT_D));
+    } else if img == "silverbird_head.png" {
+        // the SILVERBIRD's panel is bare: its knobs, toggles and lamps, on channel 3
+        let mut put = |img: &str, f: (f32, f32), d: f32| p.image(app.tex(img), Rect::centered(head.x + head.w * f.0, head.y + head.h * f.1, head.w * d, head.w * d));
+        for f in S_KNOBS {
+            put("silverbird_knob.png", f, S_KNOB_TEX_D);
+            put("silverbird_pointer.png", f, S_KNOB_TEX_D);
+        }
+        for f in S_MODE.into_iter().chain(S_WATT).chain([S_POWER, S_STANDBY]) {
+            put("silverbird_toggle_up.png", f, S_TOGGLE_D);
+        }
+        for (i, f) in S_LED.into_iter().enumerate() {
+            put(if i == 2 { "silverbird_led_on.png" } else { "silverbird_led_off.png" }, f, S_LED_D);
+        }
+        put("silverbird_lamp_on.png", S_LAMP, S_LAMP_D);
     }
 }
 
@@ -825,7 +841,7 @@ fn head_select(app: &mut App, p: &mut Painter, r: Rect, cur: usize) {
 }
 
 /// The legal notice at the foot of the HEAD dropdown: the real amps the heads are based on are named only to describe them.
-pub(crate) const TRADEMARK_NOTICE: &str = "Marshall, JCM800, Orange, Rockerverb, Soldano, SLO-100, EVH and 5150III are trademarks or registered trademarks of their respective owners (e.g. Boutique Amps Distribution for Soldano and SLO-100). They are named only to identify the amps whose sound was studied. Jwala is not affiliated with or endorsed by them.";
+pub(crate) const TRADEMARK_NOTICE: &str = "Marshall, JCM800, Orange, Rockerverb, Soldano, SLO-100, EVH, 5150III, Mesa/Boogie and Dual Rectifier are trademarks or registered trademarks of their respective owners (e.g. Boutique Amps Distribution for Soldano and SLO-100). They are named only to identify the amps whose sound was studied. Jwala is not affiliated with or endorsed by them.";
 const NOTICE_PT: f32 = 7.0;
 const NOTICE_LINE: f32 = 11.0;
 
@@ -1781,6 +1797,197 @@ fn nightjar_page(app: &mut App, p: &mut Painter, r: Rect) {
         }
         app.hits.push((Rect::centered(c.0, c.1, d, d), Hit::Power));
     }
+}
+
+// ---------------------------------------------------------------- SILVERBIRD
+
+// The SILVERBIRD: a three-channel 100 W head in the Dual Rectifier family (dsp::amp_silverbird). The faceplate is the
+// concept render at the real head's proportions with a panel laid out like the real one (concepts/silverbird_final.png);
+// tools/cut_silverbird.py builds it and the sprites, and prints these positions as fractions of silverbird_head.png.
+/// The knobs in `spec::SILVERBIRD_KNOBS` order: each channel's GAIN TREBLE MID BASS PRESENCE MASTER, then OUTPUT and SOLO.
+const S_KNOBS: [(f32, f32); 20] = [(0.8139, 0.2445), (0.8139, 0.3508), (0.7683, 0.3508), (0.7228, 0.3508), (0.7228, 0.2445), (0.7683, 0.2445), (0.6190, 0.2445), (0.6190, 0.3508), (0.5735, 0.3508), (0.5279, 0.3508), (0.5279, 0.2445), (0.5735, 0.2445), (0.4241, 0.2445), (0.4241, 0.3508), (0.3786, 0.3508), (0.3331, 0.3508), (0.3331, 0.2445), (0.3786, 0.2445), (0.2536, 0.3508), (0.1816, 0.3508)];
+const S_KNOB_TEX_D: f32 = 0.0419;
+const S_KNOB_D: f32 = 0.0297;
+const S_MODE: [(f32, f32); 3] = [(0.8488, 0.2497), (0.6540, 0.2497), (0.4591, 0.2497)];
+const S_WATT: [(f32, f32); 3] = [(0.8488, 0.3560), (0.6540, 0.3560), (0.4591, 0.3560)];
+const S_TOGGLE_D: f32 = 0.0201;
+const S_LED: [(f32, f32); 3] = [(0.8806, 0.1885), (0.6857, 0.1885), (0.4909, 0.1885)];
+const S_LED_D: f32 = 0.0085;
+const S_LAMP_D: f32 = 0.0201;
+const S_POWER: (f32, f32) = (0.0884, 0.3560);
+const S_STANDBY: (f32, f32) = (0.1266, 0.3560);
+const S_LAMP: (f32, f32) = (0.1075, 0.2435);
+const S_SOLO_LED: (f32, f32) = (0.1816, 0.2910);
+/// Where each channel's section starts, its width, and its header (a click there selects the channel).
+const S_GROUP_X: [f32; 3] = [0.6974, 0.5025, 0.3077];
+const S_GROUP_W: f32 = 0.1949;
+const S_HEADER_Y: (f32, f32) = (0.1710, 0.2035);
+/// From a toggle's centre to its labels' right end, and half the height its positions spread over (of the head's height).
+const S_LABEL_W: f32 = 0.0400;
+const S_THROW_H: f32 = 0.0350;
+
+/// A two-way switch on the SILVERBIRD's rear panel strip: both positions printed, the live one lit.
+fn rear_switch(app: &mut App, p: &mut Painter, x: f32, y: f32, label: &str, opts: [&str; 2], on: bool, hit: Hit) -> f32 {
+    let lw = text::measure(Font::Bold, 7.5, label) + 8.0;
+    p.text_in(Font::Bold, 7.5, label, Rect::new(x, y, lw, 20.0), 0.0, 0.5, rgb(196, 200, 208));
+    let b = Rect::new(x + lw, y, 104.0, 20.0);
+    p.rrect(b, 4.0, rgb(17, 17, 19));
+    let half = b.w / 2.0;
+    p.rrect(Rect::new(b.x + if on { half } else { 0.0 } + 2.0, b.y + 2.0, half - 4.0, 16.0), 3.0, rgb(196, 200, 208));
+    p.rrect_stroke(b, 4.0, 1.0, if hot(app, hit) { rgba(236, 238, 244, 190) } else { rgba(255, 255, 255, 50) });
+    for (i, o) in opts.iter().enumerate() {
+        p.text_in(Font::Bold, 7.5, o, Rect::new(b.x + i as f32 * half, b.y, half, 20.0), 0.5, 0.5, if on == (i == 1) { rgb(16, 16, 18) } else { rgb(150, 154, 162) });
+    }
+    app.hits.push((b, hit));
+    b.right() + 16.0
+}
+
+fn silverbird_page(app: &mut App, p: &mut Painter, r: Rect) {
+    let (sw0, sh0) = app.tex_size("silverbird_head.png");
+    let (cw0, ch0) = app.tex_size("amp_cab.png");
+    let hw = ((r.w - 100.0) / AMP_CAB_W).min(1400.0).max(600.0);
+    // wider than the other heads beside the cab: its panel carries two rows of small knobs
+    let sw = hw * 1.06;
+    let head = Rect::new(r.x + (r.w - sw) / 2.0, r.y + 118.0, sw, sw * sh0 / sw0);
+    let cw = hw * AMP_CAB_W;
+    let cab = Rect::new(r.x + (r.w - cw) / 2.0, head.bottom() - head.h * 0.004, cw, cw * ch0 / cw0);
+    let at = |f: (f32, f32)| (head.x + head.w * f.0, head.y + head.h * f.1);
+
+    p.fill(r, SLATE);
+    p.text(Font::Semibold, 15.0, "AMPLIFIER", 30.0, r.y + 20.0, rgb(240, 242, 245));
+    p.text(Font::Regular, 9.0, "SILVERBIRD: a three-channel 100 W head based on the Mesa/Boogie Dual Rectifier — click a channel's name to select it, drag knobs (Shift = fine, double-click = reset)", 33.0, r.y + 52.0, rgba(205, 210, 220, 150));
+
+    let u = sw / 1.6;
+    let key = layout_key(r, 14);
+    let (head_t, cab_t) = (app.tex("silverbird_head.png"), app.tex("amp_cab.png"));
+    p.shadow(
+        2,
+        key,
+        [
+            ShadowTerm { dx: u * 0.012, dy: u * 0.006, blur: u * 0.01, strength: 0.6 },
+            ShadowTerm { dx: u * 0.07, dy: u * 0.035, blur: u * 0.05, strength: 0.5 },
+            ShadowTerm { dx: u * 0.16, dy: u * 0.08, blur: u * 0.16, strength: 0.4 },
+        ],
+        |op| {
+            op.image(cab_t, cab);
+            op.image(head_t, head);
+        },
+        None,
+    );
+    p.image(cab_t, cab);
+    p.image(head_t, head);
+
+    let cur = app.params.channel.value() - spec::SILVERBIRD_CH1;
+    // the channel headers: lamp lit on the selected one
+    let ld = sw * S_LED_D;
+    for g in 0..3 {
+        let hit = Hit::Channel((spec::SILVERBIRD_CH1 + g as i32) as u8);
+        let (x0, y0) = at((S_GROUP_X[g], S_HEADER_Y.0));
+        let hr = Rect::new(x0, y0, sw * S_GROUP_W, head.h * (S_HEADER_Y.1 - S_HEADER_Y.0)).inflate(-2.0, -1.0);
+        if hot(app, hit) {
+            p.rrect(hr, 3.0, rgba(0, 0, 0, 26));
+        }
+        let c = at(S_LED[g]);
+        if cur == g as i32 {
+            p.glow(Rect::centered(c.0, c.1, ld * 3.0, ld * 3.0), rgba(255, 50, 30, 120), rgba(255, 50, 30, 0), 0.2);
+        }
+        p.image(app.tex(if cur == g as i32 { "silverbird_led_on.png" } else { "silverbird_led_off.png" }), Rect::centered(c.0, c.1, ld, ld));
+        app.hits.push((hr, hit));
+    }
+
+    let ring = |p: &mut Painter, c: (f32, f32), d: f32| p.ellipse_stroke(Rect::centered(c.0, c.1, d, d), 1.4, rgba(20, 20, 24, 150));
+    let (kd, hit_d) = (sw * S_KNOB_TEX_D, sw * S_KNOB_D);
+    for i in 0..20 {
+        let c = at(S_KNOBS[i]);
+        let k = Knob::Silverbird(i);
+        let v = app.params.knob(k).value();
+        let kr = Rect::centered(c.0, c.1, kd, kd);
+        p.image(app.tex("silverbird_knob.png"), kr);
+        p.image_rotated(app.tex("silverbird_pointer.png"), kr, (-150.0 + 300.0 * v).to_radians());
+        if hot(app, Hit::Knob(k)) {
+            // the skirt hangs a little below the cap the pointer turns on
+            ring(p, (c.0, c.1 + sw * 0.0022), hit_d * 1.08);
+        }
+        app.hits.push((Rect::centered(c.0, c.1, hit_d, hit_d).inflate(4.0, 5.0), Hit::Knob(k)));
+    }
+
+    // the toggles: each channel's mode (a click on a position or its name throws it there) and its 100 / 50 WATT
+    let td = sw * S_TOGGLE_D;
+    let toggle = |app: &App, p: &mut Painter, c: (f32, f32), pos: i32| {
+        p.image(app.tex(["silverbird_toggle_up.png", "silverbird_toggle_mid.png", "silverbird_toggle_down.png"][pos as usize]), Rect::centered(c.0, c.1, td, td));
+    };
+    let th = head.h * S_THROW_H;
+    for g in 0..3 {
+        let c = at(S_MODE[g]);
+        let n = spec::SILVERBIRD_MODES[g].len();
+        let mode = app.params.sb_mode[g].value();
+        toggle(app, p, c, if n == 2 { mode * 2 } else { mode });
+        for m in 0..n {
+            let hit = Hit::SbMode(g as u8, m as u8);
+            let bh = 2.0 * th / n as f32;
+            let b = Rect::new(c.0 - td * 0.6, c.1 - th + m as f32 * bh, td * 0.6 + sw * S_LABEL_W, bh);
+            if hot(app, hit) {
+                p.rrect(Rect::new(c.0 + td * 0.5, b.y, b.right() - c.0 - td * 0.5, bh), 2.0, rgba(0, 0, 0, 30));
+            }
+            app.hits.push((b, hit));
+        }
+        let c = at(S_WATT[g]);
+        let hit = Hit::SbSwitch(g as u8);
+        toggle(app, p, c, if app.params.sb_half[g].value() { 2 } else { 0 });
+        if hot(app, hit) {
+            ring(p, c, td);
+        }
+        app.hits.push((Rect::new(c.0 - td * 0.6, c.1 - th, td * 0.6 + sw * S_LABEL_W, 2.0 * th), hit));
+    }
+
+    // SOLO: the footswitch's lamp, a click on it or its name
+    let solo = app.params.sb_solo.value();
+    let c = at(S_SOLO_LED);
+    if solo {
+        p.glow(Rect::centered(c.0, c.1, ld * 3.0, ld * 3.0), rgba(255, 50, 30, 120), rgba(255, 50, 30, 0), 0.2);
+    }
+    p.image(app.tex(if solo { "silverbird_led_on.png" } else { "silverbird_led_off.png" }), Rect::centered(c.0, c.1, ld, ld));
+    if hot(app, Hit::SbSwitch(8)) {
+        ring(p, c, ld * 1.1);
+    }
+    app.hits.push((Rect::new(c.0 - ld, c.1 - ld * 0.8, ld * 2.0 + sw * 0.024, ld * 1.6), Hit::SbSwitch(8)));
+
+    // POWER, STANDBY (up = play) and the pilot lamp, lit while audio runs
+    let on = app.audio.is_none() || app.audio_running();
+    let c = at(S_POWER);
+    toggle(app, p, c, if on { 0 } else { 2 });
+    if app.audio.is_some() {
+        if hot(app, Hit::Power) {
+            ring(p, c, td);
+        }
+        app.hits.push((Rect::centered(c.0, c.1, td, td * 1.3), Hit::Power));
+    }
+    let c = at(S_STANDBY);
+    toggle(app, p, c, if app.params.standby.value() { 2 } else { 0 });
+    if hot(app, Hit::Standby) {
+        ring(p, c, td);
+    }
+    app.hits.push((Rect::centered(c.0, c.1, td, td * 1.3), Hit::Standby));
+    let c = at(S_LAMP);
+    let d = sw * S_LAMP_D;
+    if on {
+        p.glow(Rect::centered(c.0, c.1, d * 2.6, d * 2.6), rgba(255, 40, 30, 110), rgba(255, 40, 30, 0), 0.2);
+    }
+    p.image(app.tex(if on { "silverbird_lamp_on.png" } else { "silverbird_lamp_off.png" }), Rect::centered(c.0, c.1, d, d));
+
+    // the rear panel's switches, on a strip above the head
+    let y = r.y + 78.0;
+    let mut x = 33.0;
+    p.text_in(Font::Bold, 7.5, "REAR PANEL", Rect::new(x, y, 70.0, 20.0), 0.0, 0.5, DIM);
+    x += 84.0;
+    for g in 0..3 {
+        let on = app.params.sb_tube[g].value();
+        x = rear_switch(app, p, x, y, ["CH1 RECTIFIER", "CH2 RECTIFIER", "CH3 RECTIFIER"][g], ["DIODE", "TUBE"], on, Hit::SbSwitch(3 + g as u8));
+    }
+    let on = app.params.sb_el34.value();
+    x = rear_switch(app, p, x, y, "BIAS", ["6L6", "EL34"], on, Hit::SbSwitch(6));
+    let on = app.params.sb_spongy.value();
+    rear_switch(app, p, x, y, "MAINS", ["BOLD", "SPONGY"], on, Hit::SbSwitch(7));
 }
 
 // ===================================================================== cab page

@@ -9,6 +9,8 @@
 //! LEAD II's preamp with a NORMAL channel built round it (`amp_myna`), LEAD II's tone stack and power amp, at 8x.
 //! Channels 11, 12 and 13 are the NIGHTJAR head's CLEAN, CRUNCH and LEAD: three complete channels round LEAD II's input
 //! stage (`amp_nightjar`), each with its own tone stack, VOLUME and PRESENCE, into LEAD II's power amp, at 8x.
+//! Channels 14, 15 and 16 are the SILVERBIRD head's three: their own preamp and tone stacks (`amp_silverbird`) and a power
+//! amp whose valves, rectifier, supply and feedback are switched with the channel, at 8x.
 
 use super::acoustic::AcousticSim;
 use super::amp_hg;
@@ -16,6 +18,7 @@ use super::amp_k800::K800;
 use super::amp_myna::{self, Myna};
 use super::amp_nightjar::{self, Nightjar};
 use super::amp_oriole::{self, Oriole, SpringTank};
+use super::amp_silverbird::{self, Silverbird};
 use super::filters::{Biquad, OnePole, ToneStack};
 use super::oversampler::{Doubler, Oversampler, FACTOR};
 use super::pedals::Stomp;
@@ -135,6 +138,12 @@ pub struct AmpEngine {
     n_tone: [ToneStack; 3],
     n_hp: Biquad,
     n_pa: PowerAmp,
+    /// The SILVERBIRD: preamp (with its tone stacks), power amp input high-pass, and its power amp with 6L6s and with EL34s.
+    silverbird: Silverbird,
+    s_hp: Biquad,
+    s_pa: [PowerAmp; 2],
+    s_el34: usize,
+    s_power: Option<(usize, amp_silverbird::Power)>,
 }
 
 /// Level out of the MYNA's (LEAD II's) tone stack into its power amp.
@@ -153,6 +162,10 @@ const NIGHTJAR_CLEAN: u8 = 11;
 const NIGHTJAR_DEPTH: f64 = 0.4;
 /// Level out of the NIGHTJAR's tone stacks into its power amp.
 const NIGHTJAR_TONE_MAKEUP: f64 = 3.2;
+/// The SILVERBIRD's channels (1, 2, 3).
+const SILVERBIRD_CH1: u8 = 14;
+/// The SILVERBIRD's SOLO at 10: how far above OUTPUT it can go.
+const SILVERBIRD_SOLO_DB: f64 = 12.0;
 /// Level out of the ORIOLE's dirty tone stack, and its clean channel, into the power amp.
 const ORIOLE_DIRTY_MAKEUP: f64 = 4.0;
 const ORIOLE_CLEAN_MAKEUP: f64 = 7.0;
@@ -230,6 +243,15 @@ impl AmpEngine {
             ],
             n_hp: hg_hp_k(fs_os * 2.0),
             n_pa: PowerAmp::new(fs_os * 2.0),
+            silverbird: Silverbird::new(fs_os * 2.0),
+            s_hp: {
+                let mut b = Biquad::default();
+                b.high_pass(fs_os * 2.0, 24.0, 0.7);
+                b
+            },
+            s_pa: [PowerAmp::with_voicing(fs_os * 2.0, amp_silverbird::RECTO_6L6), PowerAmp::with_voicing(fs_os * 2.0, amp_silverbird::RECTO_EL34)],
+            s_el34: 0,
+            s_power: None,
         }
     }
 
@@ -286,12 +308,13 @@ impl AmpEngine {
         }
         // (LEAD II, channel 4, is retired into the MYNA: `AmpState::retire_lead_ii` has already moved it there)
         let my = (MYNA_NORMAL..=MYNA_NORMAL + 1).contains(&p.channel);
-        let nj = p.channel >= NIGHTJAR_CLEAN;
+        let sb = p.channel >= SILVERBIRD_CH1;
+        let nj = (NIGHTJAR_CLEAN..=NIGHTJAR_CLEAN + 2).contains(&p.channel);
         let orl = (ORIOLE_CLEAN..=ORIOLE_CLEAN + 1).contains(&p.channel);
         let k = (K800_HIGH..=K800_HIGH + 1).contains(&p.channel);
-        let ch = if nj {
-            p.channel.min(NIGHTJAR_CLEAN + 2)
-        } else if my || orl || k {
+        let ch = if sb {
+            p.channel.min(SILVERBIRD_CH1 + 2)
+        } else if nj || my || orl || k {
             p.channel
         } else {
             p.channel.min(2)
@@ -299,7 +322,15 @@ impl AmpEngine {
         // whether the last channel was another of this head's (switching between them, the amp keeps running)
         let same_head = |first: u8| (first as i32..=first as i32 + 1).contains(&self.last_ch);
         if ch as i32 != self.last_ch || p.bright != self.last_bright {
-            if nj {
+            if sb {
+                // as are the SILVERBIRD's three
+                if self.last_ch < SILVERBIRD_CH1 as i32 {
+                    self.silverbird.reset();
+                    self.s_pa.iter_mut().for_each(|a| a.reset());
+                    self.s_hp.reset();
+                    self.x2 = Doubler::new();
+                }
+            } else if nj {
                 // the three channels are the head's own relays
                 if !(NIGHTJAR_CLEAN as i32..=NIGHTJAR_CLEAN as i32 + 2).contains(&self.last_ch) {
                     self.nightjar.reset();
@@ -412,6 +443,37 @@ impl AmpEngine {
             let v = q(n::VOLUME);
             t_vol = db(-16.0 + 26.0 * v) * (v * 8.0).min(1.0);
         }
+        if sb {
+            use crate::spec::silverbird as s;
+            let c = (ch - SILVERBIRD_CH1) as usize;
+            let q = |k: usize| p.silverbird[s::idx(c, k)] as f64;
+            let mode = p.sb_mode[c].min(if c == 0 { 1 } else { 2 });
+            let modern = c > 0 && mode == amp_silverbird::MODERN;
+            self.silverbird.set(
+                c,
+                &amp_silverbird::Knobs { gain: q(s::GAIN), treble: q(s::TREBLE), mid: q(s::MID), bass: q(s::BASS), presence: q(s::PRESENCE), mode, spongy: p.sb_spongy },
+                buf.len(),
+                self.fs_os / FACTOR as f64,
+            );
+            let valves = p.sb_el34 as usize;
+            if valves != self.s_el34 {
+                self.s_el34 = valves;
+                self.s_pa[valves].reset();
+            }
+            let power = amp_silverbird::Power { modern, half: p.sb_half[c], tube: p.sb_tube[c], spongy: p.sb_spongy };
+            if self.s_power != Some((valves, power)) {
+                self.s_power = Some((valves, power));
+                let base = if valves == 1 { &amp_silverbird::RECTO_EL34 } else { &amp_silverbird::RECTO_6L6 };
+                self.s_pa[valves].rewire(amp_silverbird::voicing(base, &power));
+            }
+            // MODERN has PRESENCE in the preamp instead
+            self.s_pa[valves].set(if modern { 0.0 } else { q(s::PRESENCE) }, 0.0);
+            // the channel's MASTER, then OUTPUT (0 dB at noon); SOLO adds to OUTPUT, so it can't go below it
+            let v = q(s::MASTER);
+            let o = p.silverbird[s::OUTPUT] as f64;
+            let solo = if p.sb_solo { SILVERBIRD_SOLO_DB * p.silverbird[s::SOLO] as f64 } else { 0.0 };
+            t_vol = db(-16.0 + 26.0 * v) * (v * 8.0).min(1.0) * db(30.0 * (o - 0.5) + solo) * (o * 8.0).min(1.0);
+        }
         self.tone.set(p.treble as f64, p.middle as f64, p.bass as f64);
         if p.presence as f64 != self.last_pres || p.depth as f64 != self.last_res {
             self.last_pres = p.presence as f64;
@@ -427,9 +489,9 @@ impl AmpEngine {
             _ => 34.0 * g,
         };
         // DI level (~0.1-0.3 peak) -> grid volts scale; LEAD II takes real volts at its input jack
-        let t_gain = if k || orl || my || nj { amp_hg::INPUT_VOLTS } else { db(gain_db) * 4.0 };
+        let t_gain = if k || orl || my || nj || sb { amp_hg::INPUT_VOLTS } else { db(gain_db) * 4.0 };
         // power amp drive; the MYNA's is its channel VOLUME times its MASTER, ramped as one (as LEAD II's MASTER was)
-        let t_master = if my { t_vol * t_att } else if nj { t_vol } else { db(-16.0 + 26.0 * p.master as f64) };
+        let t_master = if my { t_vol * t_att } else if nj || sb { t_vol } else { db(-16.0 + 26.0 * p.master as f64) };
         let ch_makeup = if ch == 0 { 1.6 } else { 1.0 };
         const TONE_MAKEUP: f64 = 3.2;
 
@@ -450,6 +512,16 @@ impl AmpEngine {
                     v = e.run(v, *on);
                 }
                 v *= self.s_gain;
+                if sb {
+                    let mut pair = self.x2.up(v);
+                    let pa = &mut self.s_pa[self.s_el34];
+                    for w in pair.iter_mut() {
+                        let t = self.silverbird.process(*w) * pa.rail();
+                        *w = pa.process(self.s_hp.process(t) * self.s_master);
+                    }
+                    *o = self.x2.down(pair[0], pair[1]) * self.k_operate;
+                    continue;
+                }
                 if nj {
                     let mut pair = self.x2.up(v);
                     for w in pair.iter_mut() {

@@ -7,6 +7,7 @@ pub mod amp_k800;
 pub mod amp_myna;
 pub mod amp_nightjar;
 pub mod amp_oriole;
+pub mod amp_silverbird;
 pub mod convolver;
 pub mod delay_line;
 pub mod eq;

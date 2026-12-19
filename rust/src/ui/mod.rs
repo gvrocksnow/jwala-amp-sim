@@ -106,10 +106,15 @@ pub enum Hit {
     StereoInput,
     Channel(u8),
     /// A head in the amp page's HEAD dropdown (`spec::HEAD_*`): 0 Onyx, 1 KESTREL K-800, 2 WREN, 3 ORIOLE, 4 MYNA,
-    /// 5 NIGHTJAR.
+    /// 5 NIGHTJAR, 6 SILVERBIRD.
     AmpModel(u8),
     /// Opens/closes the amp page's HEAD dropdown.
     HeadMenu,
+    /// A SILVERBIRD channel's mode toggle thrown to a position: (channel 0..3, `spec::SILVERBIRD_MODES` index).
+    SbMode(u8, u8),
+    /// The SILVERBIRD's other switches: 0..3 each channel's 100 / 50 WATT, 3..6 each channel's rectifier, 6 BIAS, 7 BOLD / SPONGY,
+    /// 8 SOLO.
+    SbSwitch(u8),
     Bright,
     /// The KESTREL K-800's STANDBY toggle.
     Standby,
@@ -237,6 +242,7 @@ pub struct App {
     oriole_channel: i32,
     myna_channel: i32,
     nightjar_channel: i32,
+    silverbird_channel: i32,
     pub tuner: Tuner,
     pub needle: f64,
     pub strobe_phase: f64,
@@ -328,6 +334,7 @@ impl App {
             oriole_channel: crate::spec::ORIOLE_DIRTY,
             myna_channel: crate::spec::MYNA_OVERDRIVE,
             nightjar_channel: crate::spec::NIGHTJAR_LEAD,
+            silverbird_channel: crate::spec::SILVERBIRD_CH3,
             tuner: Tuner::default(),
             needle: 0.0,
             strobe_phase: 0.0,
@@ -391,10 +398,11 @@ impl App {
             v.to_bits().hash(&mut h);
         }
         (st.stereo_input, st.amp.channel, st.amp.bright, st.cab.enabled, st.cab.model).hash(&mut h);
-        for v in st.amp.oriole.iter().chain(st.amp.myna.iter()).chain(st.amp.nightjar.iter()) {
+        for v in st.amp.oriole.iter().chain(st.amp.myna.iter()).chain(st.amp.nightjar.iter()).chain(st.amp.silverbird.iter()) {
             v.to_bits().hash(&mut h);
         }
         (st.amp.standby, st.amp.half_power, st.amp.myna_bright, st.amp.myna_crunch, st.amp.myna_od_bright).hash(&mut h);
+        (st.amp.sb_mode, st.amp.sb_half, st.amp.sb_tube, st.amp.sb_el34, st.amp.sb_spongy, st.amp.sb_solo).hash(&mut h);
         for v in [st.cab.mic_pos, st.cab.distance, st.cab.low_cut, st.cab.high_cut].iter().chain(st.eq.p.iter()) {
             v.to_bits().hash(&mut h);
         }
@@ -946,7 +954,7 @@ impl App {
             Hit::HeadMenu => self.head_menu = !self.head_menu,
             Hit::AmpModel(m) => {
                 self.head_menu = false;
-                use crate::spec::{head_of, ACOUSTIC, HEAD_K800, HEAD_MYNA, HEAD_NIGHTJAR, HEAD_ONYX, HEAD_ORIOLE};
+                use crate::spec::{head_of, ACOUSTIC, HEAD_K800, HEAD_MYNA, HEAD_NIGHTJAR, HEAD_ONYX, HEAD_ORIOLE, HEAD_SILVERBIRD};
                 let cur = p.channel.value();
                 let head = head_of(cur);
                 if m as usize != head {
@@ -957,6 +965,7 @@ impl App {
                         HEAD_ORIOLE => self.oriole_channel = cur,
                         HEAD_MYNA => self.myna_channel = cur,
                         HEAD_NIGHTJAR => self.nightjar_channel = cur,
+                        HEAD_SILVERBIRD => self.silverbird_channel = cur,
                         _ => {}
                     }
                     let to = match m as usize {
@@ -965,11 +974,28 @@ impl App {
                         HEAD_ORIOLE => self.oriole_channel,
                         HEAD_MYNA => self.myna_channel,
                         HEAD_NIGHTJAR => self.nightjar_channel,
+                        HEAD_SILVERBIRD => self.silverbird_channel,
                         _ => ACOUSTIC,
                     };
                     self.set_int(&p.channel, to);
                     self.changed();
                 }
+            }
+            Hit::SbMode(c, m) => {
+                self.set_int(&p.sb_mode[c as usize], m as i32);
+                self.changed();
+            }
+            Hit::SbSwitch(i) => {
+                let i = i as usize;
+                let sw = match i {
+                    0..=2 => &p.sb_half[i],
+                    3..=5 => &p.sb_tube[i - 3],
+                    6 => &p.sb_el34,
+                    7 => &p.sb_spongy,
+                    _ => &p.sb_solo,
+                };
+                self.set_bool(sw, !sw.value());
+                self.changed();
             }
             Hit::Bright => {
                 self.set_bool(&p.bright, !p.bright.value());

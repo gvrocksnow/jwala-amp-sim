@@ -7,7 +7,7 @@ use std::path::PathBuf;
 pub type State = HashMap<String, f32>;
 
 /// Factory presets: partial states; unspecified values use defaults, effects off.
-pub const FACTORY: [(&str, &str); 26] = [
+pub const FACTORY: [(&str, &str); 30] = [
     ("Init", "amp.CHANNEL=0 amp.DEPTH=0.502 amp.GAIN=0.5 amp.MIDDLE=0.495 amp.TREBLE=0.5"),
     ("Glass Clean", "amp.BASS=0.55 amp.BRIGHT=1 amp.CHANNEL=0 amp.GAIN=0.45 amp.MIDDLE=0.45 amp.TREBLE=0.65 cab.MODEL=1 chorus.MIX=0.35 chorus.ON=1 comp.ON=1 comp.SUSTAIN=0.45 delay.MIX=0.22 delay.ON=1 delay.TIME=0.62 reverb.ON=1 reverb.SHIMMER=0.595"),
     ("Ambient Shimmer", "amp.BASS=0.762 amp.CHANNEL=0 amp.DEPTH=0.375 amp.GAIN=0.23 amp.MASTER=0.805 amp.MIDDLE=0.25 amp.PRESENCE=0.243 amp.TREBLE=0.713 cab.MIC POS=0.731 cab.MODEL=1 comp.ON=1 delay.FEEDBACK=0.55 delay.MIX=0.35 delay.MOD=0.45 delay.SPREAD=1 delay.TIME=0.754 reverb.DECAY=0.51 reverb.MIX=0.55 reverb.ON=1 reverb.PREDELAY=0.3 reverb.SHIMMER=0.563 reverb.SIZE=0.9"),
@@ -27,6 +27,10 @@ pub const FACTORY: [(&str, &str); 26] = [
     ("Nightjar Crunch", "amp.CHANNEL=12 nightjar.CH2 GAIN=0.45 nightjar.CH2 LOW=0.55 nightjar.CH2 MID=0.6 nightjar.CH2 HIGH=0.55 nightjar.CH2 VOLUME=0.5 nightjar.CH2 PRESENCE=0.5 reverb.DECAY=0.3 reverb.MIX=0.15 reverb.ON=1"),
     ("Nightjar Rhythm", "amp.CHANNEL=13 nightjar.CH3 GAIN=0.5 nightjar.CH3 LOW=0.55 nightjar.CH3 MID=0.4 nightjar.CH3 HIGH=0.6 nightjar.CH3 VOLUME=0.5 nightjar.CH3 PRESENCE=0.55 doubler.ON=1 od.DRIVE=0 od.LEVEL=0.85 od.ON=1 od.TONE=0.6"),
     ("Nightjar Lead", "amp.CHANNEL=13 nightjar.CH3 GAIN=0.7 nightjar.CH3 LOW=0.5 nightjar.CH3 MID=0.65 nightjar.CH3 HIGH=0.55 nightjar.CH3 VOLUME=0.5 nightjar.CH3 PRESENCE=0.5 delay.FEEDBACK=0.35 delay.MIX=0.2 delay.ON=1 reverb.MIX=0.2 reverb.ON=1"),
+    ("Silverbird Clean", "amp.CHANNEL=14 silverbird.CH1 GAIN=0.45 silverbird.CH1 TREBLE=0.5 silverbird.CH1 MID=0.4 silverbird.CH1 BASS=0.45 silverbird.CH1 PRESENCE=0.6 silverbird.CH1 MASTER=0.6 silverbird.CH1 MODE=0 chorus.MIX=0.3 chorus.ON=1 reverb.MIX=0.25 reverb.ON=1"),
+    ("Silverbird Pushed", "amp.CHANNEL=14 silverbird.CH1 GAIN=0.55 silverbird.CH1 TREBLE=0.5 silverbird.CH1 MID=0.55 silverbird.CH1 BASS=0.35 silverbird.CH1 PRESENCE=0.45 silverbird.CH1 MASTER=0.5 silverbird.CH1 MODE=1 silverbird.CH1 50W=1 silverbird.CH1 TUBE=1 reverb.DECAY=0.3 reverb.MIX=0.15 reverb.ON=1"),
+    ("Silverbird Liquid Lead", "amp.CHANNEL=15 silverbird.CH2 GAIN=0.6 silverbird.CH2 TREBLE=0.5 silverbird.CH2 MID=0.55 silverbird.CH2 BASS=0.45 silverbird.CH2 PRESENCE=0.35 silverbird.CH2 MASTER=0.5 silverbird.CH2 MODE=1 silverbird.CH2 TUBE=1 delay.FEEDBACK=0.35 delay.MIX=0.2 delay.ON=1 reverb.MIX=0.2 reverb.ON=1"),
+    ("Silverbird Modern Rhythm", "amp.CHANNEL=16 silverbird.CH3 GAIN=0.48 silverbird.CH3 TREBLE=0.55 silverbird.CH3 MID=0.35 silverbird.CH3 BASS=0.45 silverbird.CH3 PRESENCE=0.45 silverbird.CH3 MASTER=0.45 silverbird.CH3 MODE=2 doubler.ON=1 od.DRIVE=0 od.LEVEL=0.85 od.ON=1 od.TONE=0.6"),
     ("Aggro Lush", "amp.CHANNEL=10 cab.DISTANCE=0.12 cab.HIGH CUT=1 cab.LOW CUT=0 cab.MIC POS=0.24 delay.ON=1 eq.125=0.433 eq.16K=0.512 eq.1K=0.568 eq.250=0.458 eq.2K=0.596 eq.4K=0.604 eq.500=0.489 eq.63=0.447 eq.8K=0.578 eq.ON=1 myna.BASS=0.432 myna.DEPTH=0.853 myna.MASTER=0.75 myna.MIDDLE=0.532 myna.OD BRIGHT=1 myna.OVERDRIVE GAIN=0.275 myna.OVERDRIVE VOLUME=0.873 myna.PRESENCE=1 myna.TREBLE=1 reverb.DECAY=0.62 reverb.MIX=0.663 reverb.ON=1 reverb.PREDELAY=0.34 reverb.SHIMMER=1 reverb.TONE=0.7"),
     ("Fuzz Wall", "amp.GAIN=0.4 fuzz.ON=1 fuzz.SUSTAIN=0.75 fuzz.TONE=0.45 phaser.MIX=0.4 phaser.ON=1 reverb.MIX=0.25 reverb.ON=1"),
     ("Rodent Grunge", "amp.GAIN=0.45 chorus.MIX=0.4 chorus.ON=1 chorus.RATE=0.25 dist.DIST=0.65 dist.FILTER=0.4 dist.ON=1 doubler.ON=1"),

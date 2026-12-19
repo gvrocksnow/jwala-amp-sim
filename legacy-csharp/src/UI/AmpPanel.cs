@@ -158,11 +158,26 @@ sealed class AmpPanel : WidgetSurface
     static readonly Color[] NSelectGlow = { Color.FromArgb(51, 255, 89), Color.FromArgb(64, 115, 255), Color.FromArgb(255, 51, 38) };
     Channel nightjarChannel = Channel.NightjarLead;
 
-    const int HeadOnyx = 0, HeadK800 = 1, HeadWren = 2, HeadOriole = 3, HeadMyna = 4, HeadNightjar = 5;
+    // ---- SILVERBIRD (a port of the Rust amp page's silverbird_page): a three-channel 100 W head in the Dual Rectifier
+    // style. tools/cut_silverbird.py builds its faceplate and sprites and prints these positions as fractions of
+    // silverbird_head.png.
+    /// <summary>The knobs in SilverbirdKnob order: each channel's GAIN TREBLE MID BASS PRESENCE MASTER, then OUTPUT, SOLO.</summary>
+    static readonly PointF[] SKnobs = { new(0.8139f, 0.2445f), new(0.8139f, 0.3508f), new(0.7683f, 0.3508f), new(0.7228f, 0.3508f), new(0.7228f, 0.2445f), new(0.7683f, 0.2445f), new(0.6190f, 0.2445f), new(0.6190f, 0.3508f), new(0.5735f, 0.3508f), new(0.5279f, 0.3508f), new(0.5279f, 0.2445f), new(0.5735f, 0.2445f), new(0.4241f, 0.2445f), new(0.4241f, 0.3508f), new(0.3786f, 0.3508f), new(0.3331f, 0.3508f), new(0.3331f, 0.2445f), new(0.3786f, 0.2445f), new(0.2536f, 0.3508f), new(0.1816f, 0.3508f) };
+    const float SKnobTexD = 0.0339f, SKnobD = 0.0265f, SToggleD = 0.0201f, SLedD = 0.0085f, SLampD = 0.0169f;
+    static readonly PointF[] SMode = { new(0.8488f, 0.2497f), new(0.6540f, 0.2497f), new(0.4591f, 0.2497f) };
+    static readonly PointF[] SWatt = { new(0.8488f, 0.3560f), new(0.6540f, 0.3560f), new(0.4591f, 0.3560f) };
+    static readonly PointF[] SLed = { new(0.8806f, 0.1885f), new(0.6857f, 0.1885f), new(0.4909f, 0.1885f) };
+    static readonly PointF SPower = new(0.0884f, 0.3560f), SStandby = new(0.1266f, 0.3560f), SLamp = new(0.1075f, 0.2435f), SSoloLed = new(0.1816f, 0.2910f);
+    /// <summary>Each channel's section and its header (a click there selects the channel).</summary>
+    static readonly float[] SGroupX = { 0.6974f, 0.5025f, 0.3077f };
+    const float SGroupW = 0.1949f, SHeaderY0 = 0.1710f, SHeaderY1 = 0.2035f, SLabelW = 0.0400f, SThrowH = 0.0350f;
+    Channel silverbirdChannel = Channel.SilverbirdCh3;
+
+    const int HeadOnyx = 0, HeadK800 = 1, HeadWren = 2, HeadOriole = 3, HeadMyna = 4, HeadNightjar = 5, HeadSilverbird = 6;
     /// <summary>The order the HEAD dropdown lists the heads in.</summary>
-    static readonly int[] HeadOrder = { HeadMyna, HeadNightjar, HeadOnyx, HeadK800, HeadWren, HeadOriole };
+    static readonly int[] HeadOrder = { HeadMyna, HeadNightjar, HeadSilverbird, HeadOnyx, HeadK800, HeadWren, HeadOriole };
     /// <summary>The head that plays the current channel.</summary>
-    int CurHead => Channels.IsNightjar(m.Amp.Channel) ? HeadNightjar : Channels.IsMyna(m.Amp.Channel) ? HeadMyna : Channels.IsOriole(m.Amp.Channel) ? HeadOriole : Channels.IsK800(m.Amp.Channel) ? HeadK800 : m.Amp.Channel == Channel.Acoustic ? HeadWren : HeadOnyx;
+    int CurHead => Channels.IsSilverbird(m.Amp.Channel) ? HeadSilverbird : Channels.IsNightjar(m.Amp.Channel) ? HeadNightjar : Channels.IsMyna(m.Amp.Channel) ? HeadMyna : Channels.IsOriole(m.Amp.Channel) ? HeadOriole : Channels.IsK800(m.Amp.Channel) ? HeadK800 : m.Amp.Channel == Channel.Acoustic ? HeadWren : HeadOnyx;
     bool K800 => CurHead == HeadK800;
 
     public AmpPanel(RigModel m) { this.m = m; BackColor = Slate; }
@@ -185,6 +200,7 @@ sealed class AmpPanel : WidgetSurface
         ("ORIOLE-100", "2-channel, Orange Rockerverb 100", "oriole_head.png"),
         ("MYNA", "2-channel lead, Soldano SLO-100", "myna_head.png"),
         ("NIGHTJAR", "Three-channel 100 W, EVH 5150III 6L6", "nightjar_head.png"),
+        ("SILVERBIRD", "Three-channel 100 W, Mesa Dual Rectifier", "silverbird_head.png"),
     };
     /// <summary>The HEAD dropdown is open.</summary>
     bool headMenu;
@@ -241,6 +257,16 @@ sealed class AmpPanel : WidgetSurface
             // the NIGHTJAR's knobs and print are in the render; light its LEAD channel's SELECT
             var c = new PointF(h.X + h.Width * NSelectX[2], h.Y + h.Height * NSelectY);
             g.DrawImage(Assets.Image("nightjar_select3.png"), Centered(c, h.Width * NSelectD, h.Width * NSelectD));
+            return;
+        }
+        if (img == "silverbird_head.png")
+        {
+            // the SILVERBIRD's panel is bare: its knobs, toggles and lamps, on channel 3
+            void Put(string n, PointF f, float d) => g.DrawImage(Assets.Image(n), Centered(new PointF(h.X + h.Width * f.X, h.Y + h.Height * f.Y), h.Width * d, h.Width * d));
+            foreach (var f in SKnobs) { Put("silverbird_knob.png", f, SKnobTexD); Put("silverbird_pointer.png", f, SKnobTexD); }
+            foreach (var f in SMode.Concat(SWatt).Append(SPower).Append(SStandby)) Put("silverbird_toggle_up.png", f, SToggleD);
+            for (int i = 0; i < 3; i++) Put(i == 2 ? "silverbird_led_on.png" : "silverbird_led_off.png", SLed[i], SLedD);
+            Put("silverbird_lamp_on.png", SLamp, SLampD);
             return;
         }
         if (img == "myna_head.png")
@@ -366,7 +392,8 @@ sealed class AmpPanel : WidgetSurface
         else if (cur == HeadOriole) orioleChannel = m.Amp.Channel;
         else if (cur == HeadMyna) mynaChannel = m.Amp.Channel;
         else if (cur == HeadNightjar) nightjarChannel = m.Amp.Channel;
-        m.Amp.Channel = to switch { HeadK800 => k800Channel, HeadWren => Channel.Acoustic, HeadOriole => orioleChannel, HeadMyna => mynaChannel, HeadNightjar => nightjarChannel, _ => onyxChannel };
+        else if (cur == HeadSilverbird) silverbirdChannel = m.Amp.Channel;
+        m.Amp.Channel = to switch { HeadK800 => k800Channel, HeadWren => Channel.Acoustic, HeadOriole => orioleChannel, HeadMyna => mynaChannel, HeadNightjar => nightjarChannel, HeadSilverbird => silverbirdChannel, _ => onyxChannel };
         Relayout();
     }
 
@@ -1014,6 +1041,192 @@ sealed class AmpPanel : WidgetSurface
         g.DrawImage(headImg, head);
     }
 
+    static void LampGlow(Graphics g, PointF c, float d, Color col)
+    {
+        var b = Centered(c, d, d);
+        using var gp = new GraphicsPath();
+        gp.AddEllipse(b);
+        using var pb = new PathGradientBrush(gp) { CenterColor = col, SurroundColors = new[] { Color.FromArgb(0, col) }, FocusScales = new PointF(0.2f, 0.2f) };
+        g.FillEllipse(pb, b);
+    }
+
+    void ArrangeSilverbird(Rectangle r)
+    {
+        var headImg = Assets.Image("silverbird_head.png");
+        var cabImg = Assets.Image("amp_cab.png");
+        var a = m.Amp;
+        float hw = Math.Max(600, Math.Min(1400, (r.Width - 100) / CabW));
+        float sw = hw * 1.06f;
+        head = new RectangleF(r.X + (r.Width - sw) / 2, r.Y + 118, sw, sw * headImg.Height / headImg.Width);
+        float cw = hw * CabW;
+        cab = new RectangleF(r.X + (r.Width - cw) / 2, head.Bottom - head.Height * 0.004f, cw, cw * cabImg.Height / cabImg.Width);
+        void Ring(Graphics g, PointF c, float d)
+        {
+            using var pen = new Pen(Color.FromArgb(150, 20, 20, 24), 1.4f);
+            g.DrawEllipse(pen, Centered(c, d, d));
+        }
+        float ledD = sw * SLedD;
+        void Lamp(Graphics g, PointF c, bool on)
+        {
+            if (on) LampGlow(g, c, ledD * 3, Color.FromArgb(120, 255, 50, 30));
+            g.DrawImage(Assets.Image(on ? "silverbird_led_on.png" : "silverbird_led_off.png"), Centered(c, ledD, ledD));
+        }
+        void Shade(Graphics g, RectangleF b) { using var br = new SolidBrush(Color.FromArgb(28, 0, 0, 0)); g.FillRectangle(br, b); }
+
+        // the channel headers: lamp lit on the selected one
+        for (int i = 0; i < 3; i++)
+        {
+            var ch = Channel.SilverbirdCh1 + i;
+            var led = At(SLed[i].X, SLed[i].Y);
+            var p0 = At(SGroupX[i], SHeaderY0);
+            var hr = RectangleF.Inflate(new RectangleF(p0.X, p0.Y, sw * SGroupW, head.Height * (SHeaderY1 - SHeaderY0)), -2, -1);
+            W.Add(new CustomWidget
+            {
+                Bounds = hr, Reach = ledD * 1.5f,
+                OnPaint = (g, b, hot, _) => { if (hot) Shade(g, hr); Lamp(g, led, a.Channel == ch); },
+                OnDown = (_, s) => { a.Channel = ch; s.Invalidate(); },
+            });
+        }
+
+        var face = Assets.Image("silverbird_pointer.png");
+        var knobImg = Assets.Image("silverbird_knob.png");
+        float kd = sw * SKnobD;
+        for (int i = 0; i < a.Silverbird.Length; i++)
+            W.Add(new KnobWidget(a.Silverbird[i], knobImg)
+            {
+                Bounds = Centered(At(SKnobs[i].X, SKnobs[i].Y), kd, kd),
+                ImgScale = SKnobTexD / SKnobD, Face = face, FaceScale = SKnobTexD / SKnobD, ShadowBaked = true,
+            });
+
+        // the toggles; `pos` 0 up, 1 centre, 2 down
+        float td = sw * SToggleD, th = head.Height * SThrowH;
+        void Toggle(PointF c, RectangleF hit, Func<int> pos, Action click) => W.Add(new CustomWidget
+        {
+            Bounds = Centered(c, td * 1.2f, td * 1.2f), Hit = hit,
+            OnPaint = (g, b, hot, _) =>
+            {
+                g.DrawImage(Assets.Image(pos() switch { 0 => "silverbird_toggle_up.png", 1 => "silverbird_toggle_mid.png", _ => "silverbird_toggle_down.png" }), Centered(c, td, td));
+                if (hot) Ring(g, c, td);
+            },
+            OnDown = (_, s) => { click(); s.Invalidate(); },
+        });
+        for (int i = 0; i < 3; i++)
+        {
+            int c = i, n = SilverbirdKnob.Modes[i].Length;
+            // the mode toggle, and over it a hit area per position: a click on one or its name throws it there
+            var mc = At(SMode[c].X, SMode[c].Y);
+            Toggle(mc, Centered(mc, td * 0.5f, td * 0.5f), () => n == 2 ? a.SbMode[c] * 2 : a.SbMode[c], () => { });
+            for (int k = 0; k < n; k++)
+            {
+                int mode = k;
+                float bh = 2 * th / n;
+                var b0 = new RectangleF(mc.X - td * 0.6f, mc.Y - th + k * bh, td * 0.6f + sw * SLabelW, bh);
+                W.Add(new CustomWidget
+                {
+                    Bounds = b0,
+                    OnPaint = (g, b, hot, _) => { if (hot) Shade(g, new RectangleF(mc.X + td * 0.5f, b0.Y, b0.Right - mc.X - td * 0.5f, bh)); },
+                    OnDown = (_, s) => { a.SbMode[c] = mode; s.Invalidate(); },
+                });
+            }
+            var wc = At(SWatt[c].X, SWatt[c].Y);
+            Toggle(wc, new RectangleF(wc.X - td * 0.6f, wc.Y - th, td * 0.6f + sw * SLabelW, 2 * th), () => a.SbHalf[c] ? 2 : 0, () => a.SbHalf[c] = !a.SbHalf[c]);
+        }
+        var sc = At(SStandby.X, SStandby.Y);
+        Toggle(sc, Centered(sc, td, td * 1.3f), () => a.Standby ? 2 : 0, () => a.Standby = !a.Standby);
+        var pc = At(SPower.X, SPower.Y);
+        Toggle(pc, Centered(pc, td, td * 1.3f), () => PowerOn() ? 0 : 2, () => PowerClicked?.Invoke());
+
+        // the pilot lamp, lit while audio runs; RefreshPower repaints round it, which takes in the POWER toggle
+        var lc = At(SLamp.X, SLamp.Y);
+        float ld = sw * SLampD;
+        power = Centered(lc, ld * 2.6f, ld * 2.6f);
+        W.Add(new CustomWidget
+        {
+            Bounds = power, Hit = Centered(lc, ld, ld),
+            OnPaint = (g, b, hot, _) =>
+            {
+                bool on = PowerOn();
+                if (on) LampGlow(g, lc, ld * 2.6f, Color.FromArgb(110, 255, 40, 30));
+                g.DrawImage(Assets.Image(on ? "silverbird_lamp_on.png" : "silverbird_lamp_off.png"), Centered(lc, ld, ld));
+            },
+            OnDown = (_, _) => PowerClicked?.Invoke(),
+        });
+
+        // SOLO: the footswitch's lamp
+        var so = At(SSoloLed.X, SSoloLed.Y);
+        W.Add(new CustomWidget
+        {
+            Bounds = new RectangleF(so.X - ledD, so.Y - ledD * 0.8f, ledD * 2 + sw * 0.024f, ledD * 1.6f), Reach = ledD,
+            OnPaint = (g, b, hot, _) => { Lamp(g, so, a.SbSolo); if (hot) Ring(g, so, ledD * 1.1f); },
+            OnDown = (_, s) => { a.SbSolo = !a.SbSolo; s.Invalidate(); },
+        });
+
+        // the rear panel's switches, on a strip above the head
+        float x = r.X + 33 + 84, y = r.Y + 78;
+        void Rear(string label, string o0, string o1, Func<bool> get, Action flip)
+        {
+            float lw;
+            using (var f = Fonts.Get("Segoe UI", 7.5f, FontStyle.Bold)) lw = TextRenderer.MeasureText(label, f, Size.Empty, TextFormatFlags.NoPadding).Width + 8;
+            var all = new RectangleF(x, y, lw + 104, 20);
+            var b0 = new RectangleF(x + lw, y, 104, 20);
+            W.Add(new CustomWidget
+            {
+                Bounds = all, Hit = b0,
+                OnPaint = (g, b, hot, _) =>
+                {
+                    bool on = get();
+                    using var f = Fonts.Get("Segoe UI", 7.5f, FontStyle.Bold);
+                    using (var lb = new SolidBrush(Color.FromArgb(196, 200, 208)))
+                        g.DrawString(label, f, lb, new RectangleF(all.X, y, lw + 4, 20), Gfx.Format(StringAlignment.Near, StringAlignment.Center, true, StringTrimming.None));
+                    using (var path = Gfx.Round(b0, 4))
+                    using (var bg = new SolidBrush(Color.FromArgb(17, 17, 19)))
+                    using (var pen = new Pen(hot ? Color.FromArgb(190, 236, 238, 244) : Color.FromArgb(50, 255, 255, 255), 1)) { g.FillPath(bg, path); g.DrawPath(pen, path); }
+                    using (var path = Gfx.Round(new RectangleF(b0.X + (on ? 52 : 0) + 2, y + 2, 48, 16), 3))
+                    using (var sel = new SolidBrush(Color.FromArgb(196, 200, 208))) g.FillPath(sel, path);
+                    for (int i = 0; i < 2; i++)
+                        using (var tb = new SolidBrush(on == (i == 1) ? Color.FromArgb(16, 16, 18) : Color.FromArgb(150, 154, 162)))
+                            Gfx.DrawText(g, i == 0 ? o0 : o1, f, tb, new RectangleF(b0.X + i * 52, y, 52, 20));
+                },
+                OnDown = (_, s) => { flip(); s.Invalidate(); },
+            });
+            x += lw + 104 + 16;
+        }
+        for (int i = 0; i < 3; i++)
+        {
+            int c = i;
+            Rear($"CH{c + 1} RECTIFIER", "DIODE", "TUBE", () => a.SbTube[c], () => a.SbTube[c] = !a.SbTube[c]);
+        }
+        Rear("BIAS", "6L6", "EL34", () => a.SbEL34, () => a.SbEL34 = !a.SbEL34);
+        Rear("MAINS", "BOLD", "SPONGY", () => a.SbSpongy, () => a.SbSpongy = !a.SbSpongy);
+    }
+
+    void PaintSilverbirdStatic(Graphics g)
+    {
+        var r = View;
+        using (var bg = new SolidBrush(Slate)) g.FillRectangle(bg, r);
+        using (var tf = Fonts.Get("Segoe UI Semibold", 15f))
+        using (var tb = new SolidBrush(Color.FromArgb(240, 242, 245)))
+            g.DrawString("AMPLIFIER", tf, tb, 30, 20, Gfx.Typo);
+        using (var sf = Fonts.Get("Segoe UI", 9f))
+        using (var sbr = new SolidBrush(Color.FromArgb(150, 205, 210, 220)))
+            g.DrawString("SILVERBIRD: a three-channel 100 W head based on the Mesa/Boogie Dual Rectifier — click a channel's name to select it, drag knobs (Shift = fine, double-click = reset)", sf, sbr, 33, 52, Gfx.Typo);
+        using (var rf = Fonts.Get("Segoe UI", 7.5f, FontStyle.Bold))
+        using (var rb = new SolidBrush(Gfx.Dim))
+            g.DrawString("REAR PANEL", rf, rb, new RectangleF(33, 78, 84, 20), Gfx.Format(StringAlignment.Near, StringAlignment.Center, true, StringTrimming.None));
+        HeadLabel(g, r);
+        var headImg = Assets.Image("silverbird_head.png");
+        var cabImg = Assets.Image("amp_cab.png");
+        float u = head.Width / 1.6f;
+        SoftShadows.Cast(g, r.Size, og => { og.DrawImage(cabImg, cab); og.DrawImage(headImg, head); }, null, new[]
+        {
+            new SoftShadows.Term(u * 0.012f, u * 0.006f, u * 0.01f, 0.6f),
+            new SoftShadows.Term(u * 0.07f, u * 0.035f, u * 0.05f, 0.5f),
+            new SoftShadows.Term(u * 0.16f, u * 0.08f, u * 0.16f, 0.4f),
+        });
+        g.DrawImage(cabImg, cab);
+        g.DrawImage(headImg, head);
+    }
+
     /// <summary>The MYNA's tubes follow the power: the filaments take a little longer to come up than to fade.</summary>
     public override void Tick()
     {
@@ -1094,7 +1307,7 @@ sealed class AmpPanel : WidgetSurface
 
     /// <summary>"HEAD" beside the head dropdown.</summary>
     // The legal notice at the foot of the HEAD dropdown: the real amps the heads are based on are named only to describe them.
-    internal const string TrademarkNotice = "Marshall, JCM800, Orange, Rockerverb, Soldano, SLO-100, EVH and 5150III are trademarks or registered trademarks of their respective owners (e.g. Boutique Amps Distribution for Soldano and SLO-100). They are named only to identify the amps whose sound was studied. Jwala is not affiliated with or endorsed by them.";
+    internal const string TrademarkNotice = "Marshall, JCM800, Orange, Rockerverb, Soldano, SLO-100, EVH, 5150III, Mesa/Boogie and Dual Rectifier are trademarks or registered trademarks of their respective owners (e.g. Boutique Amps Distribution for Soldano and SLO-100). They are named only to identify the amps whose sound was studied. Jwala is not affiliated with or endorsed by them.";
 
     // the notice's height wrapped to `width` at 7 pt
     static float NoticeHeight(float width)
@@ -1151,6 +1364,7 @@ sealed class AmpPanel : WidgetSurface
             case HeadOriole: ArrangeOriole(r); break;
             case HeadMyna: ArrangeMyna(r); break;
             case HeadNightjar: ArrangeNightjar(r); break;
+            case HeadSilverbird: ArrangeSilverbird(r); break;
             default: ArrangeOnyx(r); break;
         }
         ArrangeHeadSelect(r);
@@ -1247,6 +1461,7 @@ sealed class AmpPanel : WidgetSurface
         if (CurHead == HeadOriole) { PaintOrioleStatic(g); return; }
         if (CurHead == HeadMyna) { PaintMynaStatic(g); return; }
         if (CurHead == HeadNightjar) { PaintNightjarStatic(g); return; }
+        if (CurHead == HeadSilverbird) { PaintSilverbirdStatic(g); return; }
         var r = View;
         using (var bg = new SolidBrush(Slate)) g.FillRectangle(bg, r);
         using (var tf = Fonts.Get("Segoe UI Semibold", 15f))

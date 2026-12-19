@@ -134,7 +134,7 @@ public sealed class PowerAmp
     }
 
     readonly double fs;
-    readonly Voicing V;
+    Voicing V;
     Band spkRes;
     Pole spkRise, pres, dep;
     double kp, kd;
@@ -209,6 +209,10 @@ public sealed class PowerAmp
         di = dI * (1 / TabStep);
         return tabI[i] + f * dI;
     }
+
+    /// <summary>Changes what is round the valves (supply, load, feedback, levels) while the amp runs. The valves themselves,
+    /// the speaker and the transformer keep the voicing the amp was built with. Call Set after it.</summary>
+    public void Rewire(Voicing v) => V = v with { Bias = V.Bias, Cutoff = V.Cutoff, Law = V.Law };
 
     /// <summary>PRESENCE and DEPTH, 0..1.</summary>
     public void Set(double presence, double depth)

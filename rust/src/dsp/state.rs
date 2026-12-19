@@ -15,7 +15,7 @@ pub struct AmpState {
     pub master: f32,
     /// 0 clean, 1 crunch, 2 lead, 3 acoustic, 4 lead II (retired: read as MYNA OVERDRIVE, see `spec::retire_lead_ii`); 5 and 6 the KESTREL K-800's HIGH and LOW
     /// inputs; 7 and 8 the ORIOLE's CLEAN and DIRTY channels; 9 and 10 the MYNA's NORMAL and OVERDRIVE; 11, 12 and 13 the
-    /// NIGHTJAR's CLEAN, CRUNCH and LEAD.
+    /// NIGHTJAR's CLEAN, CRUNCH and LEAD; 14, 15 and 16 the SILVERBIRD's channels 1 to 3.
     pub channel: u8,
     pub bright: bool,
     /// Acoustic-channel switches (see `dsp::acoustic`).
@@ -35,6 +35,15 @@ pub struct AmpState {
     pub myna_od_bright: bool,
     /// The NIGHTJAR's own knobs (`spec::NIGHTJAR_KNOBS`): six per channel.
     pub nightjar: [f32; 18],
+    /// The SILVERBIRD's own knobs (`spec::SILVERBIRD_KNOBS`) and switches: per channel its mode (`spec::SILVERBIRD_MODES`),
+    /// 50 WATT and valve rectifier; then for the whole head EL34s, SPONGY mains and the footswitch's SOLO.
+    pub silverbird: [f32; 20],
+    pub sb_mode: [u8; 3],
+    pub sb_half: [bool; 3],
+    pub sb_tube: [bool; 3],
+    pub sb_el34: bool,
+    pub sb_spongy: bool,
+    pub sb_solo: bool,
 }
 
 impl AmpState {
@@ -126,6 +135,13 @@ impl RigState {
             myna_crunch: get("myna.CRUNCH", 0.0) > 0.5,
             myna_od_bright: get("myna.OD BRIGHT", 0.0) > 0.5,
             nightjar: std::array::from_fn(|i| get(&format!("nightjar.{}", spec::NIGHTJAR_KNOBS[i].name), spec::NIGHTJAR_KNOBS[i].default)),
+            silverbird: std::array::from_fn(|i| get(&format!("silverbird.{}", spec::SILVERBIRD_KNOBS[i].name), spec::SILVERBIRD_KNOBS[i].default)),
+            sb_mode: std::array::from_fn(|c| get(&format!("silverbird.CH{} MODE", c + 1), spec::SILVERBIRD_MODE_DEFAULT[c] as f32).round() as u8),
+            sb_half: std::array::from_fn(|c| get(&format!("silverbird.CH{} 50W", c + 1), 0.0) > 0.5),
+            sb_tube: std::array::from_fn(|c| get(&format!("silverbird.CH{} TUBE", c + 1), 0.0) > 0.5),
+            sb_el34: get("silverbird.EL34", 0.0) > 0.5,
+            sb_spongy: get("silverbird.SPONGY", 0.0) > 0.5,
+            sb_solo: get("silverbird.SOLO ON", 0.0) > 0.5,
         };
         s.amp.retire_lead_ii();
         let c: Vec<f32> = spec::CAB_KNOBS.iter().map(|p| get(&format!("cab.{}", p.name), p.default)).collect();
