@@ -66,6 +66,8 @@ Based on the **EVH 5150III 100W 6L6**. A three-channel 100 W head with 6L6s: a r
 
 #### SILVERBIRD
 
+![The SILVERBIRD head on the Silverbird Liquid Lead preset](docs/screenshots/silverbird.png)
+
 Based on the **Mesa/Boogie Dual Rectifier** (the three-channel Multi-Watt). A 100 W head in polished diamond plate and steel at the real head's proportions.
 
 - **CHANNEL 1** is **CLEAN / PUSHED**; channels **2** and **3** are **RAW / VINTAGE / MODERN**. Each channel has its own **GAIN, TREBLE, MID, BASS, PRESENCE** and **MASTER** and a **100 / 50 WATT** switch. **OUTPUT** sets the whole head and **SOLO** lifts it by up to 12 dB. Click a channel's name to select it.
