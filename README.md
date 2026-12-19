@@ -9,13 +9,13 @@ Jwala is a guitar amp simulator with a full signal chain: pedals, a tube amp, a 
 ## Features at a glance
 
 - **Signal chain:** Pedals → Amp → Cab → EQ → Effects, one page per stage.
-- **Amp:** eight heads. **ONYX** is a two-channel lead head with a five-band graphic EQ, based on the Mesa/Boogie Mark IIC+. The **SILVERBIRD** is a three-channel modern high-gain head with a switchable rectifier and bias, based on the Mesa/Boogie Dual Rectifier. The **KESTREL K-800** is a circuit-modelled single-channel British master-volume lead head with an EL34 power amp, based on the Marshall JCM800 2203. **WREN** is an original **acoustic-guitar simulator** for electric DI. The **ORIOLE-100** is a two-channel British head with spring reverb and a half-power switch, based on the Orange Rockerverb 100. The **MYNA** is a circuit-modelled two-channel high-gain lead head with tubes that glow behind its chrome bars, based on the Soldano SLO-100. The **NIGHTJAR** is a three-channel modern high-gain head with 6L6s, each channel with its own gain, EQ, volume and presence, based on the EVH 5150III 100W 6L6.
+- **Amp:** seven heads. **ONYX** is a two-channel lead head with a five-band graphic EQ, based on the Mesa/Boogie Mark IIC+. The **SILVERBIRD** is a three-channel modern high-gain head with a switchable rectifier and bias, based on the Mesa/Boogie Dual Rectifier. The **KESTREL K-800** is a circuit-modelled single-channel British master-volume lead head with an EL34 power amp, based on the Marshall JCM800 2203. **WREN** is an original **acoustic-guitar simulator** for electric DI. The **ORIOLE-100** is a two-channel British head with spring reverb and a half-power switch, based on the Orange Rockerverb 100. The **MYNA** is a circuit-modelled two-channel high-gain lead head with tubes that glow behind its chrome bars, based on the Soldano SLO-100. The **NIGHTJAR** is a three-channel modern high-gain head with 6L6s, each channel with its own gain, EQ, volume and presence, based on the EVH 5150III 100W 6L6.
 - **4 drive and dynamics pedals:** compressor, overdrive, distortion and fuzz.
 - **Cabinet:** 3 built-in speaker models or your own impulse response, with a mic you drag across the speaker.
 - **9-band graphic EQ** with analog-matched bands and a live response curve.
 - **5 stereo effects:** doubler, chorus, phaser, tape echo and a shimmer reverb. Delay and reverb tails keep ringing when switched off.
 - **Chromatic tuner** with strobe and adjustable A4 reference.
-- **26 factory presets**, user presets, and the last state restored on launch.
+- **33 factory presets**, user presets, and the last state restored on launch.
 - **In-app updates:** the standalone finds new releases and updates itself and your installed plugins.
 - **Plugin parameters are host-automatable**, and the DSP runs at **4x oversampling** for the drive stages (8x on the K-800, the ORIOLE-100, the MYNA and the NIGHTJAR).
 - Builds for **Windows, macOS and Linux** (the macOS and Linux builds compile in CI but haven't been tested).
@@ -157,7 +157,7 @@ Shows the note, a cents needle, a strobe and the nearest standard-tuning string.
 
 ## Presets
 
-26 factory presets: **Init, Glass Clean, Ambient Shimmer, Classic Crunch, Blues Lead, K-800 Crunch, K-800 Boosted Lead, Oriole-100 Clean, Oriole-100 Crunch, Oriole-100 Doom, Myna Clean, Myna Crunch, Myna Rhythm, Myna Lead, Myna Solo, Nightjar Clean, Nightjar Crunch, Nightjar Rhythm, Nightjar Lead, Aggro Lush, Fuzz Wall, Rodent Grunge, Acoustic 1, Acoustic 2, Acoustic 3, Acoustic Lake**.
+33 factory presets: **Init, Glass Clean, Ambient Shimmer, Classic Crunch, Blues Lead, K-800 Crunch, K-800 Boosted Lead, Oriole-100 Clean, Oriole-100 Crunch, Oriole-100 Doom, Myna Clean, Myna Crunch, Myna Rhythm, Myna Lead, Myna Solo, Nightjar Clean, Nightjar Crunch, Nightjar Rhythm, Nightjar Lead, Silverbird Clean, Silverbird Pushed, Silverbird Liquid Lead, Silverbird Modern Rhythm, Onyx Clean, Onyx Crunch Rhythm, Onyx Liquid Lead, Aggro Lush, Fuzz Wall, Rodent Grunge, Acoustic 1, Acoustic 2, Acoustic 3, Acoustic Lake**.
 
 **SAVE** stores your own presets as JSON in `%AppData%\Jwala\presets\`. **Ctrl+←/→** steps through presets.
 
