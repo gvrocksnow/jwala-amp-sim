@@ -13,9 +13,10 @@ pub struct AmpState {
     pub presence: f32,
     pub depth: f32,
     pub master: f32,
-    /// 0 clean, 1 crunch, 2 lead, 3 acoustic, 4 lead II (retired: read as MYNA OVERDRIVE, see `spec::retire_lead_ii`); 5 and 6 the KESTREL K-800's HIGH and LOW
+    /// 0 to 2 the first ONYX's (retired: read as the new one's, see `spec::retire_onyx`), 3 acoustic, 4 lead II (retired: read as MYNA OVERDRIVE, see `spec::retire_lead_ii`); 5 and 6 the KESTREL K-800's HIGH and LOW
     /// inputs; 7 and 8 the ORIOLE's CLEAN and DIRTY channels; 9 and 10 the MYNA's NORMAL and OVERDRIVE; 11, 12 and 13 the
-    /// NIGHTJAR's CLEAN, CRUNCH and LEAD; 14, 15 and 16 the SILVERBIRD's channels 1 to 3.
+    /// NIGHTJAR's CLEAN, CRUNCH and LEAD; 14, 15 and 16 the SILVERBIRD's channels 1 to 3; 17 and 18 the ONYX's
+    /// RHYTHM and LEAD.
     pub channel: u8,
     pub bright: bool,
     /// Acoustic-channel switches (see `dsp::acoustic`).
@@ -44,6 +45,11 @@ pub struct AmpState {
     pub sb_el34: bool,
     pub sb_spongy: bool,
     pub sb_solo: bool,
+    /// The ONYX's own knobs (`spec::ONYX_KNOBS`), its pulls and SIMUL / CLASS A switch (`spec::ONYX_SWITCHES`) and its EQ toggle
+    /// (`spec::ONYX_EQ`).
+    pub onyx: [f32; 14],
+    pub onyx_switches: [bool; 6],
+    pub onyx_eq: u8,
 }
 
 impl AmpState {
@@ -60,6 +66,20 @@ impl AmpState {
         self.myna[m::MASTER] = 0.75;
         self.myna_od_bright = self.bright;
         self.channel = spec::MYNA_OVERDRIVE as u8;
+    }
+
+    /// `spec::retire_onyx` on a live state.
+    pub fn retire_onyx(&mut self) {
+        if self.channel > 2 {
+            return;
+        }
+        let (to, knobs, deep) = spec::retired_onyx(self.channel as i32, &[self.gain, self.bass, self.middle, self.treble, self.presence, self.depth, self.master]);
+        for (i, v) in knobs {
+            self.onyx[i] = v;
+        }
+        self.onyx_switches[0] = self.bright;
+        self.onyx_switches[3] = deep;
+        self.channel = to as u8;
     }
 }
 
@@ -122,7 +142,7 @@ impl RigState {
             presence: a[4],
             depth: a[5],
             master: a[6],
-            channel: get("amp.CHANNEL", 1.0) as u8,
+            channel: get("amp.CHANNEL", spec::ONYX_LEAD as f32) as u8,
             bright: get("amp.BRIGHT", 0.0) > 0.5,
             decay: get("amp.DECAY", 0.0) > 0.5,
             attack: get("amp.ATTACK", 0.0) > 0.5,
@@ -142,8 +162,12 @@ impl RigState {
             sb_el34: get("silverbird.EL34", 0.0) > 0.5,
             sb_spongy: get("silverbird.SPONGY", 0.0) > 0.5,
             sb_solo: get("silverbird.SOLO ON", 0.0) > 0.5,
+            onyx: std::array::from_fn(|i| get(&format!("onyx.{}", spec::ONYX_KNOBS[i].name), spec::ONYX_KNOBS[i].default)),
+            onyx_switches: spec::ONYX_SWITCHES.map(|(k, _)| get(k, 0.0) > 0.5),
+            onyx_eq: get("onyx.EQ", 0.0).round() as u8,
         };
         s.amp.retire_lead_ii();
+        s.amp.retire_onyx();
         let c: Vec<f32> = spec::CAB_KNOBS.iter().map(|p| get(&format!("cab.{}", p.name), p.default)).collect();
         s.cab = CabState {
             enabled: get("cab.ON", 1.0) > 0.5,

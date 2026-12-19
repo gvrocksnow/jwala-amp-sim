@@ -85,14 +85,12 @@ pub const AMP_KNOBS: [ParamSpec; 7] = [
     p("MASTER", 0.5, ten),
 ];
 
-/// Faceplate labels for the amp knobs (the head is narrow at small window sizes).
-pub const AMP_KNOB_NAMES_SHORT: [&str; 7] = ["GAIN", "BASS", "MID", "TREBLE", "PRESENCE", "DEPTH", "MASTER"];
-/// The same knobs on the ACOUSTIC channel (see `dsp::acoustic`).
+/// The amp knobs on the ACOUSTIC channel (see `dsp::acoustic`).
 pub const ACOUSTIC_KNOB_NAMES: [&str; 7] = ["BODY", "BASS", "MID", "TREBLE", "AIR", "RESO", "LEVEL"];
 /// The acoustic channel's switches (see `dsp::acoustic`), as printed under their LEDs.
 pub const ACOUSTIC_SWITCHES: [&str; 3] = ["DECAY", "ATTACK", "DYNAMIC"];
 
-pub const CHANNELS: [&str; 17] = ["CLEAN", "CRUNCH", "LEAD", "ACOUSTIC", "LEAD II (OLD)", "K-800 HIGH", "K-800 LOW", "ORIOLE-100 CLEAN", "ORIOLE-100 DIRTY", "MYNA NORMAL", "MYNA OVERDRIVE", "NIGHTJAR CLEAN", "NIGHTJAR CRUNCH", "NIGHTJAR LEAD", "SILVERBIRD CH1", "SILVERBIRD CH2", "SILVERBIRD CH3"];
+pub const CHANNELS: [&str; 19] = ["CLEAN (OLD)", "CRUNCH (OLD)", "LEAD (OLD)", "ACOUSTIC", "LEAD II (OLD)", "K-800 HIGH", "K-800 LOW", "ORIOLE-100 CLEAN", "ORIOLE-100 DIRTY", "MYNA NORMAL", "MYNA OVERDRIVE", "NIGHTJAR CLEAN", "NIGHTJAR CRUNCH", "NIGHTJAR LEAD", "SILVERBIRD CH1", "SILVERBIRD CH2", "SILVERBIRD CH3", "ONYX RHYTHM", "ONYX LEAD"];
 /// The highest channel number.
 pub const LAST_CHANNEL: i32 = CHANNELS.len() as i32 - 1;
 /// Index of the ACOUSTIC channel.
@@ -120,6 +118,38 @@ pub fn retire_lead_ii(st: &mut std::collections::HashMap<String, f32>) {
     st.insert("myna.OD BRIGHT".into(), bright);
     st.insert("amp.CHANNEL".into(), MYNA_OVERDRIVE as f32);
 }
+
+/// The first ONYX's CLEAN, CRUNCH and LEAD (channels 0 to 2) are retired the same way: a state on one of them opens on the
+/// new ONYX, as close as its controls come. CLEAN is RHYTHM, CRUNCH a mild LEAD, LEAD a full one, with GAIN spread over
+/// VOLUME 1 and LEAD DRIVE. It is another amp, so the sound changes.
+pub fn retire_onyx(st: &mut std::collections::HashMap<String, f32>) {
+    let Some(ch) = st.get("amp.CHANNEL").map(|c| c.round() as i32).filter(|c| (0..=2).contains(c)) else { return };
+    let a = std::array::from_fn(|i| st.get(&format!("amp.{}", AMP_KNOBS[i].name)).copied().unwrap_or(AMP_KNOBS[i].default));
+    let (to, knobs, deep) = retired_onyx(ch, &a);
+    for (i, v) in knobs {
+        st.insert(format!("onyx.{}", ONYX_KNOBS[i].name), v);
+    }
+    let bright = st.get("amp.BRIGHT").copied().unwrap_or(0.0);
+    st.insert("onyx.BRIGHT".into(), bright);
+    st.insert("onyx.DEEP".into(), deep as i32 as f32);
+    st.insert("amp.CHANNEL".into(), to as f32);
+}
+
+/// `retire_onyx`'s mapping: the old channel and its knobs (`AMP_KNOBS` order) to the new channel, its knobs and DEEP.
+pub fn retired_onyx(ch: i32, a: &[f32; 7]) -> (i32, [(usize, f32); 8], bool) {
+    let [gain, bass, middle, treble, presence, depth, master] = *a;
+    let volume = match ch {
+        0 => 0.30 + 0.40 * gain,
+        1 => 0.65,
+        _ => 0.72,
+    };
+    let drive = if ch == 1 { 0.15 + 0.40 * gain } else { 0.40 + 0.45 * gain };
+    let bass = if ch == 0 { bass } else { 0.6 * bass };
+    use onyx as o;
+    let k = [(o::VOLUME, volume), (o::LEAD_DRIVE, drive), (o::LEAD_MASTER, 0.5), (o::BASS, bass), (o::MIDDLE, middle), (o::TREBLE, treble), (o::PRESENCE, presence), (o::MASTER, master)];
+    (if ch == 0 { ONYX_RHYTHM } else { ONYX_LEAD }, k.map(|(i, v)| (i, v.clamp(0.0, 1.0))), depth > 0.6)
+}
+
 /// The KESTREL K-800 head (see `dsp::amp_k800`), a second amp on the amp page. Its HIGH and LOW
 /// input jacks are its channels; they come after the Onyx head's so saved presets keep theirs.
 pub const K800_HIGH: i32 = 5;
@@ -166,6 +196,15 @@ pub const SILVERBIRD_CH3: i32 = 16;
 /// Whether `channel` is one of the SILVERBIRD's.
 pub fn is_silverbird(channel: i32) -> bool {
     (SILVERBIRD_CH1..=SILVERBIRD_CH3).contains(&channel)
+}
+
+/// The ONYX head (see `dsp::amp_onyx`): its RHYTHM and LEAD channels, after the SILVERBIRD's.
+pub const ONYX_RHYTHM: i32 = 17;
+pub const ONYX_LEAD: i32 = 18;
+
+/// Whether `channel` is one of the ONYX's (the first ONYX's are read as these, see `retire_onyx`).
+pub fn is_onyx(channel: i32) -> bool {
+    (0..=2).contains(&channel) || (ONYX_RHYTHM..=ONYX_LEAD).contains(&channel)
 }
 
 /// The amp page's heads (ids; the HEAD dropdown lists them in `HEAD_ORDER`).
@@ -346,6 +385,49 @@ pub mod silverbird {
 pub const SILVERBIRD_MODES: [&[&str]; 3] = [&["CLEAN", "PUSHED"], &["RAW", "VINTAGE", "MODERN"], &["RAW", "VINTAGE", "MODERN"]];
 pub const SILVERBIRD_MODE_DEFAULT: [i32; 3] = [0, 1, 2];
 
+/// The ONYX's own knobs (preset keys "onyx.<NAME>"): the front panel's, left to right, the rear panel's PRESENCE and REVERB,
+/// then the graphic EQ's five faders. Its pulls are "onyx.BRIGHT" (VOLUME 1), "onyx.TREBLE SHIFT", "onyx.BASS SHIFT",
+/// "onyx.DEEP" (MASTER) and "onyx.LEAD BRIGHT" (LEAD MASTER); LEAD DRIVE's pull is the channel. Its EQ toggle is "onyx.EQ"
+/// (`onyx::EQ_AUTO` and on), its SIMUL / CLASS A switch "onyx.CLASS A"; its STANDBY is "amp.STANDBY".
+pub const ONYX_KNOBS: [ParamSpec; 14] = [
+    p("VOLUME 1", 0.7, ten),
+    p("TREBLE", 0.6, ten),
+    p("BASS", 0.3, ten),
+    p("MIDDLE", 0.4, ten),
+    p("MASTER", 0.45, ten),
+    p("LEAD DRIVE", 0.6, ten),
+    p("LEAD MASTER", 0.5, ten),
+    p("PRESENCE", 0.4, ten),
+    p("REVERB", 0.0, ten),
+    p("EQ 80", 0.5, fmt_db),
+    p("EQ 240", 0.5, fmt_db),
+    p("EQ 750", 0.5, fmt_db),
+    p("EQ 2200", 0.5, fmt_db),
+    p("EQ 6600", 0.5, fmt_db),
+];
+/// `ONYX_KNOBS` indices, and the EQ toggle's positions.
+pub mod onyx {
+    pub const VOLUME: usize = 0;
+    pub const TREBLE: usize = 1;
+    pub const BASS: usize = 2;
+    pub const MIDDLE: usize = 3;
+    pub const MASTER: usize = 4;
+    pub const LEAD_DRIVE: usize = 5;
+    pub const LEAD_MASTER: usize = 6;
+    pub const PRESENCE: usize = 7;
+    pub const REVERB: usize = 8;
+    /// The first of the EQ's five faders.
+    pub const EQ: usize = 9;
+    /// AUTO: the EQ is in on LEAD only.
+    pub const EQ_AUTO: i32 = 0;
+    pub const EQ_IN: i32 = 2;
+}
+/// The EQ toggle's positions, top to bottom.
+pub const ONYX_EQ: [&str; 3] = ["AUTO", "OUT", "IN"];
+/// The ONYX's switches as (preset key, parameter name), in `AmpState` order: the pulls, then SIMUL / CLASS A.
+pub const ONYX_SWITCHES: [(&str, &str); 6] =
+    [("onyx.BRIGHT", "Onyx Bright"), ("onyx.TREBLE SHIFT", "Onyx Treble Shift"), ("onyx.BASS SHIFT", "Onyx Bass Shift"), ("onyx.DEEP", "Onyx Deep"), ("onyx.LEAD BRIGHT", "Onyx Lead Bright"), ("onyx.CLASS A", "Onyx Class A")];
+
 pub const CAB_KNOBS: [ParamSpec; 4] = [
     p("MIC POS", 0.3, |v| (if v < 0.15 { "CAP" } else if v < 0.6 { "CAP EDGE" } else { "CONE" }).into()),
     p("DISTANCE", 0.15, |v| format!("{:.0} cm", 1.0 + v * 30.0)),
@@ -459,3 +541,33 @@ pub const POST: [EffectSpec; 5] = [
 
 /// Most knobs any effect has.
 pub const MAX_FX_PARAMS: usize = 8;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn first_onyx_moves_to_the_new_one() {
+        for (ch, to) in [(0, ONYX_RHYTHM), (1, ONYX_LEAD), (2, ONYX_LEAD)] {
+            let mut st: std::collections::HashMap<String, f32> =
+                [("amp.CHANNEL", ch as f32), ("amp.GAIN", 0.5), ("amp.BASS", 0.5), ("amp.MASTER", 0.7), ("amp.BRIGHT", 1.0), ("cab.MODEL", 1.0)].map(|(k, v)| (k.to_string(), v)).into();
+            retire_onyx(&mut st);
+            assert_eq!(st["amp.CHANNEL"], to as f32);
+            assert_eq!(st["onyx.MASTER"], 0.7);
+            assert_eq!(st["onyx.BRIGHT"], 1.0);
+            assert_eq!(st["cab.MODEL"], 1.0);
+            // a live state takes the same road
+            let mut a = crate::dsp::state::AmpState { channel: ch as u8, gain: 0.5, bass: 0.5, middle: 0.6, treble: 0.6, presence: 0.5, depth: 0.4, master: 0.7, bright: true, ..Default::default() };
+            a.retire_onyx();
+            assert_eq!(a.channel as i32, to);
+            for i in [onyx::VOLUME, onyx::LEAD_DRIVE, onyx::LEAD_MASTER, onyx::BASS, onyx::MIDDLE, onyx::TREBLE, onyx::PRESENCE, onyx::MASTER] {
+                assert_eq!(a.onyx[i], st[&format!("onyx.{}", ONYX_KNOBS[i].name)], "{}", ONYX_KNOBS[i].name);
+            }
+            assert!(a.onyx_switches[0] && !a.onyx_switches[3]);
+            // and is left alone from then on
+            let once = st.clone();
+            retire_onyx(&mut st);
+            assert_eq!(st, once);
+        }
+    }
+}

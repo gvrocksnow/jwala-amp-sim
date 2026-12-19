@@ -57,8 +57,27 @@ static class PresetStore
     public static string Safe(string n) => string.Concat(n.Split(Path.GetInvalidFileNameChars())).Trim();
     public static bool IsFactory(string n) => FactoryPresets.All.Any(p => p.Name == n);
 
-    /// <summary>All preset names in browse order: factory first, then user.</summary>
-    public static List<string> All() => FactoryPresets.All.Select(p => p.Name).Concat(UserNames()).ToList();
+    /// <summary>The preset list's amp folders, in the HEAD dropdown's order, with what a preset's name starts with to go in
+    /// each. A port of rust/src/presets.rs FOLDERS.</summary>
+    static readonly (string Name, string[] Starts)[] Folders =
+    {
+        ("Myna", new[] { "Myna" }), ("Nightjar", new[] { "Nightjar" }), ("Silverbird", new[] { "Silverbird" }), ("Onyx", new[] { "Onyx" }),
+        ("K-800", new[] { "K-800", "Kestrel" }), ("Wren", new[] { "Wren" }), ("Oriole-100", new[] { "Oriole" }),
+    };
+    static int FolderOf(string n) => Array.FindIndex(Folders, f => f.Starts.Any(s => n.StartsWith(s, StringComparison.OrdinalIgnoreCase) && (n.Length == s.Length || !char.IsLetterOrDigit(n[s.Length]))));
+
+    /// <summary>The preset list: presets named after an amp are in that amp's folder (only folders that hold any), the user's
+    /// after the factory ones.</summary>
+    public static (List<string> Factory, List<(string Name, List<string> Presets)> Folders, List<string> User) Listing()
+    {
+        var factory = FactoryPresets.All.Select(p => p.Name).ToList();
+        var user = UserNames().ToList();
+        var folders = Folders.Select((f, i) => (f.Name, factory.Concat(user).Where(n => FolderOf(n) == i).ToList())).Where(f => f.Item2.Count > 0).ToList();
+        return (factory.Where(n => FolderOf(n) < 0).ToList(), folders, user.Where(n => FolderOf(n) < 0).ToList());
+    }
+
+    /// <summary>All preset names in browse order, as listed: factory, the amps' folders, user.</summary>
+    public static List<string> All() { var l = Listing(); return l.Factory.Concat(l.Folders.SelectMany(f => f.Presets)).Concat(l.User).ToList(); }
 
     public static Dictionary<string, float> Get(string name) =>
         FactoryPresets.All.FirstOrDefault(p => p.Name == FactoryPresets.CurrentName(name)).State ?? LoadUser(name);
@@ -174,6 +193,8 @@ public sealed class MainForm : Form
     public void ShowNightjarForScreenshot() { model.Amp.Channel = Jwala.Dsp.Channel.NightjarLead; ShowPage(1); }
     /// <summary>Dev aid: the SILVERBIRD head on the amp page.</summary>
     public void ShowSilverbirdForScreenshot() { model.Amp.Channel = Jwala.Dsp.Channel.SilverbirdCh3; ShowPage(1); }
+    /// <summary>Dev aid: the ONYX head on the amp page, with a few of its pulls out.</summary>
+    public void ShowOnyxForScreenshot() { var a = model.Amp; a.Channel = Jwala.Dsp.Channel.OnyxLead; a.OnyxDeep = a.OnyxTrebleShift = true; ShowPage(1); }
 
     public void ShowPage(string name) => ShowPage(name.ToLowerInvariant() switch { "pedals" => 0, "amp" => 1, "cab" => 2, "eq" => 3, "effects" => 4, _ => 1 });
 
@@ -298,19 +319,29 @@ public sealed class MainForm : Form
 
     void ShowPresetMenu(RectangleF at)
     {
-        var menu = new ContextMenuStrip { Renderer = new ToolStripProfessionalRenderer(new Theme.MenuColors()), ShowImageMargin = false, ShowCheckMargin = true, Font = Fonts.Get("Segoe UI", 9.5f) };
+        var menu = new ContextMenuStrip { Renderer = new Theme.MenuRenderer(), ShowImageMargin = false, ShowCheckMargin = true, Font = Fonts.Get("Segoe UI", 9.5f) };
         ToolStripItem Head(string t) => new ToolStripLabel(t) { ForeColor = Theme.Accent, Font = Fonts.Get("Segoe UI", 8f, FontStyle.Bold) };
         ToolStripMenuItem Item(string n) => new(n, null, (_, _) => ApplyPreset(n)) { ForeColor = Theme.Text, Checked = n == presetName };
+        var list = PresetStore.Listing();
         menu.Items.Add(Head("FACTORY"));
-        foreach (var p in FactoryPresets.All) menu.Items.Add(Item(p.Name));
-        var user = PresetStore.UserNames();
-        if (user.Length > 0)
+        foreach (var n in list.Factory) menu.Items.Add(Item(n));
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(Head("AMPS"));
+        foreach (var (name, presets) in list.Folders)
+        {
+            var f = new ToolStripMenuItem(name) { ForeColor = Theme.Text, Checked = presets.Contains(presetName) };
+            foreach (var n in presets) f.DropDownItems.Add(Item(n));
+            var dd = (ToolStripDropDownMenu)f.DropDown;
+            dd.ShowImageMargin = false; dd.ShowCheckMargin = true;
+            menu.Items.Add(f);
+        }
+        if (list.User.Count > 0)
         {
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(Head("USER"));
-            foreach (var n in user) menu.Items.Add(Item(n));
+            foreach (var n in list.User) menu.Items.Add(Item(n));
         }
-        if (user.Contains(presetName))
+        if (PresetStore.UserNames().Contains(presetName))
         {
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(new ToolStripMenuItem($"Delete \"{presetName}\"", null, (_, _) =>

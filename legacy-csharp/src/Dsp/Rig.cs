@@ -58,6 +58,14 @@ public sealed class RigModel
         d["silverbird.EL34"] = Amp.SbEL34 ? 1 : 0;
         d["silverbird.SPONGY"] = Amp.SbSpongy ? 1 : 0;
         d["silverbird.SOLO ON"] = Amp.SbSolo ? 1 : 0;
+        foreach (var p in Amp.Onyx) d["onyx." + p.Name] = p.Value;
+        d["onyx.BRIGHT"] = Amp.OnyxBright ? 1 : 0;
+        d["onyx.TREBLE SHIFT"] = Amp.OnyxTrebleShift ? 1 : 0;
+        d["onyx.BASS SHIFT"] = Amp.OnyxBassShift ? 1 : 0;
+        d["onyx.DEEP"] = Amp.OnyxDeep ? 1 : 0;
+        d["onyx.LEAD BRIGHT"] = Amp.OnyxLeadBright ? 1 : 0;
+        d["onyx.EQ"] = Amp.OnyxEq;
+        d["onyx.CLASS A"] = Amp.OnyxClassA ? 1 : 0;
         d["cab.ON"] = Cab.Enabled ? 1 : 0; d["cab.MODEL"] = Cab.Model;
         foreach (var p in Cab.Knobs) d["cab." + p.Name] = p.Value;
         d["eq.ON"] = Eq.Enabled ? 1 : 0;
@@ -73,13 +81,14 @@ public sealed class RigModel
     /// <summary>Applies a state; anything missing falls back to defaults (presets can be partial).</summary>
     public void Load(IDictionary<string, float> d, bool includeGlobals = false)
     {
-        // states saved on LEAD II open on the MYNA's OVERDRIVE channel, sounding the same
-        if (d != null) { d = new Dictionary<string, float>(d); Channels.RetireLeadII(d); }
+        // states saved on LEAD II open on the MYNA's OVERDRIVE channel, sounding the same; ones saved on the first
+        // ONYX open on the new one
+        if (d != null) { d = new Dictionary<string, float>(d); Channels.RetireLeadII(d); Channels.RetireOnyx(d); }
         float Get(string k, float def) => d != null && d.TryGetValue(k, out var v) ? v : def;
         if (includeGlobals) foreach (var p in Amp.Globals) p.Value = Get("global." + p.Name, p.Default);
         if (includeGlobals) StereoInput = Get("global.STEREO", 0) > 0.5f;
         foreach (var p in Amp.HeadKnobs) p.Value = Get("amp." + p.Name, p.Default);
-        Amp.Channel = (Channel)(int)Get("amp.CHANNEL", 1); Amp.Bright = Get("amp.BRIGHT", 0) > 0.5f;
+        Amp.Channel = (Channel)(int)Get("amp.CHANNEL", (int)Channel.OnyxLead); Amp.Bright = Get("amp.BRIGHT", 0) > 0.5f;
         Amp.Decay = Get("amp.DECAY", 0) > 0.5f; Amp.Attack = Get("amp.ATTACK", 0) > 0.5f; Amp.Dynamic = Get("amp.DYNAMIC", 0) > 0.5f;
         Amp.Standby = Get("amp.STANDBY", 0) > 0.5f;
         foreach (var p in Amp.Oriole) p.Value = Get("oriole." + p.Name, p.Default);
@@ -99,6 +108,14 @@ public sealed class RigModel
         Amp.SbEL34 = Get("silverbird.EL34", 0) > 0.5f;
         Amp.SbSpongy = Get("silverbird.SPONGY", 0) > 0.5f;
         Amp.SbSolo = Get("silverbird.SOLO ON", 0) > 0.5f;
+        foreach (var p in Amp.Onyx) p.Value = Get("onyx." + p.Name, p.Default);
+        Amp.OnyxBright = Get("onyx.BRIGHT", 0) > 0.5f;
+        Amp.OnyxTrebleShift = Get("onyx.TREBLE SHIFT", 0) > 0.5f;
+        Amp.OnyxBassShift = Get("onyx.BASS SHIFT", 0) > 0.5f;
+        Amp.OnyxDeep = Get("onyx.DEEP", 0) > 0.5f;
+        Amp.OnyxLeadBright = Get("onyx.LEAD BRIGHT", 0) > 0.5f;
+        Amp.OnyxEq = Math.Clamp((int)Math.Round(Get("onyx.EQ", OnyxKnob.EqAuto)), 0, 2);
+        Amp.OnyxClassA = Get("onyx.CLASS A", 0) > 0.5f;
         Cab.Enabled = Get("cab.ON", 1) > 0.5f;
         int m = (int)Get("cab.MODEL", 0); Cab.Model = m == 3 && Cab.IrData == null ? 0 : m;
         foreach (var p in Cab.Knobs) p.Value = Get("cab." + p.Name, p.Default);
@@ -223,11 +240,11 @@ public static class FactoryPresets
 
     public static readonly (string Name, Dictionary<string, float> State)[] All =
     {
-        ("Init", S("amp.CHANNEL=0 amp.DEPTH=0.502 amp.GAIN=0.5 amp.MIDDLE=0.495 amp.TREBLE=0.5")),
-        ("Glass Clean", S("amp.BASS=0.55 amp.BRIGHT=1 amp.CHANNEL=0 amp.GAIN=0.45 amp.MIDDLE=0.45 amp.TREBLE=0.65 cab.MODEL=1 chorus.MIX=0.35 chorus.ON=1 comp.ON=1 comp.SUSTAIN=0.45 delay.MIX=0.22 delay.ON=1 delay.TIME=0.62 reverb.ON=1 reverb.SHIMMER=0.595")),
-        ("Ambient Shimmer", S("amp.BASS=0.762 amp.CHANNEL=0 amp.DEPTH=0.375 amp.GAIN=0.23 amp.MASTER=0.805 amp.MIDDLE=0.25 amp.PRESENCE=0.243 amp.TREBLE=0.713 cab.MIC POS=0.731 cab.MODEL=1 comp.ON=1 delay.FEEDBACK=0.55 delay.MIX=0.35 delay.MOD=0.45 delay.SPREAD=1 delay.TIME=0.754 reverb.DECAY=0.51 reverb.MIX=0.55 reverb.ON=1 reverb.PREDELAY=0.3 reverb.SHIMMER=0.563 reverb.SIZE=0.9")),
-        ("Classic Crunch", S("amp.GAIN=0.55 amp.MIDDLE=0.7 amp.PRESENCE=0.55 doubler.AMOUNT=0.4 doubler.ON=1 reverb.DECAY=0.3 reverb.MIX=0.18 reverb.ON=1")),
-        ("Blues Lead", S("amp.MIDDLE=0.7 cab.MODEL=2 delay.FEEDBACK=0.25 delay.MIX=0.18 delay.ON=1 delay.TIME=0.5 od.DRIVE=0.5 od.LEVEL=0.55 od.ON=1 reverb.MIX=0.22 reverb.ON=1")),
+        ("Init", S("amp.CHANNEL=17 onyx.VOLUME 1=0.5 onyx.TREBLE=0.6 onyx.BASS=0.4 onyx.MIDDLE=0.5 onyx.MASTER=0.5")),
+        ("Glass Clean", S("amp.CHANNEL=17 onyx.VOLUME 1=0.42 onyx.BRIGHT=1 onyx.TREBLE=0.6 onyx.BASS=0.5 onyx.MIDDLE=0.45 onyx.MASTER=0.55 onyx.PRESENCE=0.45 cab.MODEL=1 chorus.MIX=0.35 chorus.ON=1 comp.ON=1 comp.SUSTAIN=0.45 delay.MIX=0.22 delay.ON=1 delay.TIME=0.62 reverb.ON=1 reverb.SHIMMER=0.595")),
+        ("Ambient Shimmer", S("amp.CHANNEL=17 onyx.VOLUME 1=0.4 onyx.TREBLE=0.6 onyx.BASS=0.6 onyx.MIDDLE=0.4 onyx.MASTER=0.65 onyx.PRESENCE=0.25 cab.MIC POS=0.731 cab.MODEL=1 comp.ON=1 delay.FEEDBACK=0.55 delay.MIX=0.35 delay.MOD=0.45 delay.SPREAD=1 delay.TIME=0.754 reverb.DECAY=0.51 reverb.MIX=0.55 reverb.ON=1 reverb.PREDELAY=0.3 reverb.SHIMMER=0.563 reverb.SIZE=0.9")),
+        ("Classic Crunch", S("amp.CHANNEL=18 onyx.VOLUME 1=0.6 onyx.LEAD DRIVE=0.3 onyx.LEAD MASTER=0.5 onyx.TREBLE=0.6 onyx.BASS=0.35 onyx.MIDDLE=0.65 onyx.MASTER=0.5 onyx.PRESENCE=0.45 doubler.AMOUNT=0.4 doubler.ON=1 reverb.DECAY=0.3 reverb.MIX=0.18 reverb.ON=1")),
+        ("Blues Lead", S("amp.CHANNEL=18 onyx.VOLUME 1=0.65 onyx.LEAD DRIVE=0.35 onyx.LEAD MASTER=0.5 onyx.TREBLE=0.5 onyx.BASS=0.4 onyx.MIDDLE=0.7 onyx.MASTER=0.5 onyx.CLASS A=1 cab.MODEL=2 delay.FEEDBACK=0.25 delay.MIX=0.18 delay.ON=1 delay.TIME=0.5 od.DRIVE=0.5 od.LEVEL=0.55 od.ON=1 reverb.MIX=0.22 reverb.ON=1")),
         ("K-800 Crunch", S("amp.BASS=0.5 amp.CHANNEL=5 amp.GAIN=0.55 amp.MASTER=0.55 amp.MIDDLE=0.65 amp.PRESENCE=0.45 amp.TREBLE=0.55 reverb.DECAY=0.3 reverb.MIX=0.15 reverb.ON=1")),
         ("K-800 Boosted Lead", S("amp.BASS=0.45 amp.CHANNEL=5 amp.GAIN=0.85 amp.MASTER=0.55 amp.MIDDLE=0.7 amp.PRESENCE=0.4 amp.TREBLE=0.5 delay.FEEDBACK=0.35 delay.MIX=0.2 delay.ON=1 od.DRIVE=0 od.LEVEL=0.85 od.ON=1 od.TONE=0.55 reverb.MIX=0.2 reverb.ON=1")),
         ("Oriole-100 Clean", S("amp.CHANNEL=7 oriole.CLEAN VOLUME=0.55 oriole.CLEAN TREBLE=0.6 oriole.CLEAN BASS=0.55 oriole.ATTENUATOR=0.8 oriole.REVERB=0.35")),
@@ -246,9 +263,12 @@ public static class FactoryPresets
         ("Silverbird Pushed", S("amp.CHANNEL=14 silverbird.CH1 GAIN=0.55 silverbird.CH1 TREBLE=0.5 silverbird.CH1 MID=0.55 silverbird.CH1 BASS=0.35 silverbird.CH1 PRESENCE=0.45 silverbird.CH1 MASTER=0.5 silverbird.CH1 MODE=1 silverbird.CH1 50W=1 silverbird.CH1 TUBE=1 reverb.DECAY=0.3 reverb.MIX=0.15 reverb.ON=1")),
         ("Silverbird Liquid Lead", S("amp.CHANNEL=15 silverbird.CH2 GAIN=0.6 silverbird.CH2 TREBLE=0.5 silverbird.CH2 MID=0.55 silverbird.CH2 BASS=0.45 silverbird.CH2 PRESENCE=0.35 silverbird.CH2 MASTER=0.5 silverbird.CH2 MODE=1 silverbird.CH2 TUBE=1 delay.FEEDBACK=0.35 delay.MIX=0.2 delay.ON=1 reverb.MIX=0.2 reverb.ON=1")),
         ("Silverbird Modern Rhythm", S("amp.CHANNEL=16 silverbird.CH3 GAIN=0.48 silverbird.CH3 TREBLE=0.55 silverbird.CH3 MID=0.35 silverbird.CH3 BASS=0.45 silverbird.CH3 PRESENCE=0.45 silverbird.CH3 MASTER=0.45 silverbird.CH3 MODE=2 doubler.ON=1 od.DRIVE=0 od.LEVEL=0.85 od.ON=1 od.TONE=0.6")),
+        ("Onyx Clean", S("amp.CHANNEL=17 onyx.VOLUME 1=0.45 onyx.BRIGHT=1 onyx.TREBLE=0.55 onyx.BASS=0.45 onyx.MIDDLE=0.45 onyx.MASTER=0.6 onyx.PRESENCE=0.4 onyx.REVERB=0.35 chorus.MIX=0.25 chorus.ON=1")),
+        ("Onyx Crunch Rhythm", S("amp.CHANNEL=18 onyx.VOLUME 1=0.75 onyx.TREBLE=0.7 onyx.BASS=0.2 onyx.MIDDLE=0.25 onyx.MASTER=0.45 onyx.LEAD DRIVE=0.6 onyx.LEAD MASTER=0.5 onyx.PRESENCE=0.4 onyx.TREBLE SHIFT=1 onyx.DEEP=1 onyx.EQ=0 onyx.EQ 80=0.72 onyx.EQ 240=0.55 onyx.EQ 750=0.25 onyx.EQ 2200=0.62 onyx.EQ 6600=0.66 doubler.ON=1")),
+        ("Onyx Liquid Lead", S("amp.CHANNEL=18 onyx.VOLUME 1=0.75 onyx.TREBLE=0.6 onyx.BASS=0.3 onyx.MIDDLE=0.6 onyx.MASTER=0.5 onyx.LEAD DRIVE=0.75 onyx.LEAD MASTER=0.5 onyx.PRESENCE=0.35 onyx.REVERB=0.2 onyx.EQ=0 onyx.EQ 80=0.55 onyx.EQ 240=0.55 onyx.EQ 750=0.5 onyx.EQ 2200=0.58 onyx.EQ 6600=0.5 delay.FEEDBACK=0.35 delay.MIX=0.2 delay.ON=1")),
         ("Aggro Lush", S("amp.CHANNEL=10 cab.DISTANCE=0.12 cab.HIGH CUT=1 cab.LOW CUT=0 cab.MIC POS=0.24 delay.ON=1 eq.125=0.433 eq.16K=0.512 eq.1K=0.568 eq.250=0.458 eq.2K=0.596 eq.4K=0.604 eq.500=0.489 eq.63=0.447 eq.8K=0.578 eq.ON=1 myna.BASS=0.432 myna.DEPTH=0.853 myna.MASTER=0.75 myna.MIDDLE=0.532 myna.OD BRIGHT=1 myna.OVERDRIVE GAIN=0.275 myna.OVERDRIVE VOLUME=0.873 myna.PRESENCE=1 myna.TREBLE=1 reverb.DECAY=0.62 reverb.MIX=0.663 reverb.ON=1 reverb.PREDELAY=0.34 reverb.SHIMMER=1 reverb.TONE=0.7")),
-        ("Fuzz Wall", S("amp.GAIN=0.4 fuzz.ON=1 fuzz.SUSTAIN=0.75 fuzz.TONE=0.45 phaser.MIX=0.4 phaser.ON=1 reverb.MIX=0.25 reverb.ON=1")),
-        ("Rodent Grunge", S("amp.GAIN=0.45 chorus.MIX=0.4 chorus.ON=1 chorus.RATE=0.25 dist.DIST=0.65 dist.FILTER=0.4 dist.ON=1 doubler.ON=1")),
+        ("Fuzz Wall", S("amp.CHANNEL=17 onyx.VOLUME 1=0.6 onyx.TREBLE=0.55 onyx.BASS=0.45 onyx.MIDDLE=0.6 onyx.MASTER=0.5 fuzz.ON=1 fuzz.SUSTAIN=0.75 fuzz.TONE=0.45 phaser.MIX=0.4 phaser.ON=1 reverb.MIX=0.25 reverb.ON=1")),
+        ("Rodent Grunge", S("amp.CHANNEL=17 onyx.VOLUME 1=0.65 onyx.TREBLE=0.55 onyx.BASS=0.45 onyx.MIDDLE=0.6 onyx.MASTER=0.5 onyx.DEEP=1 chorus.MIX=0.4 chorus.ON=1 chorus.RATE=0.25 dist.DIST=0.65 dist.FILTER=0.4 dist.ON=1 doubler.ON=1")),
         ("Acoustic 1", S("amp.BASS=0 amp.CHANNEL=3 amp.DEPTH=0 amp.GAIN=0.56 amp.MIDDLE=0 amp.PRESENCE=0.45 amp.TREBLE=0.73 cab.ON=0 comp.ATTACK=0.6 comp.LEVEL=0.35 comp.ON=1 comp.SUSTAIN=0.25 reverb.DECAY=0.2 reverb.MIX=0.32 reverb.MOD=0.2 reverb.ON=1 reverb.PREDELAY=0.05 reverb.SIZE=0.5")),
         ("Acoustic 2", S("amp.BASS=0.2 amp.CHANNEL=3 amp.DEPTH=0 amp.GAIN=0.85 amp.MIDDLE=0.87 amp.PRESENCE=0.36 amp.TREBLE=1 cab.ON=0 comp.ATTACK=0.6 comp.LEVEL=0.35 comp.ON=1 comp.SUSTAIN=0.25 reverb.DECAY=0.35 reverb.MIX=0.35 reverb.MOD=0.2 reverb.ON=1 reverb.PREDELAY=0.05 reverb.SIZE=0.5")),
         ("Acoustic 3", S("amp.ATTACK=1 amp.CHANNEL=3 amp.DECAY=1 amp.DEPTH=0.5 amp.DYNAMIC=1 amp.GAIN=0.5 amp.MIDDLE=0.5 amp.PRESENCE=0.4 amp.TREBLE=0.5 cab.ON=0 comp.ATTACK=0.6 comp.LEVEL=0.35 comp.ON=1 comp.SUSTAIN=0.25 reverb.DECAY=0.35 reverb.MIX=0.15 reverb.MOD=0.2 reverb.ON=1 reverb.PREDELAY=0.05 reverb.SIZE=0.5")),

@@ -115,6 +115,9 @@ pub enum Hit {
     /// The SILVERBIRD's other switches: 0..3 each channel's 100 / 50 WATT, 3..6 each channel's rectifier, 6 BIAS, 7 BOLD / SPONGY,
     /// 8 SOLO.
     SbSwitch(u8),
+    /// One of the ONYX's pulls or its SIMUL / CLASS A switch (`spec::ONYX_SWITCHES` index), and its EQ toggle thrown to a position.
+    OnyxSwitch(u8),
+    OnyxEq(u8),
     Bright,
     /// The KESTREL K-800's STANDBY toggle.
     Standby,
@@ -132,7 +135,9 @@ pub enum Hit {
     RefUp,
     TunerMute,
     TunerClose,
+    /// A row of the preset menu; a preset in its open folder.
     MenuItem(usize),
+    MenuSub(usize),
     MenuDelete,
     /// Swallows clicks (menu/dialog backgrounds).
     Block,
@@ -199,10 +204,19 @@ enum Drag {
     Press,
 }
 
+pub enum MenuRow {
+    Header(&'static str),
+    Preset(String),
+    /// An amp's folder and its presets, which open beside it.
+    Folder(&'static str, Vec<String>),
+}
+
 pub struct Menu {
-    pub items: Vec<String>,
-    pub user_from: usize,
+    pub rows: Vec<MenuRow>,
     pub scroll: usize,
+    /// The open folder's row, and how far its list is scrolled.
+    pub open: Option<usize>,
+    pub open_scroll: usize,
 }
 
 pub struct Dialog {
@@ -329,7 +343,7 @@ impl App {
             atlas: text::Atlas::default(),
             page: 0,
             tuner_open: false,
-            onyx_channel: 1,
+            onyx_channel: crate::spec::ONYX_LEAD,
             k800_channel: crate::spec::K800_HIGH,
             oriole_channel: crate::spec::ORIOLE_DIRTY,
             myna_channel: crate::spec::MYNA_OVERDRIVE,
@@ -398,10 +412,11 @@ impl App {
             v.to_bits().hash(&mut h);
         }
         (st.stereo_input, st.amp.channel, st.amp.bright, st.cab.enabled, st.cab.model).hash(&mut h);
-        for v in st.amp.oriole.iter().chain(st.amp.myna.iter()).chain(st.amp.nightjar.iter()).chain(st.amp.silverbird.iter()) {
+        for v in st.amp.oriole.iter().chain(st.amp.myna.iter()).chain(st.amp.nightjar.iter()).chain(st.amp.silverbird.iter()).chain(st.amp.onyx.iter()) {
             v.to_bits().hash(&mut h);
         }
         (st.amp.standby, st.amp.half_power, st.amp.myna_bright, st.amp.myna_crunch, st.amp.myna_od_bright).hash(&mut h);
+        (st.amp.onyx_switches, st.amp.onyx_eq).hash(&mut h);
         (st.amp.sb_mode, st.amp.sb_half, st.amp.sb_tube, st.amp.sb_el34, st.amp.sb_spongy, st.amp.sb_solo).hash(&mut h);
         for v in [st.cab.mic_pos, st.cab.distance, st.cab.low_cut, st.cab.high_cut].iter().chain(st.eq.p.iter()) {
             v.to_bits().hash(&mut h);
@@ -421,7 +436,7 @@ impl App {
             (a.host.running(), a.host.status(), a.error.clone(), a.pending.as_ref().map(|p| format!("{p:?}")), a.asio_inputs.len()).hash(&mut h);
         }
         (self.page, self.tuner_open, self.preset_name.as_str(), self.dirty).hash(&mut h);
-        (format!("{:?}{:?}", self.hot, self.pressed), self.menu.as_ref().map(|m| (m.items.len(), m.scroll)), self.head_menu).hash(&mut h);
+        (format!("{:?}{:?}", self.hot, self.pressed), self.menu.as_ref().map(|m| (m.rows.len(), m.scroll, m.open, m.open_scroll)), self.head_menu).hash(&mut h);
         (self.dialog.as_ref().map(|d| d.text.clone()), self.message.as_ref().map(|m| m.0.clone())).hash(&mut h);
         self.params.persisted.read().unwrap().editor_size.hash(&mut h);
         h.finish()
@@ -528,6 +543,7 @@ impl App {
     fn apply_state(&mut self, st: &presets::State, globals: bool) {
         let mut st = st.clone();
         crate::spec::retire_lead_ii(&mut st);
+        crate::spec::retire_onyx(&mut st);
         let st = &st;
         let mut full = TubeParams::default().to_map();
         if !globals {
@@ -632,13 +648,15 @@ impl App {
 
     fn restore_standalone(&mut self) {
         self.restored = true;
-        // a plugin session saved on LEAD II: move its knobs to the MYNA (the DSP already plays it there)
-        if self.params.channel.value() == crate::spec::HIGAIN {
-            let mut m = self.params.to_map();
+        // a plugin session saved on a retired channel (LEAD II, the first ONYX's): move its knobs (the DSP already plays it there)
+        if matches!(self.params.channel.value(), 0..=2 | crate::spec::HIGAIN) {
+            let was = self.params.to_map();
+            let mut m = was.clone();
             crate::spec::retire_lead_ii(&mut m);
-            for k in crate::spec::MYNA_KNOBS.iter().map(|s| format!("myna.{}", s.name)).chain(["myna.OD BRIGHT".to_string(), "amp.CHANNEL".to_string()]) {
-                if let Some(v) = m.get(&k) {
-                    self.set_key(&k, *v);
+            crate::spec::retire_onyx(&mut m);
+            for (k, v) in &m {
+                if was.get(k) != Some(v) {
+                    self.set_key(k, *v);
                 }
             }
         }
@@ -866,7 +884,7 @@ impl App {
     fn mouse_down(&mut self) {
         let (x, y) = self.mouse;
         let hit = self.hit_at(x, y);
-        if self.menu.is_some() && !matches!(hit, Some(Hit::MenuItem(_) | Hit::MenuDelete | Hit::Block)) {
+        if self.menu.is_some() && !matches!(hit, Some(Hit::MenuItem(_) | Hit::MenuSub(_) | Hit::MenuDelete | Hit::Block)) {
             self.menu = None;
             return;
         }
@@ -901,7 +919,7 @@ impl App {
                 let param = p.knob(k);
                 let thumb_y = track.bottom() - param.value() * track.h;
                 // grabbed by the thumb: move relative to it; anywhere else on the slot: jump there
-                let grab = if (y - thumb_y).abs() <= pages::FADER_THUMB_H / 2.0 + 2.0 { y - thumb_y } else { 0.0 };
+                let grab = if (y - thumb_y).abs() <= pages::fader_grab(k, track) { y - thumb_y } else { 0.0 };
                 self.setter().begin_set_parameter(param);
                 self.drag = Some(Drag::Fader { knob: k, track, grab });
                 self.mouse_move(x, y);
@@ -933,10 +951,16 @@ impl App {
             Hit::PresetPrev => self.step_preset(-1),
             Hit::PresetNext => self.step_preset(1),
             Hit::PresetMenu => {
-                let mut items: Vec<String> = presets::FACTORY.iter().map(|(n, _)| n.to_string()).collect();
-                let user_from = items.len();
-                items.extend(presets::user_names());
-                self.menu = Some(Menu { items, user_from, scroll: 0 });
+                let l = presets::listing();
+                let mut rows = vec![MenuRow::Header("FACTORY")];
+                rows.extend(l.factory.into_iter().map(MenuRow::Preset));
+                rows.push(MenuRow::Header("AMPS"));
+                rows.extend(l.folders.into_iter().map(|(n, p)| MenuRow::Folder(n, p)));
+                if !l.user.is_empty() {
+                    rows.push(MenuRow::Header("USER"));
+                    rows.extend(l.user.into_iter().map(MenuRow::Preset));
+                }
+                self.menu = Some(Menu { rows, scroll: 0, open: None, open_scroll: 0 });
             }
             Hit::Save => {
                 let n = if presets::is_factory(&self.preset_name) { format!("{} (mine)", self.preset_name) } else { self.preset_name.clone() };
@@ -997,6 +1021,15 @@ impl App {
                 self.set_bool(sw, !sw.value());
                 self.changed();
             }
+            Hit::OnyxSwitch(i) => {
+                let sw = &p.onyx_switches[i as usize];
+                self.set_bool(sw, !sw.value());
+                self.changed();
+            }
+            Hit::OnyxEq(m) => {
+                self.set_int(&p.onyx_eq, m as i32);
+                self.changed();
+            }
             Hit::Bright => {
                 self.set_bool(&p.bright, !p.bright.value());
                 self.changed();
@@ -1052,10 +1085,27 @@ impl App {
             }
             Hit::TunerClose => self.set_tuner(false),
             Hit::MenuItem(i) => {
-                if let Some(menu) = self.menu.take() {
-                    if let Some(name) = menu.items.get(i) {
-                        self.apply_preset(&name.clone());
+                let Some(menu) = &mut self.menu else { return };
+                match menu.rows.get(i) {
+                    Some(MenuRow::Preset(name)) => {
+                        let name = name.clone();
+                        self.menu = None;
+                        self.apply_preset(&name);
                     }
+                    Some(MenuRow::Folder(..)) => {
+                        menu.open = if menu.open == Some(i) { None } else { Some(i) };
+                        menu.open_scroll = 0;
+                    }
+                    _ => {}
+                }
+            }
+            Hit::MenuSub(i) => {
+                let name = self.menu.take().and_then(|m| match m.rows.into_iter().nth(m.open?) {
+                    Some(MenuRow::Folder(_, names)) => names.into_iter().nth(i),
+                    _ => None,
+                });
+                if let Some(name) = name {
+                    self.apply_preset(&name);
                 }
             }
             Hit::MenuDelete => {
@@ -1170,7 +1220,9 @@ impl App {
 
     fn wheel(&mut self, dy: f32) {
         if let Some(menu) = &mut self.menu {
-            menu.scroll = if dy < 0.0 { (menu.scroll + 1).min(menu.items.len().saturating_sub(1)) } else { menu.scroll.saturating_sub(1) };
+            // an open folder's list scrolls instead of the menu behind it; pages.rs stops both at their ends
+            let scroll = if menu.open.is_some() { &mut menu.open_scroll } else { &mut menu.scroll };
+            *scroll = if dy < 0.0 { *scroll + 1 } else { scroll.saturating_sub(1) };
             return;
         }
         if let Some(Hit::Knob(k) | Hit::Fader(k)) = self.hit_at(self.mouse.0, self.mouse.1) {

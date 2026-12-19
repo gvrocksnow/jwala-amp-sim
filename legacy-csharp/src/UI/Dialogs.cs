@@ -16,6 +16,13 @@ static class Theme
     public static ComboBox Combo() => new() { Width = 330, DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Field, ForeColor = Text, Font = Fonts.Get("Segoe UI", 9f) };
     public static Button Button(string t) => new() { Text = t, AutoSize = true, FlatStyle = FlatStyle.Flat, BackColor = Field, ForeColor = Text, Font = Fonts.Get("Segoe UI", 9f), Padding = new Padding(6, 2, 6, 2), FlatAppearance = { BorderColor = Color.FromArgb(79, 79, 82) } };
 
+    /// <summary>Draws context menus in MenuColors, with a submenu's arrow light enough to see on them.</summary>
+    public sealed class MenuRenderer : ToolStripProfessionalRenderer
+    {
+        public MenuRenderer() : base(new MenuColors()) { }
+        protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e) { e.ArrowColor = Text; base.OnRenderArrow(e); }
+    }
+
     /// <summary>Dark colours for context menus.</summary>
     public sealed class MenuColors : ProfessionalColorTable
     {

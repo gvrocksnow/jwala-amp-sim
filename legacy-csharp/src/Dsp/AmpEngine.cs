@@ -7,18 +7,20 @@ namespace Jwala.Dsp;
 /// MynaOverdrive (Channels.RetireLeadII); its number stays taken so saved presets keep theirs. K800High and K800Low are
 /// the KESTREL K-800 head's HIGH and LOW input jacks, a second amp on the amp page; OrioleClean and OrioleDirty
 /// the ORIOLE head's two channels, a third; MynaNormal and MynaOverdrive the MYNA head's; NightjarClean, NightjarCrunch
-/// and NightjarLead the NIGHTJAR head's; SilverbirdCh1 to 3 the SILVERBIRD head's.</summary>
-public enum Channel { Clean = 0, Crunch = 1, Lead = 2, Acoustic = 3, LeadII = 4, K800High = 5, K800Low = 6, OrioleClean = 7, OrioleDirty = 8, MynaNormal = 9, MynaOverdrive = 10, NightjarClean = 11, NightjarCrunch = 12, NightjarLead = 13, SilverbirdCh1 = 14, SilverbirdCh2 = 15, SilverbirdCh3 = 16 }
+/// and NightjarLead the NIGHTJAR head's; SilverbirdCh1 to 3 the SILVERBIRD head's; OnyxRhythm and OnyxLead the ONYX head's.
+/// Clean, Crunch and Lead were the first ONYX, retired the same way as LEAD II (Channels.RetireOnyx).</summary>
+public enum Channel { Clean = 0, Crunch = 1, Lead = 2, Acoustic = 3, LeadII = 4, K800High = 5, K800Low = 6, OrioleClean = 7, OrioleDirty = 8, MynaNormal = 9, MynaOverdrive = 10, NightjarClean = 11, NightjarCrunch = 12, NightjarLead = 13, SilverbirdCh1 = 14, SilverbirdCh2 = 15, SilverbirdCh3 = 16, OnyxRhythm = 17, OnyxLead = 18 }
 
 public static class Channels
 {
     /// <summary>Display names, by channel number.</summary>
-    public static readonly string[] Names = { "CLEAN", "CRUNCH", "LEAD", "ACOUSTIC", "LEAD II (OLD)", "K-800 HIGH", "K-800 LOW", "ORIOLE-100 CLEAN", "ORIOLE-100 DIRTY", "MYNA NORMAL", "MYNA OVERDRIVE", "NIGHTJAR CLEAN", "NIGHTJAR CRUNCH", "NIGHTJAR LEAD", "SILVERBIRD CH1", "SILVERBIRD CH2", "SILVERBIRD CH3" };
+    public static readonly string[] Names = { "CLEAN (OLD)", "CRUNCH (OLD)", "LEAD (OLD)", "ACOUSTIC", "LEAD II (OLD)", "K-800 HIGH", "K-800 LOW", "ORIOLE-100 CLEAN", "ORIOLE-100 DIRTY", "MYNA NORMAL", "MYNA OVERDRIVE", "NIGHTJAR CLEAN", "NIGHTJAR CRUNCH", "NIGHTJAR LEAD", "SILVERBIRD CH1", "SILVERBIRD CH2", "SILVERBIRD CH3", "ONYX RHYTHM", "ONYX LEAD" };
     public static bool IsK800(Channel c) => c is Channel.K800High or Channel.K800Low;
     public static bool IsOriole(Channel c) => c is Channel.OrioleClean or Channel.OrioleDirty;
     public static bool IsMyna(Channel c) => c is Channel.MynaNormal or Channel.MynaOverdrive;
     public static bool IsNightjar(Channel c) => c is >= Channel.NightjarClean and <= Channel.NightjarLead;
-    public static bool IsSilverbird(Channel c) => c >= Channel.SilverbirdCh1;
+    public static bool IsSilverbird(Channel c) => c is >= Channel.SilverbirdCh1 and <= Channel.SilverbirdCh3;
+    public static bool IsOnyx(Channel c) => c is <= Channel.Lead or Channel.OnyxRhythm or Channel.OnyxLead;
     public static string Name(Channel c) => Names[Math.Clamp((int)c, 0, Names.Length - 1)];
 
     /// <summary>A state on the retired LEAD II becomes MYNA OVERDRIVE with the ONYX knobs it used: GAIN, BASS, MIDDLE,
@@ -39,6 +41,31 @@ public static class Channels
         st["myna." + amp.Myna[MynaKnob.Master].Name] = 0.75f;
         st["myna.OD BRIGHT"] = st.TryGetValue("amp.BRIGHT", out var b) ? b : 0;
         st["amp.CHANNEL"] = (int)Channel.MynaOverdrive;
+    }
+
+    /// <summary>A state on one of the first ONYX's three channels opens on the new ONYX, as close as its controls come: CLEAN
+    /// is RHYTHM, CRUNCH a mild LEAD, LEAD a full one, with GAIN spread over VOLUME 1 and LEAD DRIVE. It is another amp, so
+    /// the sound changes. A port of rust/src/spec.rs retire_onyx.</summary>
+    public static void RetireOnyx(IDictionary<string, float> st)
+    {
+        if (st == null || !st.TryGetValue("amp.CHANNEL", out var chf)) return;
+        int ch = (int)Math.Round(chf);
+        if (ch is < 0 or > (int)Channel.Lead) return;
+        var amp = new AmpParams();
+        float Amp(Param p) => st.TryGetValue("amp." + p.Name, out var v) ? v : p.Default;
+        void Put(int knob, float v) => st["onyx." + amp.Onyx[knob].Name] = Math.Clamp(v, 0, 1);
+        float g = Amp(amp.Gain);
+        Put(OnyxKnob.Volume, ch == 0 ? 0.30f + 0.40f * g : ch == 1 ? 0.65f : 0.72f);
+        Put(OnyxKnob.LeadDrive, ch == 1 ? 0.15f + 0.40f * g : 0.40f + 0.45f * g);
+        Put(OnyxKnob.LeadMaster, 0.5f);
+        Put(OnyxKnob.Bass, ch == 0 ? Amp(amp.Bass) : 0.6f * Amp(amp.Bass));
+        Put(OnyxKnob.Middle, Amp(amp.Middle));
+        Put(OnyxKnob.Treble, Amp(amp.Treble));
+        Put(OnyxKnob.Presence, Amp(amp.Presence));
+        Put(OnyxKnob.Master, Amp(amp.Master));
+        st["onyx.BRIGHT"] = st.TryGetValue("amp.BRIGHT", out var b) ? b : 0;
+        st["onyx.DEEP"] = Amp(amp.Depth) > 0.6f ? 1 : 0;
+        st["amp.CHANNEL"] = (int)(ch == 0 ? Channel.OnyxRhythm : Channel.OnyxLead);
     }
 }
 
@@ -73,6 +100,14 @@ public static class SilverbirdKnob
     public static readonly int[] ModeDefault = { 0, 1, 2 };
 }
 
+/// <summary>Indices into AmpParams.Onyx: the front panel's knobs, the rear panel's, then the EQ's five faders.</summary>
+public static class OnyxKnob
+{
+    public const int Volume = 0, Treble = 1, Bass = 2, Middle = 3, Master = 4, LeadDrive = 5, LeadMaster = 6, Presence = 7, Reverb = 8, Eq = 9;
+    /// <summary>The EQ toggle's positions, top to bottom: AUTO (in on LEAD only), OUT, IN.</summary>
+    public const int EqAuto = 0, EqOut = 1, EqIn = 2;
+}
+
 public sealed class AmpParams
 {
     public readonly Param Input = new("INPUT", 0.5f, v => ((-12 + 24 * v) >= 0 ? "+" : "") + (-12 + 24 * v).ToString("0.0") + " dB");
@@ -80,7 +115,7 @@ public sealed class AmpParams
     public readonly Param Output = new("OUTPUT", 0.6f, v => (-40 + 46 * v).ToString("0.0") + " dB");
     public readonly Param Gain = new("GAIN", 0.6f), Bass = new("BASS", 0.5f), Middle = new("MIDDLE", 0.6f), Treble = new("TREBLE", 0.6f),
         Presence = new("PRESENCE", 0.5f), Depth = new("DEPTH", 0.4f), Master = new("MASTER", 0.5f);
-    public volatile Channel Channel = Channel.Crunch;
+    public volatile Channel Channel = Channel.OnyxLead;
     public volatile bool Bright;
     /// <summary>Acoustic-channel switches (see Dsp/Acoustic.cs).</summary>
     public volatile bool Decay, Attack, Dynamic;
@@ -129,46 +164,22 @@ public sealed class AmpParams
     public readonly bool[] SbHalf = new bool[3], SbTube = new bool[3];
     public volatile bool SbEL34, SbSpongy, SbSolo;
 
+    /// <summary>The ONYX's own knobs, in OnyxKnob order (preset keys "onyx.NAME"). A port of rust/src/spec.rs ONYX_KNOBS.</summary>
+    public readonly Param[] Onyx =
+    {
+        new("VOLUME 1", 0.7f), new("TREBLE", 0.6f), new("BASS", 0.3f), new("MIDDLE", 0.4f), new("MASTER", 0.45f),
+        new("LEAD DRIVE", 0.6f), new("LEAD MASTER", 0.5f), new("PRESENCE", 0.4f), new("REVERB", 0f),
+        new("EQ 80", 0.5f, EqDb), new("EQ 240", 0.5f, EqDb), new("EQ 750", 0.5f, EqDb), new("EQ 2200", 0.5f, EqDb), new("EQ 6600", 0.5f, EqDb),
+    };
+    static string EqDb(float v) { double d = Dsp.Onyx.BandDb * 2 * (v - 0.5); return (d >= 0 ? "+" : "") + d.ToString("0.0") + " dB"; }
+    /// <summary>The ONYX's pulls (VOLUME 1's BRIGHT, TREBLE's and BASS's SHIFT, MASTER's DEEP, LEAD MASTER's BRIGHT; LEAD DRIVE's
+    /// is the channel) and its SIMUL / CLASS A switch.</summary>
+    public volatile bool OnyxBright, OnyxTrebleShift, OnyxBassShift, OnyxDeep, OnyxLeadBright, OnyxClassA;
+    /// <summary>Its EQ toggle (OnyxKnob.EqAuto, EqOut, EqIn).</summary>
+    public volatile int OnyxEq;
+
     public Param[] HeadKnobs => new[] { Gain, Bass, Middle, Treble, Presence, Depth, Master };
     public Param[] Globals => new[] { Input, Gate, Output };
-}
-
-/// <summary>
-/// One triode gain stage: coupling-cap high-pass, Miller-cap band-limiting, asymmetric
-/// grid-conduction clipping with dynamic bias shift (the "blocking" that makes hard
-/// picking bloom), plate low-pass, phase inversion.
-/// </summary>
-sealed class TriodeStage
-{
-    public double Drive = 1, BiasShift = 0.5;
-    OnePole couple, miller, plate, dc;
-    double env, atk, rel;
-    const double Bias0 = 0.18; // static operating point offset -> even harmonics
-    static readonly double Shape0 = Shape(Bias0);
-
-    public void Configure(double fs, double hpHz, double lpHz)
-    {
-        couple.SetLowPass(fs, hpHz);
-        miller.SetLowPass(fs, lpHz);
-        plate.SetLowPass(fs, 18000);
-        dc.SetLowPass(fs, 8);
-        atk = 1 - Math.Exp(-1 / (fs * 0.004));
-        rel = 1 - Math.Exp(-1 / (fs * 0.12));
-    }
-
-    // Soft, compressive grid-conduction side; harder cutoff side with more headroom.
-    static double Shape(double v) => v >= 0 ? v / (1 + v) : -1.6 * Math.Tanh(-v / 1.6);
-
-    public double Process(double x)
-    {
-        double v = miller.LowPass(couple.HighPass(x)) * Drive;
-        double pos = v > 0 ? v : 0;
-        env += (pos > env ? atk : rel) * (pos - env);
-        double y = Shape(v + Bias0 - env * BiasShift) - Shape0;
-        y = plate.LowPass(y);
-        y = dc.HighPass(y);
-        return -y;
-    }
 }
 
 /// <summary>
@@ -182,6 +193,8 @@ sealed class TriodeStage
 /// LEAD II's preamp with a NORMAL channel built round it (Myna), LEAD II's tone stack and power amp, at 8x.
 /// Channel.NightjarClean / NightjarCrunch / NightjarLead are the NIGHTJAR head: three complete channels round LEAD II's
 /// input stage (Nightjar), each with its own tone stack, VOLUME and PRESENCE, into LEAD II's power amp, at 8x.
+/// Channel.OnyxRhythm / OnyxLead are the ONYX head: its two-channel preamp and five-band EQ (Onyx), the spring tank and a
+/// SIMUL or CLASS A power amp, at 8x; the first ONYX's Clean, Crunch and Lead play as these too.
 /// </summary>
 public sealed class AmpEngine
 {
@@ -192,15 +205,8 @@ public sealed class AmpEngine
     readonly double fsOs;
     readonly Oversampler os = new();
     readonly double[] osBuf = new double[Oversampler.Factor];
-    readonly TriodeStage[] stages = { new(), new(), new(), new() };
-    int stageCount;
-    double blend; // Lead only: how much of the first stage's output is blended past the later stages
-    readonly ToneStack tone;
-    Biquad brightCap, lows, presence, resonance, powerHp;
-    double sagEnv, sagAtk, sagRel, sGain, sMaster, smooth;
-    double lastPres = -1, lastRes = -1;
+    double sGain, sMaster, smooth;
     Channel lastCh = (Channel)(-1);
-    bool lastBright;
     readonly AcousticSim acoustic;
     /// <summary>The 2x stage that takes the 8x heads from the 4x region up to 8x and back.</summary>
     readonly HalfBandDoubler x2 = new();
@@ -256,6 +262,15 @@ public sealed class AmpEngine
     (int, Silverbird.Power)? sPower;
     /// <summary>The SILVERBIRD's SOLO at 10: how far above OUTPUT it can go.</summary>
     const double SilverbirdSoloDb = 12;
+    /// <summary>The ONYX: preamp (with its tone stack and EQ), power amp input high-pass, its power amp as SIMUL and as CLASS A. Its
+    /// reverb runs through the ORIOLE's tank: only one head plays at a time.</summary>
+    readonly Onyx onyx;
+    Biquad xHp;
+    readonly PowerAmp[] xPa;
+    int xClassA;
+    const double OnyxReverb = 1.2;
+    /// <summary>The ONYX's fixed depth: its DEEP is in the preamp.</summary>
+    const double OnyxDepth = 0.2;
     /// <summary>The NIGHTJAR has no RESONANCE: the fixed depth its power amp's feedback network leaves.</summary>
     const double NightjarDepth = 0.4;
 
@@ -264,10 +279,6 @@ public sealed class AmpEngine
         SampleRate = sampleRate; P = p; this.osPedals = osPedals;
         fsOs = sampleRate * Oversampler.Factor;
         foreach (var e in osPedals) e.Prepare(fsOs);
-        tone = new ToneStack(fsOs);
-        powerHp.HighPass(fsOs, 35, 0.7);
-        sagAtk = 1 - Math.Exp(-1 / (fsOs * 0.012));
-        sagRel = 1 - Math.Exp(-1 / (fsOs * 0.18));
         smooth = 1 - Math.Exp(-1 / (sampleRate * 0.02));
         acoustic = new AcousticSim(sampleRate);
         k800 = new K800(fsOs * 2);
@@ -290,35 +301,12 @@ public sealed class AmpEngine
         silverbird = new Silverbird(fsOs * 2);
         sHp.HighPass(fsOs * 2, 24, 0.7);
         sPa = new[] { new PowerAmp(fsOs * 2, Silverbird.Recto6L6), new PowerAmp(fsOs * 2, Silverbird.RectoEL34) };
+        onyx = new Onyx(fsOs * 2);
+        xHp.HighPass(fsOs * 2, 30, 0.7);
+        xPa = new[] { new PowerAmp(fsOs * 2, Onyx.Simul), new PowerAmp(fsOs * 2, Onyx.ClassA) };
     }
 
     static double Db(double db) => Math.Pow(10, db / 20);
-
-    void ConfigureChannel(Channel ch, bool bright)
-    {
-        // (hp Hz, lp Hz, inter-stage gain, bias shift) per stage.
-        // Lead: the bass is cut before the first two stages so low notes don't intermodulate with
-        // everything above them (tight, even note to note; a shelf after the stages puts it back),
-        // and the Miller corners are low so the stages clip a darker signal: less fizz and hiss,
-        // the treble comes from the harmonics instead.
-        (double, double, double, double)[] cfg = ch switch
-        {
-            Channel.Clean => new[] { (25.0, 16000.0, 1.0, 0.25), (40.0, 12000.0, 1.8, 0.3) },
-            Channel.Crunch => new[] { (35.0, 14000.0, 1.0, 0.4), (110.0, 10000.0, 5.0, 0.5), (60.0, 8500.0, 2.5, 0.6) },
-            _ => new[] { (440.0, 6000.0, 1.0, 0.52), (215.0, 4500.0, 9.0, 0.63), (60.0, 3750.0, 10.0, 0.63), (55.0, 3400.0, 2.5, 0.63) },
-        };
-        // a little of the first stage, unclipped, keeps the lead defined and alive under the sustain
-        blend = ch == Channel.Lead ? Db(4.3) : 0;
-        lows.LowShelf(fsOs, 300, ch == Channel.Lead ? 8 : 0);
-        stageCount = cfg.Length;
-        for (int i = 0; i < cfg.Length; i++)
-        {
-            stages[i].Configure(fsOs, cfg[i].Item1, cfg[i].Item2);
-            stages[i].Drive = cfg[i].Item3;
-            stages[i].BiasShift = cfg[i].Item4;
-        }
-        brightCap.HighShelf(fsOs, 2200, (ch == Channel.Clean ? 5 : 3) + (bright ? 5 : 0));
-    }
 
     bool acousticBlock;
 
@@ -350,15 +338,22 @@ public sealed class AmpEngine
         var chNow = p.Channel;
         // (a state on the retired LEAD II was moved to the MYNA when it was loaded; one left there plays as OVERDRIVE)
         if (chNow == Channel.LeadII) chNow = Channel.MynaOverdrive;
+        // (and so for the first ONYX's channels)
+        if (chNow <= Channel.Lead || chNow > Channel.OnyxLead) chNow = chNow == Channel.Clean ? Channel.OnyxRhythm : Channel.OnyxLead;
         bool isK = Channels.IsK800(chNow);
         bool isO = Channels.IsOriole(chNow);
         bool isM = Channels.IsMyna(chNow);
         bool isN = Channels.IsNightjar(chNow);
         bool isS = Channels.IsSilverbird(chNow);
-        if (isS && chNow > Channel.SilverbirdCh3) chNow = Channel.SilverbirdCh3;
-        if (chNow != lastCh || p.Bright != lastBright)
+        bool isX = Channels.IsOnyx(chNow);
+        if (chNow != lastCh)
         {
-            if (isS)
+            if (isX)
+            {
+                // RHYTHM <-> LEAD is the head's own relay
+                if (!Channels.IsOnyx(lastCh)) { onyx.Reset(); xPa[0].Reset(); xPa[1].Reset(); xHp.Reset(); ResetTank(); x2.Reset(); }
+            }
+            else if (isS)
             {
                 // as are the SILVERBIRD's three
                 if (!Channels.IsSilverbird(lastCh)) { silverbird.Reset(); sPa[0].Reset(); sPa[1].Reset(); sHp.Reset(); x2.Reset(); }
@@ -378,8 +373,7 @@ public sealed class AmpEngine
                 // CLEAN <-> DIRTY is the head's own relay: the amp keeps running
                 if (!Channels.IsOriole(lastCh))
                 {
-                    oriole.Reset(); oPa.Reset(); oPaHalf.Reset(); oHp.Reset(); tank.Reset(); x2.Reset();
-                    tankAcc = tankPrev = tankCur = 0; tankSub = 0;
+                    oriole.Reset(); oPa.Reset(); oPaHalf.Reset(); oHp.Reset(); ResetTank(); x2.Reset();
                 }
             }
             else if (isK)
@@ -387,8 +381,7 @@ public sealed class AmpEngine
                 // HIGH <-> LOW is only a different jack: the amp keeps running
                 if (!Channels.IsK800(lastCh)) { k800.Reset(); kPa.Reset(); kHp.Reset(); x2.Reset(); }
             }
-            else ConfigureChannel(chNow, p.Bright);
-            lastCh = chNow; lastBright = p.Bright;
+            lastCh = chNow;
         }
         if (isK)
         {
@@ -470,23 +463,28 @@ public sealed class AmpEngine
             double solo = p.SbSolo ? SilverbirdSoloDb * q[SilverbirdKnob.Solo].Value : 0;
             tVol = Db(-16 + 26 * vol) * Math.Min(vol * 8, 1) * Db(30 * (o - 0.5) + solo) * Math.Min(o * 8, 1);
         }
-        tone.Set(p.Treble.Value, p.Middle.Value, p.Bass.Value);
-        if (p.Presence.Value != lastPres || p.Depth.Value != lastRes)
+        if (isX)
         {
-            lastPres = p.Presence.Value; lastRes = p.Depth.Value;
-            presence.HighShelf(fsOs, 3000, -3 + 11 * lastPres);
-            resonance.Peak(fsOs, 95, 0.9, -2 + 10 * lastRes);
+            var q = p.Onyx;
+            bool lead = chNow == Channel.OnyxLead;
+            onyx.Set(new(q[OnyxKnob.Volume].Value, q[OnyxKnob.Treble].Value, q[OnyxKnob.Bass].Value, q[OnyxKnob.Middle].Value,
+                q[OnyxKnob.LeadDrive].Value, q[OnyxKnob.LeadMaster].Value,
+                q[OnyxKnob.Eq].Value, q[OnyxKnob.Eq + 1].Value, q[OnyxKnob.Eq + 2].Value, q[OnyxKnob.Eq + 3].Value, q[OnyxKnob.Eq + 4].Value,
+                lead, p.OnyxBright, p.OnyxTrebleShift, p.OnyxBassShift, p.OnyxDeep, p.OnyxLeadBright,
+                p.OnyxEq == OnyxKnob.EqIn || p.OnyxEq == OnyxKnob.EqAuto && lead), buf.Length, SampleRate);
+            int ca = p.OnyxClassA ? 1 : 0;
+            if (ca != xClassA) { xClassA = ca; xPa[ca].Reset(); }
+            xPa[ca].Set(q[OnyxKnob.Presence].Value, OnyxDepth);
+            double vol = q[OnyxKnob.Master].Value;
+            tVol = Db(-16 + 26 * vol) * Math.Min(vol * 8, 1);
+            tRev = OnyxReverb * Math.Pow(q[OnyxKnob.Reverb].Value, 1.6);
         }
         foreach (var e in osPedals) e.Update();
 
-        double g = p.Gain.Value;
-        double gainDb = lastCh switch { Channel.Clean => -10 + 30 * g, Channel.Crunch => -6 + 34 * g, _ => 34 * g };
-        // DI level (~0.1-0.3 peak) -> grid volts scale; LEAD II takes real volts at its input jack
-        double tGain = isK || isO || isM || isN || isS ? HiGain.InputVolts : Db(gainDb) * 4.0;
+        // DI level (~0.1-0.3 peak) -> real volts at the heads' input jacks
+        const double tGain = HiGain.InputVolts;
         // power amp drive; the MYNA's is its channel VOLUME times its MASTER, ramped as one (as LEAD II's MASTER was)
-        double tMaster = isM ? tVol * tAtt : isN || isS ? tVol : Db(-16 + 26 * p.Master.Value);
-        double chMakeup = lastCh == Channel.Clean ? 1.6 : 1.0;
-        const double toneMakeup = 3.2;
+        double tMaster = isM ? tVol * tAtt : isN || isS || isX ? tVol : Db(-16 + 26 * p.Master.Value);
 
         Span<double> ob = osBuf;
         for (int n = 0; n < buf.Length; n++)
@@ -498,14 +496,20 @@ public sealed class AmpEngine
             {
                 sVol += smooth * (tVol - sVol);
                 sAtt += smooth * (tAtt - sAtt);
-                sRev += smooth * (tRev - sRev);
             }
+            sRev += smooth * (tRev - sRev);
             os.Up(buf[n], ob);
             for (int k = 0; k < Oversampler.Factor; k++)
             {
                 double v = ob[k];
                 for (int e = 0; e < osPedals.Length; e++) v = osPedals[e].Run(v);
                 v *= sGain;
+                if (isX)
+                {
+                    var (a0, a1) = x2.Up(v);
+                    ob[k] = x2.Down(XSample(a0), XSample(a1)) * kOperate;
+                    continue;
+                }
                 if (isS)
                 {
                     var (s0, s1) = x2.Up(v);
@@ -530,33 +534,11 @@ public sealed class AmpEngine
                     ob[k] = x2.Down(OSample(o0, oDirty), OSample(o1, oDirty)) * kOperate;
                     continue;
                 }
-                if (isK)
-                {
-                    var (k0, k1) = x2.Up(v);
-                    ob[k] = x2.Down(KSample(k0), KSample(k1)) * kOperate;
-                    continue;
-                }
-                double first = 0;
-                for (int s = 0; s < stageCount; s++)
-                {
-                    v = stages[s].Process(v);
-                    if (s == 0) { v = brightCap.Process(v); first = v; }
-                }
-                v -= first * blend; // one stage is inverted against the four
-                if (lastCh == Channel.Lead) v = lows.Process(v);
-                v = tone.Process(v * chMakeup) * toneMakeup;
-
-                // power amp: presence/depth, push-pull saturation with supply sag
-                v = resonance.Process(presence.Process(v));
-                v = powerHp.Process(v) * sMaster;
-                double ceiling = 1.0 / (1 + 0.6 * sagEnv);
-                double y = ceiling * Math.Tanh(v / ceiling);
-                double ay = Math.Abs(y);
-                sagEnv += (ay > sagEnv ? sagAtk : sagRel) * (ay - sagEnv);
-                ob[k] = y;
+                var (k0, k1) = x2.Up(v);
+                ob[k] = x2.Down(KSample(k0), KSample(k1)) * kOperate;
             }
             buf[n] = (float)os.Down(ob);
-            if (isO)
+            if (isO || isX)
             {
                 // one base-rate sample of the tank, fed the mean of the 8x samples just run
                 tankPrev = tankCur;
@@ -565,6 +547,19 @@ public sealed class AmpEngine
                 tankSub = 0;
             }
         }
+    }
+
+    void ResetTank() { tank.Reset(); tankAcc = tankPrev = tankCur = 0; tankSub = 0; }
+
+    /// <summary>One ONYX sample at its 8x rate: preamp, the spring return mixed in, DEEP, the MASTER, the EQ, power amp.</summary>
+    double XSample(double w)
+    {
+        var pa = xPa[xClassA];
+        double t = onyx.Process(w) * pa.Rail;
+        tankAcc += t;
+        double f = tankSub++ * (1.0 / (2 * Oversampler.Factor));
+        t += (tankPrev + f * (tankCur - tankPrev)) * sRev;
+        return pa.Process(xHp.Process(onyx.Equalise(onyx.Deepen(t) * sMaster)));
     }
 
     /// <summary>One ORIOLE sample at its 8x rate: preamp through its VOLUME, the spring return mixed in, the

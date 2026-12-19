@@ -7,12 +7,12 @@ use std::path::PathBuf;
 pub type State = HashMap<String, f32>;
 
 /// Factory presets: partial states; unspecified values use defaults, effects off.
-pub const FACTORY: [(&str, &str); 30] = [
-    ("Init", "amp.CHANNEL=0 amp.DEPTH=0.502 amp.GAIN=0.5 amp.MIDDLE=0.495 amp.TREBLE=0.5"),
-    ("Glass Clean", "amp.BASS=0.55 amp.BRIGHT=1 amp.CHANNEL=0 amp.GAIN=0.45 amp.MIDDLE=0.45 amp.TREBLE=0.65 cab.MODEL=1 chorus.MIX=0.35 chorus.ON=1 comp.ON=1 comp.SUSTAIN=0.45 delay.MIX=0.22 delay.ON=1 delay.TIME=0.62 reverb.ON=1 reverb.SHIMMER=0.595"),
-    ("Ambient Shimmer", "amp.BASS=0.762 amp.CHANNEL=0 amp.DEPTH=0.375 amp.GAIN=0.23 amp.MASTER=0.805 amp.MIDDLE=0.25 amp.PRESENCE=0.243 amp.TREBLE=0.713 cab.MIC POS=0.731 cab.MODEL=1 comp.ON=1 delay.FEEDBACK=0.55 delay.MIX=0.35 delay.MOD=0.45 delay.SPREAD=1 delay.TIME=0.754 reverb.DECAY=0.51 reverb.MIX=0.55 reverb.ON=1 reverb.PREDELAY=0.3 reverb.SHIMMER=0.563 reverb.SIZE=0.9"),
-    ("Classic Crunch", "amp.GAIN=0.55 amp.MIDDLE=0.7 amp.PRESENCE=0.55 doubler.AMOUNT=0.4 doubler.ON=1 reverb.DECAY=0.3 reverb.MIX=0.18 reverb.ON=1"),
-    ("Blues Lead", "amp.MIDDLE=0.7 cab.MODEL=2 delay.FEEDBACK=0.25 delay.MIX=0.18 delay.ON=1 delay.TIME=0.5 od.DRIVE=0.5 od.LEVEL=0.55 od.ON=1 reverb.MIX=0.22 reverb.ON=1"),
+pub const FACTORY: [(&str, &str); 33] = [
+    ("Init", "amp.CHANNEL=17 onyx.VOLUME 1=0.5 onyx.TREBLE=0.6 onyx.BASS=0.4 onyx.MIDDLE=0.5 onyx.MASTER=0.5"),
+    ("Glass Clean", "amp.CHANNEL=17 onyx.VOLUME 1=0.42 onyx.BRIGHT=1 onyx.TREBLE=0.6 onyx.BASS=0.5 onyx.MIDDLE=0.45 onyx.MASTER=0.55 onyx.PRESENCE=0.45 cab.MODEL=1 chorus.MIX=0.35 chorus.ON=1 comp.ON=1 comp.SUSTAIN=0.45 delay.MIX=0.22 delay.ON=1 delay.TIME=0.62 reverb.ON=1 reverb.SHIMMER=0.595"),
+    ("Ambient Shimmer", "amp.CHANNEL=17 onyx.VOLUME 1=0.4 onyx.TREBLE=0.6 onyx.BASS=0.6 onyx.MIDDLE=0.4 onyx.MASTER=0.65 onyx.PRESENCE=0.25 cab.MIC POS=0.731 cab.MODEL=1 comp.ON=1 delay.FEEDBACK=0.55 delay.MIX=0.35 delay.MOD=0.45 delay.SPREAD=1 delay.TIME=0.754 reverb.DECAY=0.51 reverb.MIX=0.55 reverb.ON=1 reverb.PREDELAY=0.3 reverb.SHIMMER=0.563 reverb.SIZE=0.9"),
+    ("Classic Crunch", "amp.CHANNEL=18 onyx.VOLUME 1=0.6 onyx.LEAD DRIVE=0.3 onyx.LEAD MASTER=0.5 onyx.TREBLE=0.6 onyx.BASS=0.35 onyx.MIDDLE=0.65 onyx.MASTER=0.5 onyx.PRESENCE=0.45 doubler.AMOUNT=0.4 doubler.ON=1 reverb.DECAY=0.3 reverb.MIX=0.18 reverb.ON=1"),
+    ("Blues Lead", "amp.CHANNEL=18 onyx.VOLUME 1=0.65 onyx.LEAD DRIVE=0.35 onyx.LEAD MASTER=0.5 onyx.TREBLE=0.5 onyx.BASS=0.4 onyx.MIDDLE=0.7 onyx.MASTER=0.5 onyx.CLASS A=1 cab.MODEL=2 delay.FEEDBACK=0.25 delay.MIX=0.18 delay.ON=1 delay.TIME=0.5 od.DRIVE=0.5 od.LEVEL=0.55 od.ON=1 reverb.MIX=0.22 reverb.ON=1"),
     ("K-800 Crunch", "amp.BASS=0.5 amp.CHANNEL=5 amp.GAIN=0.55 amp.MASTER=0.55 amp.MIDDLE=0.65 amp.PRESENCE=0.45 amp.TREBLE=0.55 reverb.DECAY=0.3 reverb.MIX=0.15 reverb.ON=1"),
     ("K-800 Boosted Lead", "amp.BASS=0.45 amp.CHANNEL=5 amp.GAIN=0.85 amp.MASTER=0.55 amp.MIDDLE=0.7 amp.PRESENCE=0.4 amp.TREBLE=0.5 delay.FEEDBACK=0.35 delay.MIX=0.2 delay.ON=1 od.DRIVE=0 od.LEVEL=0.85 od.ON=1 od.TONE=0.55 reverb.MIX=0.2 reverb.ON=1"),
     ("Oriole-100 Clean", "amp.CHANNEL=7 oriole.CLEAN VOLUME=0.55 oriole.CLEAN TREBLE=0.6 oriole.CLEAN BASS=0.55 oriole.ATTENUATOR=0.8 oriole.REVERB=0.35"),
@@ -31,9 +31,12 @@ pub const FACTORY: [(&str, &str); 30] = [
     ("Silverbird Pushed", "amp.CHANNEL=14 silverbird.CH1 GAIN=0.55 silverbird.CH1 TREBLE=0.5 silverbird.CH1 MID=0.55 silverbird.CH1 BASS=0.35 silverbird.CH1 PRESENCE=0.45 silverbird.CH1 MASTER=0.5 silverbird.CH1 MODE=1 silverbird.CH1 50W=1 silverbird.CH1 TUBE=1 reverb.DECAY=0.3 reverb.MIX=0.15 reverb.ON=1"),
     ("Silverbird Liquid Lead", "amp.CHANNEL=15 silverbird.CH2 GAIN=0.6 silverbird.CH2 TREBLE=0.5 silverbird.CH2 MID=0.55 silverbird.CH2 BASS=0.45 silverbird.CH2 PRESENCE=0.35 silverbird.CH2 MASTER=0.5 silverbird.CH2 MODE=1 silverbird.CH2 TUBE=1 delay.FEEDBACK=0.35 delay.MIX=0.2 delay.ON=1 reverb.MIX=0.2 reverb.ON=1"),
     ("Silverbird Modern Rhythm", "amp.CHANNEL=16 silverbird.CH3 GAIN=0.48 silverbird.CH3 TREBLE=0.55 silverbird.CH3 MID=0.35 silverbird.CH3 BASS=0.45 silverbird.CH3 PRESENCE=0.45 silverbird.CH3 MASTER=0.45 silverbird.CH3 MODE=2 doubler.ON=1 od.DRIVE=0 od.LEVEL=0.85 od.ON=1 od.TONE=0.6"),
+    ("Onyx Clean", "amp.CHANNEL=17 onyx.VOLUME 1=0.45 onyx.BRIGHT=1 onyx.TREBLE=0.55 onyx.BASS=0.45 onyx.MIDDLE=0.45 onyx.MASTER=0.6 onyx.PRESENCE=0.4 onyx.REVERB=0.35 chorus.MIX=0.25 chorus.ON=1"),
+    ("Onyx Crunch Rhythm", "amp.CHANNEL=18 onyx.VOLUME 1=0.75 onyx.TREBLE=0.7 onyx.BASS=0.2 onyx.MIDDLE=0.25 onyx.MASTER=0.45 onyx.LEAD DRIVE=0.6 onyx.LEAD MASTER=0.5 onyx.PRESENCE=0.4 onyx.TREBLE SHIFT=1 onyx.DEEP=1 onyx.EQ=0 onyx.EQ 80=0.72 onyx.EQ 240=0.55 onyx.EQ 750=0.25 onyx.EQ 2200=0.62 onyx.EQ 6600=0.66 doubler.ON=1"),
+    ("Onyx Liquid Lead", "amp.CHANNEL=18 onyx.VOLUME 1=0.75 onyx.TREBLE=0.6 onyx.BASS=0.3 onyx.MIDDLE=0.6 onyx.MASTER=0.5 onyx.LEAD DRIVE=0.75 onyx.LEAD MASTER=0.5 onyx.PRESENCE=0.35 onyx.REVERB=0.2 onyx.EQ=0 onyx.EQ 80=0.55 onyx.EQ 240=0.55 onyx.EQ 750=0.5 onyx.EQ 2200=0.58 onyx.EQ 6600=0.5 delay.FEEDBACK=0.35 delay.MIX=0.2 delay.ON=1"),
     ("Aggro Lush", "amp.CHANNEL=10 cab.DISTANCE=0.12 cab.HIGH CUT=1 cab.LOW CUT=0 cab.MIC POS=0.24 delay.ON=1 eq.125=0.433 eq.16K=0.512 eq.1K=0.568 eq.250=0.458 eq.2K=0.596 eq.4K=0.604 eq.500=0.489 eq.63=0.447 eq.8K=0.578 eq.ON=1 myna.BASS=0.432 myna.DEPTH=0.853 myna.MASTER=0.75 myna.MIDDLE=0.532 myna.OD BRIGHT=1 myna.OVERDRIVE GAIN=0.275 myna.OVERDRIVE VOLUME=0.873 myna.PRESENCE=1 myna.TREBLE=1 reverb.DECAY=0.62 reverb.MIX=0.663 reverb.ON=1 reverb.PREDELAY=0.34 reverb.SHIMMER=1 reverb.TONE=0.7"),
-    ("Fuzz Wall", "amp.GAIN=0.4 fuzz.ON=1 fuzz.SUSTAIN=0.75 fuzz.TONE=0.45 phaser.MIX=0.4 phaser.ON=1 reverb.MIX=0.25 reverb.ON=1"),
-    ("Rodent Grunge", "amp.GAIN=0.45 chorus.MIX=0.4 chorus.ON=1 chorus.RATE=0.25 dist.DIST=0.65 dist.FILTER=0.4 dist.ON=1 doubler.ON=1"),
+    ("Fuzz Wall", "amp.CHANNEL=17 onyx.VOLUME 1=0.6 onyx.TREBLE=0.55 onyx.BASS=0.45 onyx.MIDDLE=0.6 onyx.MASTER=0.5 fuzz.ON=1 fuzz.SUSTAIN=0.75 fuzz.TONE=0.45 phaser.MIX=0.4 phaser.ON=1 reverb.MIX=0.25 reverb.ON=1"),
+    ("Rodent Grunge", "amp.CHANNEL=17 onyx.VOLUME 1=0.65 onyx.TREBLE=0.55 onyx.BASS=0.45 onyx.MIDDLE=0.6 onyx.MASTER=0.5 onyx.DEEP=1 chorus.MIX=0.4 chorus.ON=1 chorus.RATE=0.25 dist.DIST=0.65 dist.FILTER=0.4 dist.ON=1 doubler.ON=1"),
     ("Acoustic 1", "amp.BASS=0 amp.CHANNEL=3 amp.DEPTH=0 amp.GAIN=0.56 amp.MIDDLE=0 amp.PRESENCE=0.45 amp.TREBLE=0.73 cab.ON=0 comp.ATTACK=0.6 comp.LEVEL=0.35 comp.ON=1 comp.SUSTAIN=0.25 reverb.DECAY=0.2 reverb.MIX=0.32 reverb.MOD=0.2 reverb.ON=1 reverb.PREDELAY=0.05 reverb.SIZE=0.5"),
     ("Acoustic 2", "amp.BASS=0.2 amp.CHANNEL=3 amp.DEPTH=0 amp.GAIN=0.85 amp.MIDDLE=0.87 amp.PRESENCE=0.36 amp.TREBLE=1 cab.ON=0 comp.ATTACK=0.6 comp.LEVEL=0.35 comp.ON=1 comp.SUSTAIN=0.25 reverb.DECAY=0.35 reverb.MIX=0.35 reverb.MOD=0.2 reverb.ON=1 reverb.PREDELAY=0.05 reverb.SIZE=0.5"),
     ("Acoustic 3", "amp.ATTACK=1 amp.CHANNEL=3 amp.DECAY=1 amp.DEPTH=0.5 amp.DYNAMIC=1 amp.GAIN=0.5 amp.MIDDLE=0.5 amp.PRESENCE=0.4 amp.TREBLE=0.5 cab.ON=0 comp.ATTACK=0.6 comp.LEVEL=0.35 comp.ON=1 comp.SUSTAIN=0.25 reverb.DECAY=0.35 reverb.MIX=0.15 reverb.MOD=0.2 reverb.ON=1 reverb.PREDELAY=0.05 reverb.SIZE=0.5"),
@@ -118,6 +121,8 @@ pub fn load_user(name: &str) -> Option<State> {
     let mut st: State = serde_json::from_str(&text).ok()?;
     // presets saved on LEAD II open on the MYNA's OVERDRIVE channel, sounding the same
     crate::spec::retire_lead_ii(&mut st);
+    // and those saved on the first ONYX on the new one
+    crate::spec::retire_onyx(&mut st);
     Some(st)
 }
 
@@ -138,9 +143,50 @@ pub fn delete_user(name: &str) {
     let _ = std::fs::remove_file(user_dir().join(format!("{name}.json")));
 }
 
-/// All preset names in browse order: factory first, then user.
+/// The preset list's amp folders, in the HEAD dropdown's order, with what a preset's name starts with to go in each.
+const FOLDERS: [(&str, &[&str]); 7] =
+    [("Myna", &["Myna"]), ("Nightjar", &["Nightjar"]), ("Silverbird", &["Silverbird"]), ("Onyx", &["Onyx"]), ("K-800", &["K-800", "Kestrel"]), ("Wren", &["Wren"]), ("Oriole-100", &["Oriole"])];
+
+/// The `FOLDERS` index of the amp `name` starts with, if it starts with one (as a whole word).
+fn folder_of(name: &str) -> Option<usize> {
+    FOLDERS.iter().position(|(_, starts)| {
+        starts.iter().any(|s| name.get(..s.len()).is_some_and(|n| n.eq_ignore_ascii_case(s)) && !name[s.len()..].starts_with(|c: char| c.is_alphanumeric()))
+    })
+}
+
+/// The preset list: presets named after an amp are in that amp's folder, the user's after the factory ones.
+pub struct Listing {
+    pub factory: Vec<String>,
+    /// Folder name and its presets; only folders that hold any.
+    pub folders: Vec<(&'static str, Vec<String>)>,
+    pub user: Vec<String>,
+}
+
+pub fn listing() -> Listing {
+    list(user_names())
+}
+
+fn list(user: Vec<String>) -> Listing {
+    let mut folders: Vec<_> = FOLDERS.iter().map(|(n, _)| (*n, vec![])).collect();
+    let mut rest = |names: Vec<String>| -> Vec<String> {
+        names.into_iter().filter_map(|n| match folder_of(&n) {
+            Some(f) => {
+                folders[f].1.push(n);
+                None
+            }
+            None => Some(n),
+        }).collect()
+    };
+    let factory = rest(FACTORY.iter().map(|(n, _)| n.to_string()).collect());
+    let user = rest(user);
+    folders.retain(|f| !f.1.is_empty());
+    Listing { factory, folders, user }
+}
+
+/// All preset names in browse order, as listed: factory, the amps' folders, user.
 pub fn all_names() -> Vec<String> {
-    FACTORY.iter().map(|(n, _)| n.to_string()).chain(user_names()).collect()
+    let l = listing();
+    l.factory.into_iter().chain(l.folders.into_iter().flat_map(|f| f.1)).chain(l.user).collect()
 }
 
 /// Factory or user preset by name.
@@ -148,3 +194,18 @@ pub fn get(name: &str) -> Option<State> {
     if is_factory(current_name(name)) { factory(name) } else { load_user(name) }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn amp_named_presets_are_in_folders() {
+        let l = list(["Myna Solo (mine)", "onyx", "Mynah Bird", "Kestrel Bite", "Gazebo Acoustic"].map(String::from).to_vec());
+        assert_eq!(l.user, ["Mynah Bird", "Gazebo Acoustic"]);
+        assert!(l.factory.iter().all(|n| folder_of(n).is_none()) && l.factory[0] == "Init");
+        let names: Vec<_> = l.folders.iter().map(|f| f.0).collect();
+        assert_eq!(names, ["Myna", "Nightjar", "Silverbird", "Onyx", "K-800", "Oriole-100"], "no empty WREN folder");
+        assert_eq!(l.folders[0].1.last().unwrap(), "Myna Solo (mine)");
+        assert_eq!(l.factory.len() + l.user.len() + l.folders.iter().map(|f| f.1.len()).sum::<usize>(), FACTORY.len() + 5);
+    }
+}

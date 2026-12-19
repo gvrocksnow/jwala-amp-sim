@@ -208,6 +208,8 @@ sealed class KnobWidget : Widget
     public float ImgScale = 1;
     /// <summary>A cap face turned with the value in place of the drawn pointer, FaceScale knob widths across.</summary>
     public Image Face; public float FaceScale = 1;
+    /// <summary>A pull knob: drawn a little nearer (larger) while this is true.</summary>
+    public Func<bool> Pulled;
     /// <summary>Where the pointer starts and ends along the radius, and its width, as fractions of the knob's
     /// diameter. With no Img the knob is part of the page's background and only the pointer is drawn.</summary>
     public float PointerFrom = 0.1f, PointerTo = 0.44f, PointerWidth = 0.035f;
@@ -235,6 +237,8 @@ sealed class KnobWidget : Widget
         if (!ShadowBaked)
             using (var sh = new SolidBrush(Color.FromArgb(110, 0, 0, 0)))
                 g.FillEllipse(sh, b.X + b.Width * 0.04f, b.Y + b.Height * 0.09f, b.Width, b.Height);
+        float near = Pulled?.Invoke() == true ? 1.07f : 1;
+        if (near > 1) b = RectangleF.Inflate(b, b.Width * (near - 1) / 2, b.Height * (near - 1) / 2);
         if (Img != null) g.DrawImage(Img, RectangleF.Inflate(b, b.Width * (ImgScale - 1) / 2, b.Height * (ImgScale - 1) / 2));
         if (Face != null)
         {

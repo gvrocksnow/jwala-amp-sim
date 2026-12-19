@@ -18,22 +18,22 @@ sealed class AmpPanel : WidgetSurface
     static readonly Color Slate = Color.FromArgb(42, 45, 50);
     static readonly Color Print = Color.FromArgb(235, 232, 230, 222);
 
-    // Control positions on the amp head as fractions of amp_head.png (the faceplate render from concepts/rect_C_2.png,
-    // cut by tools/cut_amp.py, is plain: every control is drawn live, so they can sit anywhere along the row).
-    static readonly float[] KnobX = { 0.2850f, 0.3650f, 0.4450f, 0.5250f, 0.6050f, 0.6850f, 0.7650f };
-    const float RowY = 0.4131f, KnobD = 0.056f, LedD = 0.019f;
-    /// <summary>CLEAN, CRUNCH, LEAD on the left; BRIGHT and POWER on the right. (The ACOUSTIC channel has its own head,
-    /// the WREN; LEAD II is retired into the MYNA, whose OVERDRIVE channel is the same circuit.)</summary>
-    static readonly float[] ChX = { 0.070f, 0.1475f, 0.2250f };
-    /// <summary>The channel behind each of those LEDs.</summary>
-    static readonly int[] ChOrder = { 0, 1, 2 };
-    const float BrightX = 0.855f, PowerX = 0.920f;
+    // ---- ONYX (a port of the Rust amp page's onyx_page): a two-channel head in the Mark IIC+ style. tools/cut_onyx.py builds
+    // its faceplate and sprites from concepts/onyx_H2_2.png and prints these positions as fractions of onyx_head.png.
+    /// <summary>VOLUME 1, TREBLE, BASS, MIDDLE, MASTER, LEAD DRIVE, LEAD MASTER.</summary>
+    static readonly float[] XKnobX = { 0.1685f, 0.2266f, 0.2848f, 0.3430f, 0.4011f, 0.4593f, 0.5175f };
+    const float XRowY = 0.2495f, XKnobTexD = 0.0537f, XKnobD = 0.0414f;
+    /// <summary>The knobs' PULL names: their row, their lamps left of the knobs' centres (0: a knob that doesn't pull), their size.</summary>
+    static readonly float[] XPullLedDx = { 0.0223f, 0.0195f, 0.0195f, 0, 0.0189f, 0.0189f, 0.0223f };
+    const float XPullY = 0.3082f, XPullW = 0.0514f, XPullH = 0.0187f, XLedD = 0.0066f, XLampD = 0.0289f;
+    static readonly PointF XLamp = new(0.5839f, 0.1841f), XEq = new(0.5703f, 0.2775f), XStandby = new(0.8494f, 0.2508f), XPower = new(0.8965f, 0.2508f);
+    const float XEqThrow = 0.0200f, XEqW = 0.0328f, XToggleD = 0.0622f;
+    static readonly float[] XFaderX = { 0.6453f, 0.6827f, 0.7202f, 0.7577f, 0.7951f };
+    const float XFaderY0 = 0.2115f, XFaderY1 = 0.2929f, XThumbW = 0.0212f, XThumbH = 0.0319f;
     /// <summary>Cabinet width relative to the head in the stack render.</summary>
     const float CabW = 1.15f;
 
-    /// <summary>Faceplate labels for the amp knobs (the head is narrow at small window sizes).</summary>
-    static readonly string[] KnobNames = { "GAIN", "BASS", "MID", "TREBLE", "PRESENCE", "DEPTH", "MASTER" };
-    /// <summary>The same knobs on the ACOUSTIC channel (see Dsp/Acoustic.cs).</summary>
+    /// <summary>The amp knobs on the ACOUSTIC channel (see Dsp/Acoustic.cs).</summary>
     static readonly string[] AcousticKnobNames = { "BODY", "BASS", "MID", "TREBLE", "AIR", "RESO", "LEVEL" };
     /// <summary>The acoustic channel's switches (see Dsp/Acoustic.cs), as printed over the WREN's toggles.</summary>
     static readonly string[] AcousticSwitches = { "DECAY", "ATTACK", "DYNAMIC" };
@@ -53,7 +53,7 @@ sealed class AmpPanel : WidgetSurface
     /// <summary>Jack bore diameter, and the head's width relative to the Onyx head's (it is a taller box).</summary>
     const float KJackD = 0.0135f, KWidth = 0.9f;
     /// <summary>The last channel used on each head, restored when the head switch goes back to it.</summary>
-    Channel onyxChannel = Channel.Crunch, k800Channel = Channel.K800High;
+    Channel onyxChannel = Channel.OnyxLead, k800Channel = Channel.K800High;
 
     // ---- WREN (a port of the Rust amp page's wren_page): the acoustic channel's head. The faceplate is the concept
     // render (concepts/acoustic_W3wren_3mesh_802.png) with its control panel cleared and the lit power lamp kept;
@@ -194,7 +194,7 @@ sealed class AmpPanel : WidgetSurface
     /// <summary>The heads offered by the HEAD dropdown: (name, blurb, faceplate image).</summary>
     static readonly (string Name, string Blurb, string Img)[] Heads =
     {
-        ("ONYX", "Three tube channels (original design)", "amp_head.png"),
+        ("ONYX", "2-channel lead, Mesa/Boogie Mark IIC+", "onyx_head.png"),
         ("KESTREL K-800", "Lead head, Marshall JCM800 2203", "kestrel_head.png"),
         ("WREN", "Acoustic guitar simulator (original design)", "wren_head.png"),
         ("ORIOLE-100", "2-channel, Orange Rockerverb 100", "oriole_head.png"),
@@ -284,15 +284,14 @@ sealed class AmpPanel : WidgetSurface
             }
             return;
         }
-        if (img != "amp_head.png") return;
-        // the Onyx faceplate's knobs and lamps are drawn live on the page, not baked into the render
-        PointF at(float fx) => new(h.X + h.Width * fx, h.Y + h.Height * RowY);
-        float kd = h.Width * KnobD, ld = h.Width * LedD;
-        var knob = Assets.Image("amp_knob.png");
-        foreach (var fx in KnobX) g.DrawImage(knob, Centered(at(fx), kd, kd));
-        foreach (var fx in ChX.Append(BrightX)) Led(g, Centered(at(fx), ld, ld), null, false);
-        Led(g, Centered(at(ChX[1]), ld, ld), ("amp_led_red.png", Color.FromArgb(255, 50, 40)), false);
-        Led(g, Centered(at(PowerX), ld, ld), ("amp_led_green.png", Color.FromArgb(60, 255, 90)), false);
+        if (img != "onyx_head.png") return;
+        // the ONYX's panel is bare: its knobs, faders, toggles and lamp
+        void X(string n, float fx, float fy, float w, float h2 = 0) => g.DrawImage(Assets.Image(n), Centered(new PointF(h.X + h.Width * fx, h.Y + h.Height * fy), h.Width * w, h.Width * (h2 > 0 ? h2 : w)));
+        foreach (var fx in XKnobX) { X("onyx_knob.png", fx, XRowY, XKnobTexD); X("onyx_pointer.png", fx, XRowY, XKnobTexD); }
+        foreach (var fx in XFaderX) X("onyx_thumb.png", fx, (XFaderY0 + XFaderY1) / 2, XThumbW, XThumbH);
+        X("onyx_lamp_on.png", XLamp.X, XLamp.Y, XLampD);
+        X("onyx_toggle_mid.png", XEq.X, XEq.Y, XToggleD);
+        foreach (var f in new[] { XStandby, XPower }) X("onyx_toggle_up.png", f.X, f.Y, XToggleD);
     }
 
     /// <summary>The HEAD dropdown: the current head's thumbnail and name, opening into a list of every head with a
@@ -1163,41 +1162,43 @@ sealed class AmpPanel : WidgetSurface
 
         // the rear panel's switches, on a strip above the head
         float x = r.X + 33 + 84, y = r.Y + 78;
-        void Rear(string label, string o0, string o1, Func<bool> get, Action flip)
-        {
-            float lw;
-            using (var f = Fonts.Get("Segoe UI", 7.5f, FontStyle.Bold)) lw = TextRenderer.MeasureText(label, f, Size.Empty, TextFormatFlags.NoPadding).Width + 8;
-            var all = new RectangleF(x, y, lw + 104, 20);
-            var b0 = new RectangleF(x + lw, y, 104, 20);
-            W.Add(new CustomWidget
-            {
-                Bounds = all, Hit = b0,
-                OnPaint = (g, b, hot, _) =>
-                {
-                    bool on = get();
-                    using var f = Fonts.Get("Segoe UI", 7.5f, FontStyle.Bold);
-                    using (var lb = new SolidBrush(Color.FromArgb(196, 200, 208)))
-                        g.DrawString(label, f, lb, new RectangleF(all.X, y, lw + 4, 20), Gfx.Format(StringAlignment.Near, StringAlignment.Center, true, StringTrimming.None));
-                    using (var path = Gfx.Round(b0, 4))
-                    using (var bg = new SolidBrush(Color.FromArgb(17, 17, 19)))
-                    using (var pen = new Pen(hot ? Color.FromArgb(190, 236, 238, 244) : Color.FromArgb(50, 255, 255, 255), 1)) { g.FillPath(bg, path); g.DrawPath(pen, path); }
-                    using (var path = Gfx.Round(new RectangleF(b0.X + (on ? 52 : 0) + 2, y + 2, 48, 16), 3))
-                    using (var sel = new SolidBrush(Color.FromArgb(196, 200, 208))) g.FillPath(sel, path);
-                    for (int i = 0; i < 2; i++)
-                        using (var tb = new SolidBrush(on == (i == 1) ? Color.FromArgb(16, 16, 18) : Color.FromArgb(150, 154, 162)))
-                            Gfx.DrawText(g, i == 0 ? o0 : o1, f, tb, new RectangleF(b0.X + i * 52, y, 52, 20));
-                },
-                OnDown = (_, s) => { flip(); s.Invalidate(); },
-            });
-            x += lw + 104 + 16;
-        }
         for (int i = 0; i < 3; i++)
         {
             int c = i;
-            Rear($"CH{c + 1} RECTIFIER", "DIODE", "TUBE", () => a.SbTube[c], () => a.SbTube[c] = !a.SbTube[c]);
+            x = Rear(x, y, $"CH{c + 1} RECTIFIER", "DIODE", "TUBE", () => a.SbTube[c], () => a.SbTube[c] = !a.SbTube[c]);
         }
-        Rear("BIAS", "6L6", "EL34", () => a.SbEL34, () => a.SbEL34 = !a.SbEL34);
-        Rear("MAINS", "BOLD", "SPONGY", () => a.SbSpongy, () => a.SbSpongy = !a.SbSpongy);
+        x = Rear(x, y, "BIAS", "6L6", "EL34", () => a.SbEL34, () => a.SbEL34 = !a.SbEL34);
+        Rear(x, y, "MAINS", "BOLD", "SPONGY", () => a.SbSpongy, () => a.SbSpongy = !a.SbSpongy);
+    }
+
+    /// <summary>A two-way switch on the strip for a head's rear panel, its label before it; returns where the next one goes.</summary>
+    float Rear(float x, float y, string label, string o0, string o1, Func<bool> get, Action flip)
+    {
+        float lw;
+        using (var f = Fonts.Get("Segoe UI", 7.5f, FontStyle.Bold)) lw = TextRenderer.MeasureText(label, f, Size.Empty, TextFormatFlags.NoPadding).Width + 8;
+        var all = new RectangleF(x, y, lw + 104, 20);
+        var b0 = new RectangleF(x + lw, y, 104, 20);
+        W.Add(new CustomWidget
+        {
+            Bounds = all, Hit = b0,
+            OnPaint = (g, b, hot, _) =>
+            {
+                bool on = get();
+                using var f = Fonts.Get("Segoe UI", 7.5f, FontStyle.Bold);
+                using (var lb = new SolidBrush(Color.FromArgb(196, 200, 208)))
+                    g.DrawString(label, f, lb, new RectangleF(all.X, y, lw + 4, 20), Gfx.Format(StringAlignment.Near, StringAlignment.Center, true, StringTrimming.None));
+                using (var path = Gfx.Round(b0, 4))
+                using (var bg = new SolidBrush(Color.FromArgb(17, 17, 19)))
+                using (var pen = new Pen(hot ? Color.FromArgb(190, 236, 238, 244) : Color.FromArgb(50, 255, 255, 255), 1)) { g.FillPath(bg, path); g.DrawPath(pen, path); }
+                using (var path = Gfx.Round(new RectangleF(b0.X + (on ? 52 : 0) + 2, y + 2, 48, 16), 3))
+                using (var sel = new SolidBrush(Color.FromArgb(196, 200, 208))) g.FillPath(sel, path);
+                for (int i = 0; i < 2; i++)
+                    using (var tb = new SolidBrush(on == (i == 1) ? Color.FromArgb(16, 16, 18) : Color.FromArgb(150, 154, 162)))
+                        Gfx.DrawText(g, i == 0 ? o0 : o1, f, tb, new RectangleF(b0.X + i * 52, y, 52, 20));
+            },
+            OnDown = (_, s) => { flip(); s.Invalidate(); },
+        });
+        return x + lw + 104 + 16;
     }
 
     void PaintSilverbirdStatic(Graphics g)
@@ -1307,7 +1308,7 @@ sealed class AmpPanel : WidgetSurface
 
     /// <summary>"HEAD" beside the head dropdown.</summary>
     // The legal notice at the foot of the HEAD dropdown: the real amps the heads are based on are named only to describe them.
-    internal const string TrademarkNotice = "Marshall, JCM800, Orange, Rockerverb, Soldano, SLO-100, EVH, 5150III, Mesa/Boogie and Dual Rectifier are trademarks or registered trademarks of their respective owners (e.g. Boutique Amps Distribution for Soldano and SLO-100). They are named only to identify the amps whose sound was studied. Jwala is not affiliated with or endorsed by them.";
+    internal const string TrademarkNotice = "Marshall, JCM800, Orange, Rockerverb, Soldano, SLO-100, EVH, 5150III, Mesa/Boogie, Mark IIC+ and Dual Rectifier are trademarks or registered trademarks of their respective owners (e.g. Boutique Amps Distribution for Soldano and SLO-100). They are named only to identify the amps whose sound was studied. Jwala is not affiliated with or endorsed by them.";
 
     // the notice's height wrapped to `width` at 7 pt
     static float NoticeHeight(float width)
@@ -1352,8 +1353,6 @@ sealed class AmpPanel : WidgetSurface
 
     PointF At(float fx, float fy) => new(head.X + head.Width * fx, head.Y + head.Height * fy);
     static RectangleF Centered(PointF c, float w, float h) => new(c.X - w / 2, c.Y - h / 2, w, h);
-    float Kd => head.Width * KnobD;
-    float Ld => head.Width * LedD;
 
     protected override void Arrange(Rectangle r)
     {
@@ -1372,86 +1371,123 @@ sealed class AmpPanel : WidgetSurface
 
     void ArrangeOnyx(Rectangle r)
     {
-        var headImg = Assets.Image("amp_head.png");
+        var headImg = Assets.Image("onyx_head.png");
         var cabImg = Assets.Image("amp_cab.png");
-        // the head as wide as fits (the cab is 15% wider), leaving room for the title above
+        var a = m.Amp;
         float hw = Math.Max(600, Math.Min(1400, (r.Width - 100) / CabW));
-        float hh = hw * headImg.Height / headImg.Width;
-        head = new RectangleF(r.X + (r.Width - hw) / 2, r.Y + 96, hw, hh);
+        // a tall box: as wide as leaves the top of its cab in sight
+        float sw = Math.Min(hw * 1.04f, Math.Max(600, (r.Height - 118 - 40) * headImg.Width / headImg.Height));
+        head = new RectangleF(r.X + (r.Width - sw) / 2, r.Y + 118, sw, sw * headImg.Height / headImg.Width);
         float cw = hw * CabW;
-        cab = new RectangleF(r.X + (r.Width - cw) / 2, head.Bottom - hh * 0.005f, cw, cw * cabImg.Height / cabImg.Width);
-
-        float kd = Kd, ld = Ld;
-        var knobImg = Assets.Image("amp_knob.png");
-        var knobs = m.Amp.HeadKnobs;
-        for (int i = 0; i < knobs.Length; i++)
-            W.Add(new KnobWidget(knobs[i], knobImg) { Bounds = Centered(At(KnobX[i], RowY), kd, kd), Ticks = true, TickColor = Color.FromArgb(150, Print), ShadowBaked = true });
-
-        // channel LEDs: lit = the active channel
-        var lit = new[]
+        cab = new RectangleF(r.X + (r.Width - cw) / 2, head.Bottom - head.Height * 0.004f, cw, cw * cabImg.Height / cabImg.Width);
+        void Ring(Graphics g, PointF c, float d)
         {
-            ("amp_led_green.png", Color.FromArgb(60, 230, 110)), ("amp_led_red.png", Color.FromArgb(255, 170, 40)),
-            ("amp_led_red.png", Color.FromArgb(255, 50, 40)), ("amp_led_green.png", Color.FromArgb(90, 180, 255)),
-            ("amp_led_red.png", Color.FromArgb(255, 60, 150)),
+            using var pen = new Pen(Color.FromArgb(150, 235, 238, 245), 1.4f);
+            g.DrawEllipse(pen, Centered(c, d, d));
+        }
+
+        // each knob's pull: BRIGHT, SHIFT, SHIFT, none, DEEP, LEAD (the channel), BRIGHT
+        var pulls = new (Func<bool> Get, Action Flip)[]
+        {
+            (() => a.OnyxBright, () => a.OnyxBright = !a.OnyxBright), (() => a.OnyxTrebleShift, () => a.OnyxTrebleShift = !a.OnyxTrebleShift),
+            (() => a.OnyxBassShift, () => a.OnyxBassShift = !a.OnyxBassShift), (null, null), (() => a.OnyxDeep, () => a.OnyxDeep = !a.OnyxDeep),
+            (() => a.Channel == Channel.OnyxLead, () => a.Channel = a.Channel == Channel.OnyxLead ? Channel.OnyxRhythm : Channel.OnyxLead),
+            (() => a.OnyxLeadBright, () => a.OnyxLeadBright = !a.OnyxLeadBright),
         };
-        for (int i = 0; i < ChX.Length; i++)
+        var face = Assets.Image("onyx_pointer.png");
+        var knobImg = Assets.Image("onyx_knob.png");
+        float kd = sw * XKnobD, tex = XKnobTexD / XKnobD, ledD = sw * XLedD;
+        for (int i = 0; i < XKnobX.Length; i++)
         {
-            int ch = ChOrder[i];
-            var c = At(ChX[i], RowY);
+            var (get, flip) = pulls[i];
+            W.Add(new KnobWidget(a.Onyx[i], knobImg) { Bounds = Centered(At(XKnobX[i], XRowY), kd, kd), ImgScale = tex, Face = face, FaceScale = tex, ShadowBaked = true, Pulled = get });
+            if (get == null) continue;
+            // the pull: its printed name and the lamp beside it
+            var c = At(XKnobX[i], XPullY);
+            var led = new PointF(c.X - sw * XPullLedDx[i], c.Y);
+            var b0 = new RectangleF(led.X - ledD, c.Y - head.Height * XPullH / 2, c.X + sw * (XPullLedDx[i] + 0.004f) - led.X + ledD, head.Height * XPullH);
             W.Add(new CustomWidget
             {
-                Bounds = Centered(c, ld, ld), Reach = ld * 2.5f,
-                Hit = Centered(new PointF(c.X, c.Y + ld * 0.6f), Math.Max(hw * 0.04f, ld * 2.2f), ld * 3.2f),
+                Bounds = b0, Reach = kd * 1.3f,
                 OnPaint = (g, b, hot, _) =>
                 {
-                    bool on = (int)m.Amp.Channel == ch;
-                    Led(g, b, on ? lit[ch] : null, hot);
-                    // crunch is amber: warm the red lamp's core
-                    if (on && ch == 1)
-                        using (var core = new SolidBrush(Color.FromArgb(210, 255, 190, 70)))
-                            g.FillEllipse(core, Centered(c, ld * 0.55f, ld * 0.55f));
+                    bool on = get();
+                    if (hot) using (var br = new SolidBrush(Color.FromArgb(34, 255, 255, 255))) using (var path = Gfx.Round(b0, 3)) g.FillPath(br, path);
+                    if (on) LampGlow(g, led, ledD * 2.2f, Color.FromArgb(130, 255, 45, 30));
+                    g.DrawImage(Assets.Image(on ? "onyx_led_on.png" : "onyx_led_off.png"), Centered(led, ledD, ledD));
                 },
-                OnDown = (_, _) => { m.Amp.Channel = (Channel)ch; Relayout(); },
+                OnDown = (_, s) => { flip(); s.Invalidate(); },
             });
         }
 
-        W.Add(new CustomWidget
+        // the toggles; `pos` 0 up, 1 centre, 2 down
+        float td = sw * XToggleD, nut = td * 0.36f;
+        void Toggle(PointF c, RectangleF hit, Func<int> pos, Action click) => W.Add(new CustomWidget
         {
-            Bounds = Centered(At(BrightX, RowY), ld, ld), Reach = ld * 2.5f, Hit = Centered(new PointF(At(BrightX, RowY).X, At(BrightX, RowY).Y + ld * 0.6f), ld * 1.8f, ld * 3.2f),
-            OnPaint = (g, b, hot, _) => Led(g, b, m.Amp.Bright ? ("amp_led_red.png", Color.FromArgb(255, 50, 40)) : null, hot),
-            OnDown = (_, _) => m.Amp.Bright = !m.Amp.Bright,
+            Bounds = Centered(c, td, td), Hit = hit,
+            OnPaint = (g, b, hot, _) =>
+            {
+                g.DrawImage(Assets.Image(pos() switch { 0 => "onyx_toggle_up.png", 1 => "onyx_toggle_mid.png", _ => "onyx_toggle_down.png" }), Centered(c, td, td));
+                if (hot) Ring(g, c, nut * 1.1f);
+            },
+            OnDown = (_, s) => { click(); s.Invalidate(); },
         });
+        // the EQ's: a click on a position or its name throws it there
+        var ec = At(XEq.X, XEq.Y);
+        float th = head.Height * XEqThrow;
+        Toggle(ec, RectangleF.Empty, () => a.OnyxEq, () => { });
+        for (int k = 0; k < 3; k++)
+        {
+            int pos = k;
+            var b0 = new RectangleF(ec.X - nut * 0.6f, ec.Y + (k - 1.5f) * th, nut * 0.6f + sw * XEqW, th);
+            W.Add(new CustomWidget
+            {
+                Bounds = b0,
+                OnPaint = (g, b, hot, _) =>
+                {
+                    if (!hot) return;
+                    using var br = new SolidBrush(Color.FromArgb(34, 255, 255, 255));
+                    g.FillRectangle(br, RectangleF.FromLTRB(ec.X + nut * 0.62f, b0.Y, b0.Right, b0.Bottom));
+                },
+                OnDown = (_, s) => { a.OnyxEq = pos; s.Invalidate(); },
+            });
+        }
+        for (int i = 0; i < XFaderX.Length; i++)
+        {
+            var p0 = At(XFaderX[i], XFaderY0);
+            W.Add(new PanelFader(a.Onyx[OnyxKnob.Eq + i], p0.X, p0.Y, At(0, XFaderY1).Y, sw * XThumbW, sw * XThumbH));
+        }
+        var sc = At(XStandby.X, XStandby.Y);
+        Toggle(sc, Centered(sc, nut * 1.2f, td * 0.95f), () => a.Standby ? 2 : 0, () => a.Standby = !a.Standby);
+        var pc = At(XPower.X, XPower.Y);
+        Toggle(pc, Centered(pc, nut * 1.2f, td * 0.95f), () => PowerOn() ? 0 : 2, () => PowerClicked?.Invoke());
 
-        // power: the audio switch
-        power = Centered(At(PowerX, RowY), ld, ld);
+        // the pilot lamp, lit while audio runs; RefreshPower repaints from it to the POWER toggle
+        var lc = At(XLamp.X, XLamp.Y);
+        float ld = sw * XLampD;
+        power = RectangleF.Union(Centered(lc, ld, ld), Centered(pc, td, td));
         W.Add(new CustomWidget
         {
-            Bounds = power, Reach = ld * 2.5f, Hit = Centered(new PointF(At(PowerX, RowY).X, At(PowerX, RowY).Y + ld * 0.6f), ld * 1.8f, ld * 3.2f),
-            OnPaint = (g, b, hot, _) => Led(g, b, PowerOn() ? ("amp_led_green.png", Color.FromArgb(60, 230, 110)) : null, hot),
+            Bounds = Centered(lc, ld * 2.2f, ld * 2.2f), Hit = Centered(lc, ld, ld),
+            OnPaint = (g, b, hot, _) =>
+            {
+                bool on = PowerOn();
+                if (on) LampGlow(g, lc, ld * 2.2f, Color.FromArgb(110, 255, 40, 30));
+                g.DrawImage(Assets.Image(on ? "onyx_lamp_on.png" : "onyx_lamp_off.png"), Centered(lc, ld, ld));
+            },
             OnDown = (_, _) => PowerClicked?.Invoke(),
         });
-    }
 
-    /// <summary>A lit or unlit panel LED from the render; the colour tints the lit lamp's bloom. Hovered LEDs get
-    /// a thin ring.</summary>
-    void Led(Graphics g, RectangleF r, (string Img, Color Glow)? lit, bool hot)
-    {
-        float d = r.Width;
-        if (lit is (string img, Color glow))
+        // the rear panel's PRESENCE and REVERB, and the SIMUL / CLASS A switch, on a strip above the head
+        float x = r.X + 33 + 84, y = r.Y + 78;
+        x = Rear(x, y, "POWER AMP", "SIMUL", "CLASS A", () => a.OnyxClassA, () => a.OnyxClassA = !a.OnyxClassA);
+        foreach (var kn in new[] { OnyxKnob.Presence, OnyxKnob.Reverb })
         {
-            var gr = RectangleF.Inflate(r, d * 1.4f, d * 1.4f);
-            using (var gp = new GraphicsPath())
-            {
-                gp.AddEllipse(gr);
-                using var pb = new PathGradientBrush(gp) { CenterColor = Color.FromArgb(120, glow), SurroundColors = new[] { Color.FromArgb(0, glow) }, FocusScales = new PointF(0.15f, 0.15f) };
-                g.FillEllipse(pb, gr);
-            }
-            g.DrawImage(Assets.Image(img), r);
+            using var f = Fonts.Get("Segoe UI", 7.5f, FontStyle.Bold);
+            float lw = TextRenderer.MeasureText(a.Onyx[kn].Name, f, Size.Empty, TextFormatFlags.NoPadding).Width + 8;
+            W.Add(new KnobWidget(a.Onyx[kn], knobImg) { Bounds = Centered(new PointF(x + lw + 17, y + 10), 32, 32), ImgScale = tex, Face = face, FaceScale = tex, ShadowBaked = true });
+            x += lw + 34 + 20;
         }
-        else g.DrawImage(Assets.Image("amp_led_off.png"), r);
-        if (hot)
-            using (var pen = new Pen(Color.FromArgb(120, Print), 1.2f))
-                g.DrawEllipse(pen, RectangleF.Inflate(r, d * 0.35f, d * 0.35f));
     }
 
     protected override void PaintStatic(Graphics g)
@@ -1462,18 +1498,28 @@ sealed class AmpPanel : WidgetSurface
         if (CurHead == HeadMyna) { PaintMynaStatic(g); return; }
         if (CurHead == HeadNightjar) { PaintNightjarStatic(g); return; }
         if (CurHead == HeadSilverbird) { PaintSilverbirdStatic(g); return; }
+        PaintOnyxStatic(g);
+    }
+
+    void PaintOnyxStatic(Graphics g)
+    {
         var r = View;
         using (var bg = new SolidBrush(Slate)) g.FillRectangle(bg, r);
         using (var tf = Fonts.Get("Segoe UI Semibold", 15f))
         using (var tb = new SolidBrush(Color.FromArgb(240, 242, 245)))
             g.DrawString("AMPLIFIER", tf, tb, 30, 20, Gfx.Typo);
         using (var sf = Fonts.Get("Segoe UI", 9f))
-        using (var sb = new SolidBrush(Color.FromArgb(150, 205, 210, 220)))
-            g.DrawString("ONYX: three tube channels, an original design with a Marshall-style tone stack — click a channel LED to switch, drag knobs (Shift = fine, double-click = reset)", sf, sb, 33, 52, Gfx.Typo);
+        using (var sbr = new SolidBrush(Color.FromArgb(150, 205, 210, 220)))
+            g.DrawString("ONYX: a two-channel lead head based on the Mesa/Boogie Mark IIC+ — click PULL LEAD to change channel, drag knobs and faders (Shift = fine, double-click = reset)", sf, sbr, 33, 52, Gfx.Typo);
+        using (var rf = Fonts.Get("Segoe UI", 7.5f, FontStyle.Bold))
+        using (var rb = new SolidBrush(Gfx.Dim))
+            g.DrawString("REAR PANEL", rf, rb, new RectangleF(33, 78, 84, 20), Gfx.Format(StringAlignment.Near, StringAlignment.Center, true, StringTrimming.None));
+        using (var kf = Fonts.Get("Segoe UI", 7.5f, FontStyle.Bold))
+        using (var kb = new SolidBrush(Color.FromArgb(196, 200, 208)))
+            foreach (var k in W.OfType<KnobWidget>().Where(k => k.Bounds.Bottom < head.Y + head.Height * 0.1f))
+                g.DrawString(k.P.Name, kf, kb, new RectangleF(k.Bounds.X - 100, 78, 92, 20), Gfx.Format(StringAlignment.Far, StringAlignment.Center, true, StringTrimming.None));
         HeadLabel(g, r);
-
-        // soft shadows like the pedal pages: the stack on the slate, then the knobs and LEDs on the faceplate
-        var headImg = Assets.Image("amp_head.png");
+        var headImg = Assets.Image("onyx_head.png");
         var cabImg = Assets.Image("amp_cab.png");
         float u = head.Width / 1.6f;
         SoftShadows.Cast(g, r.Size, og => { og.DrawImage(cabImg, cab); og.DrawImage(headImg, head); }, null, new[]
@@ -1484,43 +1530,58 @@ sealed class AmpPanel : WidgetSurface
         });
         g.DrawImage(cabImg, cab);
         g.DrawImage(headImg, head);
-
-        float kd = Kd, ld = Ld;
-        SoftShadows.Cast(g, r.Size, og =>
-        {
-            foreach (var k in W.OfType<KnobWidget>()) og.DrawImage(k.Img, k.Bounds);
-            using var black = new SolidBrush(Color.Black);
-            foreach (var fx in ChX.Append(BrightX).Append(PowerX))
-                og.FillEllipse(black, Centered(At(fx, RowY), ld * 1.1f, ld * 1.1f));
-        }, og => og.DrawImage(headImg, head), new[]
-        {
-            new SoftShadows.Term(kd * 0.05f, kd * 0.025f, kd * 0.04f, 0.7f),
-            new SoftShadows.Term(kd * 0.2f, kd * 0.1f, kd * 0.12f, 0.55f),
-            new SoftShadows.Term(kd * 0.4f, kd * 0.2f, kd * 0.3f, 0.35f),
-        }, down: 1);
-
-        // printing on the faceplate: labels above the controls, white like the real thing
-        float lf = Math.Clamp(head.Width / 150f, 6f, 9.5f);
-        float labelY = head.Y + head.Height * RowY - kd * 0.5f - lf * 2.6f;
-        using var font = Fonts.Get("Arial", lf, FontStyle.Bold);
-        using var small = Fonts.Get("Arial", lf * 0.82f, FontStyle.Bold);
-        using var ink = new SolidBrush(Print);
-        void Label(float x, string s) => g.DrawString(s, font, ink, new RectangleF(x - 60, labelY, 120, lf * 2), Gfx.CenterNoWrap);
-
-        for (int i = 0; i < KnobX.Length; i++) Label(At(KnobX[i], RowY).X, KnobNames[i]);
-        for (int i = 0; i < ChX.Length; i++)
-        {
-            var c = At(ChX[i], RowY);
-            g.DrawString(Jwala.Dsp.Channels.Names[ChOrder[i]], small, ink, new RectangleF(c.X - 40, c.Y + ld * 0.8f, 80, lf * 2), Gfx.CenterNoWrap);
-        }
-        float c0 = At(ChX[0], RowY).X, c3 = At(ChX[^1], RowY).X;
-        g.DrawString("CHANNEL", font, ink, new RectangleF(c0, labelY, c3 - c0, lf * 2), Gfx.CenterNoWrap);
-        foreach (var (fx, name) in new[] { (BrightX, "BRIGHT"), (PowerX, "POWER") })
-        {
-            var c = At(fx, RowY);
-            g.DrawString(name, small, ink, new RectangleF(c.X - 40, c.Y + ld * 0.8f, 80, lf * 2), Gfx.CenterNoWrap);
-        }
     }
 
     public void RefreshPower() => InvalidateArea(RectangleF.Inflate(power, power.Width * 3, power.Width * 3));
+}
+
+/// <summary>A fader on a head's panel (the ONYX's EQ): a chrome thumb in a printed slot, with its value beside it while it is
+/// touched. Drag it (or click the slot to jump there), wheel for fine steps, double-click for 0 dB.</summary>
+sealed class PanelFader : Widget
+{
+    public readonly Param P;
+    readonly float cx, y0, y1, tw, th;
+    float grab; bool dragging;
+
+    public PanelFader(Param p, float cx, float y0, float y1, float tw, float th)
+    {
+        P = p; this.cx = cx; this.y0 = y0; this.y1 = y1; this.tw = tw; this.th = th;
+        Bounds = new RectangleF(cx - tw / 2, y0 - th / 2, tw, y1 - y0 + th);
+    }
+
+    float ThumbY => y1 - P.Value * (y1 - y0);
+    public override RectangleF HitRect => RectangleF.Inflate(Bounds, tw * 0.15f, 2);
+
+    public override void Paint(Graphics g, bool hot, bool pressed)
+    {
+        float yt = ThumbY;
+        g.DrawImage(Assets.Image("onyx_thumb.png"), new RectangleF(cx - tw / 2, yt - th / 2, tw, th));
+        if (!hot && !dragging) return;
+        using var f = Fonts.Get("Segoe UI", 8.5f, FontStyle.Bold);
+        var txt = P.Display;
+        float w = g.MeasureString(txt, f, PointF.Empty, Gfx.Typo).Width + 10;
+        var rr = new RectangleF(cx - w / 2, Bounds.Bottom + 2, w, 17);
+        using var bg = new SolidBrush(Color.FromArgb(dragging ? 235 : 190, 18, 15, 12));
+        using var rp = Gfx.Round(rr, 5); g.FillPath(bg, rp);
+        using var tb = new SolidBrush(Gfx.Accent);
+        g.DrawString(txt, f, tb, rr, Gfx.CenterNoWrap);
+    }
+
+    void Set(float y, WidgetSurface s) { P.Value = Math.Clamp((y1 - (y - grab)) / Math.Max(1, y1 - y0), 0, 1); s.Changed(this); }
+    public override void Down(MouseEventArgs e, WidgetSurface s)
+    {
+        dragging = true;
+        bool on = Math.Abs(e.Y - ThumbY) <= th * 0.36f;
+        grab = on ? e.Y - ThumbY : 0;
+        if (!on) Set(e.Y, s);
+    }
+    public override void Drag(MouseEventArgs e, WidgetSurface s) => Set(e.Y, s);
+    public override void Up(MouseEventArgs e, WidgetSurface s) { dragging = false; s.Changed(this); }
+    public override void Wheel(int delta, WidgetSurface s)
+    {
+        float step = (Control.ModifierKeys & Keys.Shift) != 0 ? 0.005f : 0.02f;
+        P.Value = Math.Clamp(P.Value + Math.Sign(delta) * step, 0, 1);
+        s.Changed(this);
+    }
+    public override void DoubleClick(WidgetSurface s) { P.Value = P.Default; s.Changed(this); }
 }

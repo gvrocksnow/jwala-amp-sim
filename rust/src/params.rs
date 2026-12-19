@@ -52,6 +52,10 @@ pub struct TubeParams {
     pub sb_el34: BoolParam,
     pub sb_spongy: BoolParam,
     pub sb_solo: BoolParam,
+    /// The ONYX's knobs (`spec::ONYX_KNOBS`), switches (`spec::ONYX_SWITCHES`) and EQ toggle (`spec::ONYX_EQ`).
+    pub onyx: Vec<FloatParam>,
+    pub onyx_switches: Vec<BoolParam>,
+    pub onyx_eq: IntParam,
     pub cab_on: BoolParam,
     pub cab_model: IntParam,
     pub cab: Vec<FloatParam>,
@@ -94,7 +98,7 @@ impl Default for TubeParams {
             globals: spec::GLOBALS.iter().map(|p| knob("Global", p)).collect(),
             stereo_input: BoolParam::new("Global Stereo Input", false),
             amp: spec::AMP_KNOBS.iter().map(|p| knob("Amp", p)).collect(),
-            channel: IntParam::new("Amp Channel", 1, IntRange::Linear { min: 0, max: spec::LAST_CHANNEL })
+            channel: IntParam::new("Amp Channel", spec::ONYX_LEAD, IntRange::Linear { min: 0, max: spec::LAST_CHANNEL })
                 .with_value_to_string(Arc::new(|v| spec::CHANNELS[v.clamp(0, spec::LAST_CHANNEL) as usize].to_string())),
             bright: BoolParam::new("Amp Bright", false),
             decay: BoolParam::new("Amp Decay", false),
@@ -121,6 +125,9 @@ impl Default for TubeParams {
             sb_el34: BoolParam::new("Silverbird EL34", false),
             sb_spongy: BoolParam::new("Silverbird Spongy", false),
             sb_solo: BoolParam::new("Silverbird Solo On", false),
+            onyx: spec::ONYX_KNOBS.iter().map(|p| knob("Onyx", p)).collect(),
+            onyx_switches: spec::ONYX_SWITCHES.iter().map(|(_, n)| BoolParam::new(*n, false)).collect(),
+            onyx_eq: IntParam::new("Onyx EQ Switch", spec::onyx::EQ_AUTO, IntRange::Linear { min: 0, max: 2 }).with_value_to_string(Arc::new(|v| spec::ONYX_EQ[v.clamp(0, 2) as usize].to_string())),
             cab_on: BoolParam::new("Cab On", true),
             cab_model: IntParam::new("Cab Model", 0, IntRange::Linear { min: 0, max: 3 })
                 .with_value_to_string(Arc::new(|v| spec::CAB_MODELS[v.clamp(0, 3) as usize].to_string())),
@@ -147,6 +154,8 @@ pub enum Knob {
     Nightjar(usize),
     /// `spec::SILVERBIRD_KNOBS`
     Silverbird(usize),
+    /// `spec::ONYX_KNOBS`
+    Onyx(usize),
     Cab(usize),
     Eq(usize),
     Pre(usize, usize),
@@ -162,6 +171,7 @@ impl TubeParams {
             Knob::Myna(i) => &self.myna[i],
             Knob::Nightjar(i) => &self.nightjar[i],
             Knob::Silverbird(i) => &self.silverbird[i],
+            Knob::Onyx(i) => &self.onyx[i],
             Knob::Cab(i) => &self.cab[i],
             Knob::Eq(i) => &self.eq[i],
             Knob::Pre(f, i) => &self.pre[f].knobs[i],
@@ -177,6 +187,7 @@ impl TubeParams {
             Knob::Myna(i) => &spec::MYNA_KNOBS[i],
             Knob::Nightjar(i) => &spec::NIGHTJAR_KNOBS[i],
             Knob::Silverbird(i) => &spec::SILVERBIRD_KNOBS[i],
+            Knob::Onyx(i) => &spec::ONYX_KNOBS[i],
             Knob::Cab(i) => &spec::CAB_KNOBS[i],
             Knob::Eq(i) => &spec::EQ_KNOBS[i],
             Knob::Pre(f, i) => &spec::PRE[f].params[i],
@@ -227,6 +238,9 @@ impl TubeParams {
                 sb_el34: self.sb_el34.value(),
                 sb_spongy: self.sb_spongy.value(),
                 sb_solo: self.sb_solo.value(),
+                onyx: std::array::from_fn(|i| self.onyx[i].value()),
+                onyx_switches: std::array::from_fn(|i| self.onyx_switches[i].value()),
+                onyx_eq: self.onyx_eq.value() as u8,
             },
             cab: CabState {
                 enabled: self.cab_on.value(),
@@ -246,6 +260,7 @@ impl TubeParams {
             *s = fxs(f);
         }
         st.amp.retire_lead_ii();
+        st.amp.retire_onyx();
         st
     }
 
@@ -289,6 +304,13 @@ impl TubeParams {
         d.insert("silverbird.EL34".into(), self.sb_el34.value() as i32 as f32);
         d.insert("silverbird.SPONGY".into(), self.sb_spongy.value() as i32 as f32);
         d.insert("silverbird.SOLO ON".into(), self.sb_solo.value() as i32 as f32);
+        for (p, s) in self.onyx.iter().zip(&spec::ONYX_KNOBS) {
+            d.insert(format!("onyx.{}", s.name), p.value());
+        }
+        for (p, (k, _)) in self.onyx_switches.iter().zip(&spec::ONYX_SWITCHES) {
+            d.insert(k.to_string(), p.value() as i32 as f32);
+        }
+        d.insert("onyx.EQ".into(), self.onyx_eq.value() as f32);
         d.insert("cab.ON".into(), self.cab_on.value() as i32 as f32);
         d.insert("cab.MODEL".into(), self.cab_model.value() as f32);
         for (p, s) in self.cab.iter().zip(&spec::CAB_KNOBS) {
@@ -347,6 +369,13 @@ impl TubeParams {
         v.push(("silverbird.EL34".into(), self.sb_el34.as_ptr(), "Silverbird".into()));
         v.push(("silverbird.SPONGY".into(), self.sb_spongy.as_ptr(), "Silverbird".into()));
         v.push(("silverbird.SOLO ON".into(), self.sb_solo.as_ptr(), "Silverbird".into()));
+        for (p, s) in self.onyx.iter().zip(&spec::ONYX_KNOBS) {
+            v.push((format!("onyx.{}", s.name), p.as_ptr(), "Onyx".into()));
+        }
+        for (p, (k, _)) in self.onyx_switches.iter().zip(&spec::ONYX_SWITCHES) {
+            v.push((k.to_string(), p.as_ptr(), "Onyx".into()));
+        }
+        v.push(("onyx.EQ".into(), self.onyx_eq.as_ptr(), "Onyx".into()));
         v.push(("cab.ON".into(), self.cab_on.as_ptr(), "Cab".into()));
         v.push(("cab.MODEL".into(), self.cab_model.as_ptr(), "Cab".into()));
         for (p, s) in self.cab.iter().zip(&spec::CAB_KNOBS) {

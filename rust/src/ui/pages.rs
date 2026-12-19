@@ -3,7 +3,7 @@
 
 use super::painter::{rgb, rgba, with_alpha, Color, Painter, Rect, ShadowTerm, TexId};
 use super::text::{self, Font};
-use super::{App, Field, Hit};
+use super::{App, Field, Hit, MenuRow};
 use crate::params::Knob;
 use crate::presets;
 use crate::spec::{self, EffectSpec};
@@ -295,7 +295,7 @@ fn header(app: &mut App, p: &mut Painter, w: f32) {
                 } else if c == spec::MYNA_OVERDRIVE {
                     app.params.myna_od_bright.value()
                 } else {
-                    !spec::is_oriole(c) && !spec::is_nightjar(c) && !spec::is_silverbird(c) && app.params.bright.value()
+                    if spec::is_onyx(c) { app.params.onyx_switches[0].value() } else { !spec::is_oriole(c) && !spec::is_nightjar(c) && !spec::is_silverbird(c) && app.params.bright.value() }
                 };
                 if bright { format!("{ch} · BRIGHT") } else { ch.to_string() }
             } else if !app.params.cab_on.value() {
@@ -637,51 +637,8 @@ fn tolex_box(app: &App, p: &mut Painter, r: Rect, scale: f32) {
     }
 }
 
-// Control positions on the amp head as fractions of amp_head.png (the faceplate render from
-// concepts/rect_C_2.png, cut by tools/cut_amp.py, is plain: every control is drawn live, so they can sit
-// anywhere along the row).
-const AMP_KNOB_X: [f32; 7] = [0.2850, 0.3650, 0.4450, 0.5250, 0.6050, 0.6850, 0.7650];
-const AMP_ROW_Y: f32 = 0.4131;
-const AMP_KNOB_D: f32 = 0.056;
-const AMP_LED_D: f32 = 0.019;
-/// CLEAN, CRUNCH, LEAD on the left; BRIGHT and POWER on the right. (The ACOUSTIC channel has its own head,
-/// the WREN; LEAD II is retired into the MYNA, whose OVERDRIVE channel is the same circuit.)
-const AMP_CH_X: [f32; 3] = [0.070, 0.1475, 0.2250];
-/// The channel behind each of those LEDs.
-const AMP_CH_ORDER: [usize; 3] = [0, 1, 2];
-const AMP_BRIGHT_X: f32 = 0.855;
-const AMP_POWER_X: f32 = 0.920;
 /// Cabinet width relative to the head in the stack render.
 const AMP_CAB_W: f32 = 1.15;
-
-struct AmpLayout {
-    head: Rect,
-    cab: Rect,
-}
-
-fn amp_layout(app: &App, r: Rect) -> AmpLayout {
-    let (hw0, hh0) = app.tex_size("amp_head.png");
-    let (cw0, ch0) = app.tex_size("amp_cab.png");
-    // the head as wide as fits (the cab is 15% wider), leaving room for the title above
-    let hw = ((r.w - 100.0) / AMP_CAB_W).min(1400.0).max(600.0);
-    let hh = hw * hh0 / hw0;
-    let head = Rect::new(r.x + (r.w - hw) / 2.0, r.y + 96.0, hw, hh);
-    let cw = hw * AMP_CAB_W;
-    let cab = Rect::new(r.x + (r.w - cw) / 2.0, head.bottom() - hh * 0.005, cw, cw * ch0 / cw0);
-    AmpLayout { head, cab }
-}
-
-/// A lit or unlit panel LED from the render; `glow` tints the lit lamp's bloom.
-fn amp_led(app: &App, p: &mut Painter, c: (f32, f32), d: f32, lit: Option<(&str, Color)>) {
-    let rr = Rect::centered(c.0, c.1, d, d);
-    match lit {
-        Some((img, glow)) => {
-            p.glow(rr.inflate(d * 1.4, d * 1.4), with_alpha(glow, 120), with_alpha(glow, 0), 0.15);
-            p.image(app.tex(img), rr);
-        }
-        None => p.image(app.tex("amp_led_off.png"), rr),
-    }
-}
 
 /// The amp page: the head that plays the current channel (the Onyx, the KESTREL K-800 when one of its
 /// inputs is the channel, the WREN on the acoustic channel, the ORIOLE on its CLEAN and DIRTY), and the selector
@@ -702,7 +659,7 @@ fn amp_page(app: &mut App, p: &mut Painter, r: Rect) {
 
 /// The heads offered by the amp page's HEAD dropdown, in `spec::HEAD_*` order: (name, blurb, faceplate image).
 const HEADS: [(&str, &str, &str); 7] = [
-    ("ONYX", "Three tube channels (original design)", "amp_head.png"),
+    ("ONYX", "2-channel lead, Mesa/Boogie Mark IIC+", "onyx_head.png"),
     ("KESTREL K-800", "Lead head, Marshall JCM800 2203", "kestrel_head.png"),
     ("WREN", "Acoustic guitar simulator (original design)", "wren_head.png"),
     ("ORIOLE-100", "2-channel, Orange Rockerverb 100", "oriole_head.png"),
@@ -718,20 +675,21 @@ fn head_thumb(app: &App, p: &mut Painter, b: Rect, img: &str) {
     let s = ((b.w - 4.0) / iw).min((b.h - 4.0) / ih);
     let head = Rect::new(b.cx() - iw * s / 2.0, b.cy() - ih * s / 2.0, iw * s, ih * s);
     p.image(app.tex(img), head);
-    if img == "amp_head.png" {
-        // the Onyx faceplate's knobs and lamps are drawn live on the page, not baked into the render
-        let at = |fx: f32| (head.x + head.w * fx, head.y + head.h * AMP_ROW_Y);
-        let (kd, ld) = (head.w * AMP_KNOB_D, head.w * AMP_LED_D);
-        let knob_t = app.tex("amp_knob.png");
-        for fx in AMP_KNOB_X {
-            let c = at(fx);
-            p.image(knob_t, Rect::centered(c.0, c.1, kd, kd));
+    if img == "onyx_head.png" {
+        // the ONYX's panel is bare: its knobs, faders, toggles and lamp
+        let mut put = |img: &str, f: (f32, f32), w: f32, h: f32| p.image(app.tex(img), Rect::centered(head.x + head.w * f.0, head.y + head.h * f.1, head.w * w, head.w * h));
+        for fx in X_KNOB_X {
+            put("onyx_knob.png", (fx, X_ROW_Y), X_KNOB_TEX_D, X_KNOB_TEX_D);
+            put("onyx_pointer.png", (fx, X_ROW_Y), X_KNOB_TEX_D, X_KNOB_TEX_D);
         }
-        for fx in AMP_CH_X.iter().chain([AMP_BRIGHT_X].iter()) {
-            amp_led(app, p, at(*fx), ld, None);
+        for fx in X_FADER_X {
+            put("onyx_thumb.png", (fx, (X_FADER_Y.0 + X_FADER_Y.1) / 2.0), X_THUMB.0, X_THUMB.1);
         }
-        amp_led(app, p, at(AMP_CH_X[1]), ld, Some(("amp_led_red.png", rgb(255, 50, 40))));
-        amp_led(app, p, at(AMP_POWER_X), ld, Some(("amp_led_green.png", rgb(60, 255, 90))));
+        put("onyx_lamp_on.png", X_LAMP, X_LAMP_D, X_LAMP_D);
+        put("onyx_toggle_mid.png", X_EQ, X_TOGGLE_D, X_TOGGLE_D);
+        for f in [X_STANDBY, X_POWER] {
+            put("onyx_toggle_up.png", f, X_TOGGLE_D, X_TOGGLE_D);
+        }
     } else if img == "wren_head.png" {
         // the WREN's knobs too
         let kd = head.w * W_KNOB_TEX_D;
@@ -841,7 +799,7 @@ fn head_select(app: &mut App, p: &mut Painter, r: Rect, cur: usize) {
 }
 
 /// The legal notice at the foot of the HEAD dropdown: the real amps the heads are based on are named only to describe them.
-pub(crate) const TRADEMARK_NOTICE: &str = "Marshall, JCM800, Orange, Rockerverb, Soldano, SLO-100, EVH, 5150III, Mesa/Boogie and Dual Rectifier are trademarks or registered trademarks of their respective owners (e.g. Boutique Amps Distribution for Soldano and SLO-100). They are named only to identify the amps whose sound was studied. Jwala is not affiliated with or endorsed by them.";
+pub(crate) const TRADEMARK_NOTICE: &str = "Marshall, JCM800, Orange, Rockerverb, Soldano, SLO-100, EVH, 5150III, Mesa/Boogie, Mark IIC+ and Dual Rectifier are trademarks or registered trademarks of their respective owners (e.g. Boutique Amps Distribution for Soldano and SLO-100). They are named only to identify the amps whose sound was studied. Jwala is not affiliated with or endorsed by them.";
 const NOTICE_PT: f32 = 7.0;
 const NOTICE_LINE: f32 = 11.0;
 
@@ -863,21 +821,59 @@ fn wrap_lines(font: Font, pt: f32, s: &str, width: f32) -> Vec<String> {
     lines
 }
 
+// The ONYX: a two-channel lead head in the Mark IIC+ family (dsp::amp_onyx). The faceplate is the concept render with a
+// panel laid out like the real head's (concepts/onyx_final.png); tools/cut_onyx.py builds it and the sprites from
+// concepts/onyx_H2_2.png, and prints these positions as fractions of onyx_head.png (diameters and X_THUMB of its width).
+/// VOLUME 1, TREBLE, BASS, MIDDLE, MASTER, LEAD DRIVE, LEAD MASTER: `spec::ONYX_KNOBS` order.
+const X_KNOB_X: [f32; 7] = [0.1685, 0.2266, 0.2848, 0.3430, 0.4011, 0.4593, 0.5175];
+const X_ROW_Y: f32 = 0.2495;
+const X_KNOB_TEX_D: f32 = 0.0537;
+const X_KNOB_D: f32 = 0.0414;
+/// The knobs' PULL names: their row, their lamps left of the knobs' centres (0: a knob that doesn't pull), their size.
+const X_PULL_Y: f32 = 0.3082;
+const X_PULL_LED_DX: [f32; 7] = [0.0223, 0.0195, 0.0195, 0.0, 0.0189, 0.0189, 0.0223];
+const X_PULL_H: f32 = 0.0187;
+const X_LED_D: f32 = 0.0066;
+/// What each pull is: a `spec::ONYX_SWITCHES` index; LEAD DRIVE's is the channel.
+const X_PULL: [Option<u8>; 7] = [Some(0), Some(1), Some(2), None, Some(3), None, Some(4)];
+const X_LEAD_PULL: usize = 5;
+const X_LAMP: (f32, f32) = (0.5839, 0.1841);
+const X_LAMP_D: f32 = 0.0289;
+/// The EQ toggle, the distance between its positions and how far right of it their names reach.
+const X_EQ: (f32, f32) = (0.5703, 0.2775);
+const X_EQ_THROW: f32 = 0.0200;
+const X_EQ_W: f32 = 0.0328;
+const X_STANDBY: (f32, f32) = (0.8494, 0.2508);
+const X_POWER: (f32, f32) = (0.8965, 0.2508);
+const X_TOGGLE_D: f32 = 0.0622;
+/// The EQ's faders: the thumbs' centres at +12 and -12 dB, and a thumb's size.
+const X_FADER_X: [f32; 5] = [0.6453, 0.6827, 0.7202, 0.7577, 0.7951];
+const X_FADER_Y: (f32, f32) = (0.2115, 0.2929);
+const X_THUMB: (f32, f32) = (0.0212, 0.0319);
+
+/// How far from a fader's thumb centre a click still grabs it (px).
+pub fn fader_grab(k: Knob, track: Rect) -> f32 {
+    if matches!(k, Knob::Onyx(_)) { track.h * 0.265 } else { FADER_THUMB_H / 2.0 + 2.0 }
+}
+
 fn onyx_page(app: &mut App, p: &mut Painter, r: Rect) {
-    const PRINT: Color = [232.0 / 255.0, 230.0 / 255.0, 222.0 / 255.0, 0.92];
-    let l = amp_layout(app, r);
-    let (head, cab) = (l.head, l.cab);
-    let hw = head.w;
-    let at = |fx: f32, fy: f32| (head.x + head.w * fx, head.y + head.h * fy);
+    let (xw0, xh0) = app.tex_size("onyx_head.png");
+    let (cw0, ch0) = app.tex_size("amp_cab.png");
+    let hw = ((r.w - 100.0) / AMP_CAB_W).min(1400.0).max(600.0);
+    // a tall box: as wide as leaves the top of its cab in sight
+    let sw = (hw * 1.04).min(((r.h - 118.0 - 40.0) * xw0 / xh0).max(600.0));
+    let head = Rect::new(r.x + (r.w - sw) / 2.0, r.y + 118.0, sw, sw * xh0 / xw0);
+    let cw = hw * AMP_CAB_W;
+    let cab = Rect::new(r.x + (r.w - cw) / 2.0, head.bottom() - head.h * 0.004, cw, cw * ch0 / cw0);
+    let at = |f: (f32, f32)| (head.x + head.w * f.0, head.y + head.h * f.1);
 
     p.fill(r, SLATE);
     p.text(Font::Semibold, 15.0, "AMPLIFIER", 30.0, r.y + 20.0, rgb(240, 242, 245));
-    p.text(Font::Regular, 9.0, "ONYX: three tube channels, an original design with a Marshall-style tone stack — click a channel LED to switch, drag knobs (Shift = fine, double-click = reset)", 33.0, r.y + 52.0, rgba(205, 210, 220, 150));
+    p.text(Font::Regular, 9.0, "ONYX: a two-channel lead head based on the Mesa/Boogie Mark IIC+ — click PULL LEAD to change channel, drag knobs and faders (Shift = fine, double-click = reset)", 33.0, r.y + 52.0, rgba(205, 210, 220, 150));
 
-    // GPU soft shadows like the pedal pages: the stack on the slate, then the knobs and LEDs on the faceplate
-    let u = hw / 1.6;
+    let u = sw / 1.6;
     let key = layout_key(r, 7);
-    let (head_t, cab_t) = (app.tex("amp_head.png"), app.tex("amp_cab.png"));
+    let (head_t, cab_t) = (app.tex("onyx_head.png"), app.tex("amp_cab.png"));
     p.shadow(
         2,
         key,
@@ -895,92 +891,119 @@ fn onyx_page(app: &mut App, p: &mut Painter, r: Rect) {
     p.image(cab_t, cab);
     p.image(head_t, head);
 
-    let kd = hw * AMP_KNOB_D;
-    let ld = hw * AMP_LED_D;
-    let knob_t = app.tex("amp_knob.png");
-    let parts = |op: &mut Painter| {
-        for fx in AMP_KNOB_X {
-            let c = at(fx, AMP_ROW_Y);
-            op.image(knob_t, Rect::centered(c.0, c.1, kd, kd));
+    let ring = |p: &mut Painter, c: (f32, f32), d: f32| p.ellipse_stroke(Rect::centered(c.0, c.1, d, d), 1.4, rgba(235, 238, 245, 150));
+    let knob_at = |app: &mut App, p: &mut Painter, i: usize, c: (f32, f32), d: f32, near: f32| {
+        let k = Knob::Onyx(i);
+        let v = app.params.knob(k).value();
+        let td = d * near * X_KNOB_TEX_D / X_KNOB_D;
+        let kr = Rect::centered(c.0, c.1, td, td);
+        p.image(app.tex("onyx_knob.png"), kr);
+        p.image_rotated(app.tex("onyx_pointer.png"), kr, (-150.0 + 300.0 * v).to_radians());
+        if hot(app, Hit::Knob(k)) {
+            ring(p, c, d * near * 1.06);
         }
-        for fx in AMP_CH_X.iter().chain([AMP_BRIGHT_X, AMP_POWER_X].iter()) {
-            let c = at(*fx, AMP_ROW_Y);
-            op.ellipse(Rect::centered(c.0, c.1, ld * 1.1, ld * 1.1), [0.0, 0.0, 0.0, 1.0]);
-        }
+        app.hits.push((Rect::centered(c.0, c.1, d, d).inflate(3.0, 3.0), Hit::Knob(k)));
     };
-    let face = |op: &mut Painter| op.image(head_t, head);
-    p.shadow(
-        3,
-        key,
-        [
-            ShadowTerm { dx: kd * 0.05, dy: kd * 0.025, blur: kd * 0.04, strength: 0.7 },
-            ShadowTerm { dx: kd * 0.2, dy: kd * 0.1, blur: kd * 0.12, strength: 0.55 },
-            ShadowTerm { dx: kd * 0.4, dy: kd * 0.2, blur: kd * 0.3, strength: 0.35 },
-        ],
-        parts,
-        Some(&face),
-    );
 
-    // printing on the faceplate: labels above the controls, white like the real thing
-    let lf = (hw / 150.0).clamp(6.0, 9.5);
-    let label_y = head.y + head.h * AMP_ROW_Y - kd * 0.5 - lf * 2.6;
-    let label = |p: &mut Painter, x: f32, s: &str| p.text_in(Font::ArialBold, lf, s, Rect::new(x - 60.0, label_y, 120.0, lf * 2.0), 0.5, 0.5, PRINT);
-
-    // seven knobs with scale ticks
-    for (i, fx) in AMP_KNOB_X.iter().enumerate() {
-        let c = at(*fx, AMP_ROW_Y);
-        knob(app, p, Rect::centered(c.0, c.1, kd, kd), Knob::Amp(i), knob_t, KnobLook { pointer_to: 0.44, ticks: Some(with_alpha(PRINT, 150)), baked_shadow: true });
-        label(p, c.0, spec::AMP_KNOB_NAMES_SHORT[i]);
-    }
-
-    // channel LEDs: lit = the active channel
-    let ch = app.params.channel.value();
-    let lit = [
-        ("amp_led_green.png", rgb(60, 230, 110)),
-        ("amp_led_red.png", rgb(255, 170, 40)),
-        ("amp_led_red.png", rgb(255, 50, 40)),
-        ("amp_led_green.png", rgb(90, 180, 255)), // ACOUSTIC: on the WREN
-        ("amp_led_red.png", rgb(255, 60, 150)),
-    ];
-    for (fx, &i) in AMP_CH_X.iter().zip(AMP_CH_ORDER.iter()) {
-        let c = at(*fx, AMP_ROW_Y);
-        let on = ch == i as i32;
-        amp_led(app, p, c, ld, on.then_some(lit[i]));
-        if on && i == 1 {
-            // crunch is amber: warm the red lamp's core
-            p.ellipse(Rect::centered(c.0, c.1, ld * 0.55, ld * 0.55), rgba(255, 190, 70, 210));
+    // the knobs, and their pulls: the printed name and the lamp beside it. A pulled knob stands a little nearer
+    let (kd, ld) = (sw * X_KNOB_D, sw * X_LED_D);
+    let lead = app.params.channel.value() == spec::ONYX_LEAD;
+    for i in 0..X_KNOB_X.len() {
+        let (on, hit) = match X_PULL[i] {
+            Some(s) => (app.params.onyx_switches[s as usize].value(), Some(Hit::OnyxSwitch(s))),
+            None if i == X_LEAD_PULL => (lead, Some(Hit::Channel(if lead { spec::ONYX_RHYTHM } else { spec::ONYX_LEAD } as u8))),
+            None => (false, None),
+        };
+        knob_at(app, p, i, at((X_KNOB_X[i], X_ROW_Y)), kd, if on { 1.07 } else { 1.0 });
+        let Some(hit) = hit else { continue };
+        let c = at((X_KNOB_X[i], X_PULL_Y));
+        let lx = c.0 - sw * X_PULL_LED_DX[i];
+        let ph = head.h * X_PULL_H;
+        let b = Rect::new(lx - ld, c.1 - ph / 2.0, c.0 + sw * (X_PULL_LED_DX[i] + 0.004) - lx + ld, ph);
+        if hot(app, hit) {
+            p.rrect(b, 3.0, rgba(255, 255, 255, 34));
         }
-        p.text_in(Font::ArialBold, lf * 0.82, spec::CHANNELS[i], Rect::new(c.0 - 40.0, c.1 + ld * 0.8, 80.0, lf * 2.0), 0.5, 0.5, PRINT);
-        let hit = Rect::centered(c.0, c.1 + ld * 0.6, (hw * 0.04).max(ld * 2.2), ld * 3.2);
-        if hot(app, Hit::Channel(i as u8)) {
-            p.ellipse_stroke(Rect::centered(c.0, c.1, ld * 1.7, ld * 1.7), 1.2, with_alpha(PRINT, 120));
+        if on {
+            p.glow(Rect::centered(lx, c.1, ld * 3.0, ld * 3.0), rgba(255, 45, 30, 130), rgba(255, 45, 30, 0), 0.2);
         }
-        app.hits.push((hit, Hit::Channel(i as u8)));
+        p.image(app.tex(if on { "onyx_led_on.png" } else { "onyx_led_off.png" }), Rect::centered(lx, c.1, ld, ld));
+        app.hits.push((b, hit));
     }
-    let c0 = at(AMP_CH_X[0], AMP_ROW_Y);
-    let c3 = at(AMP_CH_X[2], AMP_ROW_Y);
-    p.text_in(Font::ArialBold, lf, "CHANNEL", Rect::new(c0.0, label_y, c3.0 - c0.0, lf * 2.0), 0.5, 0.5, PRINT);
 
-    // bright
-    let bright = app.params.bright.value();
-    let c = at(AMP_BRIGHT_X, AMP_ROW_Y);
-    amp_led(app, p, c, ld, bright.then_some(("amp_led_red.png", rgb(255, 50, 40))));
-    p.text_in(Font::ArialBold, lf * 0.82, "BRIGHT", Rect::new(c.0 - 40.0, c.1 + ld * 0.8, 80.0, lf * 2.0), 0.5, 0.5, PRINT);
-    if hot(app, Hit::Bright) {
-        p.ellipse_stroke(Rect::centered(c.0, c.1, ld * 1.7, ld * 1.7), 1.2, with_alpha(PRINT, 120));
+    // the EQ toggle: a click on a position or its name throws it there
+    let td = sw * X_TOGGLE_D;
+    let nut = td * 0.36;
+    let toggle = |app: &App, p: &mut Painter, c: (f32, f32), pos: i32| {
+        p.image(app.tex(["onyx_toggle_up.png", "onyx_toggle_mid.png", "onyx_toggle_down.png"][pos.clamp(0, 2) as usize]), Rect::centered(c.0, c.1, td, td));
+    };
+    let c = at(X_EQ);
+    let eq = app.params.onyx_eq.value();
+    toggle(app, p, c, eq);
+    let th = head.h * X_EQ_THROW;
+    for m in 0..3u8 {
+        let hit = Hit::OnyxEq(m);
+        let b = Rect::new(c.0 - nut * 0.6, c.1 + (m as f32 - 1.5) * th, nut * 0.6 + sw * X_EQ_W, th);
+        if hot(app, hit) {
+            let x = c.0 + nut * 0.62;
+            p.rrect(Rect::new(x, b.y, b.right() - x, th), 2.0, rgba(255, 255, 255, 34));
+        }
+        app.hits.push((b, hit));
     }
-    app.hits.push((Rect::centered(c.0, c.1 + ld * 0.6, ld * 1.8, ld * 3.2), Hit::Bright));
 
-    // power: the audio switch in the standalone; always lit in a plugin, where the host runs audio
+    // the EQ's faders, each with its value under it while it is touched
+    let (tw, fh) = (sw * X_THUMB.0, sw * X_THUMB.1);
+    for i in 0..X_FADER_X.len() {
+        let k = Knob::Onyx(spec::onyx::EQ + i);
+        let (x, y0) = at((X_FADER_X[i], X_FADER_Y.0));
+        let y1 = at((0.0, X_FADER_Y.1)).1;
+        let v = app.params.knob(k).value();
+        p.image(app.tex("onyx_thumb.png"), Rect::centered(x, y1 - v * (y1 - y0), tw, fh));
+        app.hits.push((Rect::new(x - tw * 0.65, y0 - fh / 2.0 - 2.0, tw * 1.3, y1 - y0 + fh + 4.0), Hit::Fader(k)));
+        app.fader_tracks.push((k, Rect::new(x - 1.0, y0, 2.0, y1 - y0)));
+        let held = pressed(app, Hit::Fader(k));
+        if held || hot(app, Hit::Fader(k)) {
+            let s = (spec::ONYX_KNOBS[spec::onyx::EQ + i].fmt)(v);
+            let w = text::measure(Font::Bold, 8.5, &s) + 10.0;
+            let b = Rect::new(x - w / 2.0, y1 + fh / 2.0 + 2.0, w, 17.0);
+            p.rrect(b, 5.0, rgba(18, 15, 12, if held { 235 } else { 190 }));
+            p.text_in(Font::Bold, 8.5, &s, b, 0.5, 0.5, ACCENT);
+        }
+    }
+
+    // STANDBY, POWER and the pilot lamp, lit while audio runs
     let on = app.audio.is_none() || app.audio_running();
-    let c = at(AMP_POWER_X, AMP_ROW_Y);
-    amp_led(app, p, c, ld, on.then_some(("amp_led_green.png", rgb(60, 230, 110))));
-    p.text_in(Font::ArialBold, lf * 0.82, "POWER", Rect::new(c.0 - 40.0, c.1 + ld * 0.8, 80.0, lf * 2.0), 0.5, 0.5, PRINT);
+    let c = at(X_STANDBY);
+    toggle(app, p, c, if app.params.standby.value() { 2 } else { 0 });
+    if hot(app, Hit::Standby) {
+        ring(p, c, nut * 1.1);
+    }
+    app.hits.push((Rect::centered(c.0, c.1, nut * 1.2, td * 0.95), Hit::Standby));
+    let c = at(X_POWER);
+    toggle(app, p, c, if on { 0 } else { 2 });
+    let (lc, d) = (at(X_LAMP), sw * X_LAMP_D);
     if app.audio.is_some() {
         if hot(app, Hit::Power) {
-            p.ellipse_stroke(Rect::centered(c.0, c.1, ld * 1.7, ld * 1.7), 1.2, with_alpha(PRINT, 120));
+            ring(p, c, nut * 1.1);
         }
-        app.hits.push((Rect::centered(c.0, c.1 + ld * 0.6, ld * 1.8, ld * 3.2), Hit::Power));
+        app.hits.push((Rect::centered(c.0, c.1, nut * 1.2, td * 0.95), Hit::Power));
+        app.hits.push((Rect::centered(lc.0, lc.1, d, d), Hit::Power));
+    }
+    if on {
+        p.glow(Rect::centered(lc.0, lc.1, d * 2.2, d * 2.2), rgba(255, 40, 30, 110), rgba(255, 40, 30, 0), 0.2);
+    }
+    p.image(app.tex(if on { "onyx_lamp_on.png" } else { "onyx_lamp_off.png" }), Rect::centered(lc.0, lc.1, d, d));
+
+    // the rear panel's SIMUL / CLASS A switch, PRESENCE and REVERB, on a strip above the head
+    let y = r.y + 78.0;
+    p.text_in(Font::Bold, 7.5, "REAR PANEL", Rect::new(33.0, y, 70.0, 20.0), 0.0, 0.5, DIM);
+    let class_a = app.params.onyx_switches[5].value();
+    let mut x = rear_switch(app, p, 33.0 + 84.0, y, "POWER AMP", ["SIMUL", "CLASS A"], class_a, Hit::OnyxSwitch(5));
+    for i in [spec::onyx::PRESENCE, spec::onyx::REVERB] {
+        let name = spec::ONYX_KNOBS[i].name;
+        let lw = text::measure(Font::Bold, 7.5, name) + 8.0;
+        p.text_in(Font::Bold, 7.5, name, Rect::new(x, y, lw, 20.0), 0.0, 0.5, rgb(196, 200, 208));
+        knob_at(app, p, i, (x + lw + 17.0, y + 10.0), 32.0, 1.0);
+        x += lw + 34.0 + 20.0;
     }
 }
 
@@ -2592,41 +2615,56 @@ fn tuner(app: &mut App, p: &mut Painter, r: Rect, dt: f64) {
 // ===================================================================== overlays
 
 fn preset_menu(app: &mut App, p: &mut Painter) {
-    let Some(menu) = &app.menu else { return };
+    let Some(mut menu) = app.menu.take() else { return };
     let (w, h) = app.size();
     let cx = (270.0 + w - 300.0) / 2.0 - 40.0;
     let row = 26.0;
     let is_user = presets::user_names().contains(&app.preset_name);
-    let max_rows = (((h - 60.0) / row) as usize).max(4);
-    let shown: Vec<(usize, String)> = menu.items.iter().cloned().enumerate().skip(menu.scroll).take(max_rows).collect();
-    let user_from = menu.user_from;
-    let headers = 1 + (user_from < menu.items.len() && menu.scroll <= user_from) as usize;
     let extra = if is_user { row + 6.0 } else { 0.0 };
-    let r = Rect::new(cx - 152.0, 52.0, 304.0, (shown.len() + headers) as f32 * row + 8.0 + extra);
-    p.rrect(Rect::new(r.x + 4.0, r.y + 6.0, r.w, r.h), 8.0, rgba(0, 0, 0, 120));
-    p.rrect(r, 8.0, rgb(27, 27, 30));
-    p.rrect_stroke(r, 8.0, 1.0, rgb(71, 71, 74));
-    app.hits.push((r, Hit::Block));
-    let mut y = r.y + 4.0;
-    if menu.scroll == 0 {
-        p.text_in(Font::Bold, 8.0, "FACTORY", Rect::new(r.x + 12.0, y, r.w, row), 0.0, 0.5, ACCENT);
-        y += row;
-    }
-    for (i, name) in shown {
-        if i == user_from {
-            p.fill(Rect::new(r.x + 8.0, y + 2.0, r.w - 16.0, 1.0), rgb(63, 63, 66));
-            p.text_in(Font::Bold, 8.0, "USER", Rect::new(r.x + 12.0, y, r.w, row), 0.0, 0.5, ACCENT);
-            y += row;
-        }
-        let ir = Rect::new(r.x + 4.0, y, r.w - 8.0, row);
-        if hot(app, Hit::MenuItem(i)) {
+    let fit = |space: f32| ((space / row) as usize).max(4);
+    let max_rows = fit(h - 64.0 - extra);
+    menu.scroll = menu.scroll.min(menu.rows.len().saturating_sub(max_rows));
+    let shown = (menu.rows.len() - menu.scroll).min(max_rows);
+    let panel = |app: &mut App, p: &mut Painter, r: Rect| {
+        p.rrect(Rect::new(r.x + 4.0, r.y + 6.0, r.w, r.h), 8.0, rgba(0, 0, 0, 120));
+        p.rrect(r, 8.0, rgb(27, 27, 30));
+        p.rrect_stroke(r, 8.0, 1.0, rgb(71, 71, 74));
+        app.hits.push((r, Hit::Block));
+    };
+    let item = |app: &mut App, p: &mut Painter, ir: Rect, name: &str, ticked: bool, lit: bool, hit: Hit| {
+        if lit || hot(app, hit) {
             p.rrect(ir, 4.0, rgb(58, 58, 61));
         }
-        if name == app.preset_name {
-            p.text_in(Font::Bold, 9.5, "✓", Rect::new(ir.x + 6.0, y, 20.0, row), 0.0, 0.5, ACCENT);
+        if ticked {
+            p.text_in(Font::Bold, 9.5, "✓", Rect::new(ir.x + 6.0, ir.y, 20.0, row), 0.0, 0.5, ACCENT);
         }
-        p.text_in(Font::Regular, 9.5, &name, Rect::new(ir.x + 28.0, y, ir.w - 30.0, row), 0.0, 0.5, TEXT);
-        app.hits.push((ir, Hit::MenuItem(i)));
+        p.text_in(Font::Regular, 9.5, name, Rect::new(ir.x + 28.0, ir.y, ir.w - 30.0, row), 0.0, 0.5, TEXT);
+        app.hits.push((ir, hit));
+    };
+    let current = app.preset_name.clone();
+    let r = Rect::new(cx - 152.0, 52.0, 304.0, shown as f32 * row + 8.0 + extra);
+    panel(app, p, r);
+    let mut y = r.y + 4.0;
+    let mut open_y = None;
+    for (i, m) in menu.rows.iter().enumerate().skip(menu.scroll).take(shown) {
+        let ir = Rect::new(r.x + 4.0, y, r.w - 8.0, row);
+        match m {
+            MenuRow::Header(t) => {
+                if i > menu.scroll {
+                    p.fill(Rect::new(r.x + 8.0, y + 2.0, r.w - 16.0, 1.0), rgb(63, 63, 66));
+                }
+                p.text_in(Font::Bold, 8.0, t, Rect::new(r.x + 12.0, y, r.w, row), 0.0, 0.5, ACCENT);
+            }
+            MenuRow::Preset(name) => item(app, p, ir, name, *name == current, false, Hit::MenuItem(i)),
+            MenuRow::Folder(name, names) => {
+                let open = menu.open == Some(i);
+                if open {
+                    open_y = Some(y);
+                }
+                item(app, p, ir, name, names.contains(&current), open, Hit::MenuItem(i));
+                p.text_in(Font::Regular, 7.0, "▶", Rect::new(ir.x, y, ir.w - 10.0, row), 1.0, 0.5, DIM);
+            }
+        }
         y += row;
     }
     if is_user {
@@ -2639,6 +2677,20 @@ fn preset_menu(app: &mut App, p: &mut Painter) {
         p.text_in(Font::Regular, 9.5, &label, Rect::new(dr.x + 28.0, dr.y, dr.w - 30.0, row), 0.0, 0.5, rgb(240, 140, 120));
         app.hits.push((dr, Hit::MenuDelete));
     }
+    // the open folder's presets, beside its row
+    if let (Some(oy), Some(MenuRow::Folder(_, names))) = (open_y, menu.open.and_then(|i| menu.rows.get(i))) {
+        let max = fit(h - 64.0);
+        menu.open_scroll = menu.open_scroll.min(names.len().saturating_sub(max));
+        let n = (names.len() - menu.open_scroll).min(max);
+        let fh = n as f32 * row + 8.0;
+        let f = Rect::new(r.right() + 2.0, (oy - 4.0).min(h - fh - 8.0).max(52.0), 244.0, fh);
+        panel(app, p, f);
+        for (k, name) in names.iter().enumerate().skip(menu.open_scroll).take(n) {
+            let ir = Rect::new(f.x + 4.0, f.y + 4.0 + (k - menu.open_scroll) as f32 * row, f.w - 8.0, row);
+            item(app, p, ir, name, *name == current, false, Hit::MenuSub(k));
+        }
+    }
+    app.menu = Some(menu);
 }
 
 fn dialog(app: &mut App, p: &mut Painter, w: f32, h: f32) {
