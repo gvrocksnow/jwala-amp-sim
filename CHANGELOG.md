@@ -2,6 +2,24 @@
 
 All notable changes to Jwala are recorded here, newest first.
 
+## [0.10.0] - 2026-12-23
+
+### Added
+- **IBIS amp head (Rust and C#):** an eighth head in the **HEAD** dropdown, listed after the ONYX: a four-channel 100 W EL34 head based on the Bogner Ecstasy 104BV, at 8x oversampling. It has that amp's size, control layout and switch functions; the name, look and channel numbers are its own, and the circuit values are typical ones voiced by measuring the model, not taken from its schematic.
+  - **CHANNELS 1 (clean) and 2 (crunch)** share one tone section, with **SCOOP** and a three-way **PRE EQ** on 1 and a three-way **BRIGHT** on 2.
+  - **CHANNELS 3 (high gain) and 4 (lead)** share another with a **SHIFT**. Each has a three-way **BRIGHT**, a gain mode (**HOT**, middle, **PLEXI** or **80S**) and **MODERN**. **BOOST** drives both 6 dB harder.
+  - Every channel has its own GAIN and VOLUME, selected by clicking its lamps or names, or stepped through with **CHANNEL**. **MASTER** sets all four, PRESENCE (on the rear panel strip) works on 3 and 4, and **DEPTH** adds low end in the power amp.
+- **IBIS panel:** ivory leather with a flat ivory face plate and a four-colour stripe. Each channel's controls are printed in its lamp's colour (green, blue, red, purple).
+- **New parameters:** `amp.CHANNEL` 19 to 22 (IBIS CH1 to CH4); `ibis.GAIN 1` to `GAIN 4`, `VOLUME 1` to `VOLUME 4`, `BASS / MIDDLE / TREBLE 1-2` and `3-4`, `MASTER`, `PRESENCE`; switches `ibis.SCOOP 1 / SHIFT / MODERN 3 / MODERN 4 / DEPTH / BOOST` and three-way `ibis.PRE EQ / BRIGHT / BRIGHT 3 / BRIGHT 4 / MODE 3 / MODE 4`. Factory presets **Ibis Clean**, **Ibis Crunch**, **Ibis Modern Rhythm** and **Ibis Singing Lead** (37 in all).
+
+### Changed
+- **ONYX head size (Rust and C#):** drawn at 68% of its cabinet's width at every window size, close to a real Mark IIC+ head on a 4x12 (61%) but slightly larger so the panel stays readable.
+- **Trademark notice:** names Bogner and Ecstasy, covers amps whose sound or design was studied, and no longer gives Boutique Amps Distribution as an example owner.
+- **README screenshots:** retaken at 0.10.0, with a new one of the IBIS on the Ibis Singing Lead preset.
+
+### Version
+- Bumped to 0.10.0 in `rust/Cargo.toml` and `legacy-csharp/src/Jwala.csproj`.
+
 ## [0.9.0] - 2026-12-19
 
 ### Added

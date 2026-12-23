@@ -9,15 +9,15 @@ Jwala is a guitar amp simulator with a full signal chain: pedals, a tube amp, a 
 ## Features at a glance
 
 - **Signal chain:** Pedals → Amp → Cab → EQ → Effects, one page per stage.
-- **Amp:** seven heads. **ONYX** is a two-channel lead head with a five-band graphic EQ, based on the Mesa/Boogie Mark IIC+. The **SILVERBIRD** is a three-channel modern high-gain head with a switchable rectifier and bias, based on the Mesa/Boogie Dual Rectifier. The **KESTREL K-800** is a circuit-modelled single-channel British master-volume lead head with an EL34 power amp, based on the Marshall JCM800 2203. **WREN** is an original **acoustic-guitar simulator** for electric DI. The **ORIOLE-100** is a two-channel British head with spring reverb and a half-power switch, based on the Orange Rockerverb 100. The **MYNA** is a circuit-modelled two-channel high-gain lead head with tubes that glow behind its chrome bars, based on the Soldano SLO-100. The **NIGHTJAR** is a three-channel modern high-gain head with 6L6s, each channel with its own gain, EQ, volume and presence, based on the EVH 5150III 100W 6L6.
+- **Amp:** eight heads. **ONYX** is a two-channel lead head with a five-band graphic EQ, based on the Mesa/Boogie Mark IIC+. The **SILVERBIRD** is a three-channel modern high-gain head with a switchable rectifier and bias, based on the Mesa/Boogie Dual Rectifier. The **KESTREL K-800** is a circuit-modelled single-channel British master-volume lead head with an EL34 power amp, based on the Marshall JCM800 2203. **WREN** is an original **acoustic-guitar simulator** for electric DI. The **ORIOLE-100** is a two-channel British head with spring reverb and a half-power switch, based on the Orange Rockerverb 100. The **MYNA** is a circuit-modelled two-channel high-gain lead head with tubes that glow behind its chrome bars, based on the Soldano SLO-100. The **NIGHTJAR** is a three-channel modern high-gain head with 6L6s, each channel with its own gain, EQ, volume and presence, based on the EVH 5150III 100W 6L6. The **IBIS** is a four-channel head, from clean to high-gain lead, with an EL34 power amp, based on the Bogner Ecstasy 104BV.
 - **4 drive and dynamics pedals:** compressor, overdrive, distortion and fuzz.
 - **Cabinet:** 3 built-in speaker models or your own impulse response, with a mic you drag across the speaker.
 - **9-band graphic EQ** with analog-matched bands and a live response curve.
 - **5 stereo effects:** doubler, chorus, phaser, tape echo and a shimmer reverb. Delay and reverb tails keep ringing when switched off.
 - **Chromatic tuner** with strobe and adjustable A4 reference.
-- **33 factory presets**, user presets, and the last state restored on launch.
+- **37 factory presets**, user presets, and the last state restored on launch.
 - **In-app updates:** the standalone finds new releases and updates itself and your installed plugins.
-- **Plugin parameters are host-automatable**, and the DSP runs at **4x oversampling** for the drive stages (8x on the K-800, the ORIOLE-100, the MYNA and the NIGHTJAR).
+- **Plugin parameters are host-automatable**, and the DSP runs at **4x oversampling** for the drive stages (8x on every head but the WREN).
 - Builds for **Windows, macOS and Linux** (the macOS and Linux builds compile in CI but haven't been tested).
 
 ## The rig
@@ -41,7 +41,7 @@ Click a footswitch to engage a pedal.
 
 ### Amplifier
 
-The **HEAD** dropdown at the top right of the amp page picks the head: **MYNA**, **NIGHTJAR**, **SILVERBIRD**, **ONYX**, **KESTREL K-800**, **WREN** or **ORIOLE-100**. Each head's hint on the amp page names the amp it's based on (see [Trademarks](#trademarks-and-legal-notice)).
+The **HEAD** dropdown at the top right of the amp page picks the head: **MYNA**, **NIGHTJAR**, **SILVERBIRD**, **ONYX**, **IBIS**, **KESTREL K-800**, **WREN** or **ORIOLE-100**. Each head's hint on the amp page names the amp it's based on (see [Trademarks](#trademarks-and-legal-notice)).
 
 #### MYNA
 
@@ -85,6 +85,18 @@ Based on the **Mesa/Boogie Mark IIC+**. A two-channel lead head in black tolex, 
 - Click a knob's **PULL** label for its second function: **BRIGHT**, **TREBLE SHIFT** (LEAD only), **BASS SHIFT**, **DEEP**, **LEAD** (selects the channel) and **LEAD BRIGHT**.
 - A strip above the head holds the rear panel's **SIMUL / CLASS A** switch, **PRESENCE** and spring **REVERB**. It runs at 8x oversampling.
 - It replaces the first ONYX (Clean / Crunch / Lead): presets and sessions saved on that open here with their settings carried over as closely as the controls allow, but sound different.
+
+#### IBIS
+
+![The IBIS head on the Ibis Singing Lead preset](docs/screenshots/ibis.png)
+
+Based on the **Bogner Ecstasy 104BV**. A four-channel 100 W EL34 head in ivory leather, at the real head's size and with its control layout. The name, look and channel numbers are its own, and the circuit values are typical ones voiced by measuring the model, not taken from the 104BV's schematic.
+
+- **CHANNEL 1** (clean) and **CHANNEL 2** (crunch) share one **TREBLE, MIDDLE** and **BASS**; **CHANNEL 3** (high gain) and **CHANNEL 4** (lead) share another. Each channel has its own **GAIN** and **VOLUME**, and **MASTER** sets all four.
+- Each channel's controls are printed in its lamp's colour: green, blue, red or purple. Click a lamp, or the VOLUME or GAIN name over it, to select the channel, or step through them with **CHANNEL**.
+- **SCOOP** takes lower mids out of channel 1, and its three-way **PRE EQ** trades lows for upper mids ahead of the clipping. Channels 2, 3 and 4 each have a three-way **BRIGHT**.
+- Channels 3 and 4 share **SHIFT**, which moves their mids, and **BOOST**, which drives them 6 dB harder. Each has **MODERN** (tighter, scooped and more open) and a three-way gain mode: **HOT**, the middle one, and **PLEXI** (3) or **80S** (4), with less gain and more openness.
+- **DEPTH** adds low-end thump from the power amp. **PRESENCE**, for channels 3 and 4, is on the rear panel strip above the head. It runs at 8x oversampling.
 
 #### KESTREL K-800
 
@@ -157,7 +169,7 @@ Shows the note, a cents needle, a strobe and the nearest standard-tuning string.
 
 ## Presets
 
-33 factory presets: **Init, Glass Clean, Ambient Shimmer, Classic Crunch, Blues Lead, K-800 Crunch, K-800 Boosted Lead, Oriole-100 Clean, Oriole-100 Crunch, Oriole-100 Doom, Myna Clean, Myna Crunch, Myna Rhythm, Myna Lead, Myna Solo, Nightjar Clean, Nightjar Crunch, Nightjar Rhythm, Nightjar Lead, Silverbird Clean, Silverbird Pushed, Silverbird Liquid Lead, Silverbird Modern Rhythm, Onyx Clean, Onyx Crunch Rhythm, Onyx Liquid Lead, Aggro Lush, Fuzz Wall, Rodent Grunge, Acoustic 1, Acoustic 2, Acoustic 3, Acoustic Lake**.
+37 factory presets: **Init, Glass Clean, Ambient Shimmer, Classic Crunch, Blues Lead, K-800 Crunch, K-800 Boosted Lead, Oriole-100 Clean, Oriole-100 Crunch, Oriole-100 Doom, Myna Clean, Myna Crunch, Myna Rhythm, Myna Lead, Myna Solo, Nightjar Clean, Nightjar Crunch, Nightjar Rhythm, Nightjar Lead, Silverbird Clean, Silverbird Pushed, Silverbird Liquid Lead, Silverbird Modern Rhythm, Onyx Clean, Onyx Crunch Rhythm, Onyx Liquid Lead, Ibis Clean, Ibis Crunch, Ibis Modern Rhythm, Ibis Singing Lead, Aggro Lush, Fuzz Wall, Rodent Grunge, Acoustic 1, Acoustic 2, Acoustic 3, Acoustic Lake**.
 
 **SAVE** stores your own presets as JSON in `%AppData%\Jwala\presets\`. **Ctrl+←/→** steps through presets.
 
@@ -239,12 +251,12 @@ Jwala.exe --render in.wav out.wav "Classic Crunch" amp.GAIN=0.7 ir=my_cab.wav
 - **Framework:** [nih-plug](https://github.com/robbert-vdh/nih-plug) for VST3/CLAP. The DSP in `rust/src/dsp/` is independent of the plugin layer.
 - **UI:** a custom **wgpu** renderer. One instanced shader draws every primitive (rounded rects, mipmapped images, glyph-atlas text, glows, lines); pedal and knob soft shadows are real GPU blur passes, cached until the layout changes.
 - **Fonts:** embedded (in the C# version too), so the UI looks the same on every platform: Selawik (Segoe UI's open substitute) and Arimo Bold (for Arial Bold), both SIL OFL, with DejaVu Sans for symbols. Licences are in `assets/fonts/`. The "Jwala" title is a pre-rendered Segoe Script image (`assets/logo_*.png`); regenerate it on Windows with `cargo test --lib bake_logo -- --ignored --nocapture`.
-- **Amp DSP:** 4x oversampled pedals, preamp, tone stack and power amp (8x for the K-800, the ORIOLE-100, the MYNA and the NIGHTJAR, whose triodes use the Koren plate-current model); the tone stack uses the Yeh & Smith circuit discretization. The circuit-level power amp takes its part values from a voicing: cold-biased beam tetrodes under heavy feedback for the MYNA and the NIGHTJAR, EL34s with light feedback for the K-800 and the ORIOLE-100 (with a lower plate supply at HALF power). The ORIOLE-100's spring reverb is three delay lines with dispersive all-pass chains in their loops, so each return is smeared into a chirp.
+- **Amp DSP:** 4x oversampled pedals, preamp, tone stack and power amp (8x for every head but the WREN, whose triodes use the Koren plate-current model); the tone stack uses the Yeh & Smith circuit discretization. The circuit-level power amp takes its part values from a voicing: cold-biased beam tetrodes under heavy feedback for the MYNA and the NIGHTJAR, EL34s with light feedback for the K-800 and the ORIOLE-100 (with a lower plate supply at HALF power). The ORIOLE-100's spring reverb is three delay lines with dispersive all-pass chains in their loops, so each return is smeared into a chirp.
 - **Reverb:** a 16-line Hadamard feedback delay network with allpass diffusers, slowly wandering line lengths and a phase-aligned octave-up grain shifter for the shimmer.
 - **EQ:** the band gains are fitted with the Välimäki & Liski cascade graphic-EQ method.
 - **Cab:** a zero-latency partitioned convolver (direct head plus FFT partitions sharing one input FFT).
 - **Acoustic sim:** corrects the magnetic pickup's coil resonance, adds string sparkle with a level-independent 2nd-harmonic exciter, then convolves with a synthetic modal body IR plus air-cavity and top-plate resonators. Its tone was matched against a real acoustic recording.
-- `legacy-csharp/` holds the original C# / .NET 8 / NAudio version of the app. It's kept in step with the Rust version (the KESTREL K-800, the ORIOLE-100, the MYNA, the NIGHTJAR, the high-quality pedals, EQ and cab), and offline renders from the two match to float rounding for every factory preset.
+- `legacy-csharp/` holds the original C# / .NET 8 / NAudio version of the app. It's kept in step with the Rust version (the KESTREL K-800, the ORIOLE-100, the MYNA, the NIGHTJAR, the SILVERBIRD, the ONYX, the IBIS, the high-quality pedals, EQ and cab), and offline renders from the two match to float rounding for every factory preset.
 - See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 
 ## License
@@ -253,4 +265,4 @@ Code: [GPL-3.0](LICENSE). Artwork in `assets/`: [CC BY-SA 4.0](https://creativec
 
 ## Trademarks and legal notice
 
-Mesa/Boogie, Mark IIC+ and Dual Rectifier, Soldano and SLO-100, Marshall and JCM800, Orange and Rockerverb, EVH and 5150III, Fender, Ibanez and every other reference to a real amplifier, guitar or company in this project and in the app are likewise trademarks or registered trademarks of their respective owners. They are named only to identify the amps whose sound and circuits were studied in building Jwala's own models; the heads have their own names, artwork and panels. Jwala is not affiliated with, sponsored by or endorsed by any of these companies. The app shows the same notice at the foot of the amp page's **HEAD** dropdown.
+Mesa/Boogie, Mark IIC+ and Dual Rectifier, Soldano and SLO-100, Marshall and JCM800, Orange and Rockerverb, EVH and 5150III, Bogner and Ecstasy, Fender, Ibanez and every other reference to a real amplifier, guitar or company in this project and in the app are likewise trademarks or registered trademarks of their respective owners. They are named only to identify the amps whose sound and circuits were studied in building Jwala's own models (or, for Bogner, whose size, control layout and features one head follows); the heads have their own names, artwork and panels. Jwala is not affiliated with, sponsored by or endorsed by any of these companies. The app shows the same notice at the foot of the amp page's **HEAD** dropdown.
