@@ -90,7 +90,7 @@ pub const ACOUSTIC_KNOB_NAMES: [&str; 7] = ["BODY", "BASS", "MID", "TREBLE", "AI
 /// The acoustic channel's switches (see `dsp::acoustic`), as printed under their LEDs.
 pub const ACOUSTIC_SWITCHES: [&str; 3] = ["DECAY", "ATTACK", "DYNAMIC"];
 
-pub const CHANNELS: [&str; 19] = ["CLEAN (OLD)", "CRUNCH (OLD)", "LEAD (OLD)", "ACOUSTIC", "LEAD II (OLD)", "K-800 HIGH", "K-800 LOW", "ORIOLE-100 CLEAN", "ORIOLE-100 DIRTY", "MYNA NORMAL", "MYNA OVERDRIVE", "NIGHTJAR CLEAN", "NIGHTJAR CRUNCH", "NIGHTJAR LEAD", "SILVERBIRD CH1", "SILVERBIRD CH2", "SILVERBIRD CH3", "ONYX RHYTHM", "ONYX LEAD"];
+pub const CHANNELS: [&str; 23] = ["CLEAN (OLD)", "CRUNCH (OLD)", "LEAD (OLD)", "ACOUSTIC", "LEAD II (OLD)", "K-800 HIGH", "K-800 LOW", "ORIOLE-100 CLEAN", "ORIOLE-100 DIRTY", "MYNA NORMAL", "MYNA OVERDRIVE", "NIGHTJAR CLEAN", "NIGHTJAR CRUNCH", "NIGHTJAR LEAD", "SILVERBIRD CH1", "SILVERBIRD CH2", "SILVERBIRD CH3", "ONYX RHYTHM", "ONYX LEAD", "IBIS CH1", "IBIS CH2", "IBIS CH3", "IBIS CH4"];
 /// The highest channel number.
 pub const LAST_CHANNEL: i32 = CHANNELS.len() as i32 - 1;
 /// Index of the ACOUSTIC channel.
@@ -207,6 +207,16 @@ pub fn is_onyx(channel: i32) -> bool {
     (0..=2).contains(&channel) || (ONYX_RHYTHM..=ONYX_LEAD).contains(&channel)
 }
 
+/// The IBIS head (see `dsp::amp_ibis`): its four channels, after the ONYX's.
+pub const IBIS_CH1: i32 = 19;
+pub const IBIS_CH3: i32 = 21;
+pub const IBIS_CH4: i32 = 22;
+
+/// Whether `channel` is one of the IBIS's.
+pub fn is_ibis(channel: i32) -> bool {
+    (IBIS_CH1..=IBIS_CH4).contains(&channel)
+}
+
 /// The amp page's heads (ids; the HEAD dropdown lists them in `HEAD_ORDER`).
 pub const HEAD_ONYX: usize = 0;
 pub const HEAD_K800: usize = 1;
@@ -216,8 +226,9 @@ pub const HEAD_ORIOLE: usize = 3;
 pub const HEAD_MYNA: usize = 4;
 pub const HEAD_NIGHTJAR: usize = 5;
 pub const HEAD_SILVERBIRD: usize = 6;
+pub const HEAD_IBIS: usize = 7;
 /// The order the HEAD dropdown lists the heads in.
-pub const HEAD_ORDER: [usize; 7] = [HEAD_MYNA, HEAD_NIGHTJAR, HEAD_SILVERBIRD, HEAD_ONYX, HEAD_K800, HEAD_WREN, HEAD_ORIOLE];
+pub const HEAD_ORDER: [usize; 8] = [HEAD_MYNA, HEAD_NIGHTJAR, HEAD_SILVERBIRD, HEAD_ONYX, HEAD_IBIS, HEAD_K800, HEAD_WREN, HEAD_ORIOLE];
 
 /// The head that plays `channel`.
 pub fn head_of(channel: i32) -> usize {
@@ -231,6 +242,8 @@ pub fn head_of(channel: i32) -> usize {
         HEAD_NIGHTJAR
     } else if is_silverbird(channel) {
         HEAD_SILVERBIRD
+    } else if is_ibis(channel) {
+        HEAD_IBIS
     } else if channel == ACOUSTIC {
         HEAD_WREN
     } else {
@@ -427,6 +440,63 @@ pub const ONYX_EQ: [&str; 3] = ["AUTO", "OUT", "IN"];
 /// The ONYX's switches as (preset key, parameter name), in `AmpState` order: the pulls, then SIMUL / CLASS A.
 pub const ONYX_SWITCHES: [(&str, &str); 6] =
     [("onyx.BRIGHT", "Onyx Bright"), ("onyx.TREBLE SHIFT", "Onyx Treble Shift"), ("onyx.BASS SHIFT", "Onyx Bass Shift"), ("onyx.DEEP", "Onyx Deep"), ("onyx.LEAD BRIGHT", "Onyx Lead Bright"), ("onyx.CLASS A", "Onyx Class A")];
+
+/// The IBIS's own knobs (preset keys "ibis.<NAME>"): each pair of channels' in turn. Channels 1 and 2 share the first tone
+/// section, 3 and 4 the second; MASTER is over all four, PRESENCE (on the rear panel) over 3 and 4. Its STANDBY is "amp.STANDBY".
+pub const IBIS_KNOBS: [ParamSpec; 16] = [
+    p("GAIN 1", 0.4, ten),
+    p("GAIN 2", 0.5, ten),
+    p("BASS 1-2", 0.5, ten),
+    p("MIDDLE 1-2", 0.5, ten),
+    p("TREBLE 1-2", 0.55, ten),
+    p("VOLUME 1", 0.5, ten),
+    p("VOLUME 2", 0.5, ten),
+    p("MASTER", 0.5, ten),
+    p("GAIN 3", 0.5, ten),
+    p("GAIN 4", 0.55, ten),
+    p("BASS 3-4", 0.5, ten),
+    p("MIDDLE 3-4", 0.55, ten),
+    p("TREBLE 3-4", 0.55, ten),
+    p("VOLUME 3", 0.5, ten),
+    p("VOLUME 4", 0.5, ten),
+    p("PRESENCE", 0.5, ten),
+];
+/// `IBIS_KNOBS` layout: each pair's GAIN, tone and VOLUME knobs from `ROW` * the pair (channels 1 and 2, or 3 and 4), then MASTER
+/// and PRESENCE; and `IBIS_SWITCHES` and `IBIS_SELECTS` indices.
+pub mod ibis {
+    pub const ROW: usize = 8;
+    /// The pair's first channel's; its second's is the next one.
+    pub const GAIN: usize = 0;
+    pub const BASS: usize = 2;
+    pub const MIDDLE: usize = 3;
+    pub const TREBLE: usize = 4;
+    pub const VOLUME: usize = 5;
+    pub const MASTER: usize = 7;
+    pub const PRESENCE: usize = 15;
+    pub const SCOOP: usize = 0;
+    pub const SHIFT: usize = 1;
+    /// Channel 3's; channel 4's follows.
+    pub const MODERN: usize = 2;
+    pub const DEPTH: usize = 4;
+    pub const BOOST: usize = 5;
+    pub const PRE_EQ: usize = 0;
+    /// Channel 2's; channel 3's and 4's follow.
+    pub const BRIGHT: usize = 1;
+    /// Channel 3's gain mode; channel 4's follows.
+    pub const MODE: usize = 4;
+}
+/// The IBIS's two-way switches as (preset key, parameter name).
+pub const IBIS_SWITCHES: [(&str, &str); 6] =
+    [("ibis.SCOOP 1", "Ibis Scoop 1"), ("ibis.SHIFT", "Ibis Shift"), ("ibis.MODERN 3", "Ibis Modern 3"), ("ibis.MODERN 4", "Ibis Modern 4"), ("ibis.DEPTH", "Ibis Depth"), ("ibis.BOOST", "Ibis Boost")];
+/// Its three-way ones as (preset key, parameter name, positions, default): the slides left to right, the gain modes top to bottom.
+pub const IBIS_SELECTS: [(&str, &str, [&str; 3], i32); 6] = [
+    ("ibis.PRE EQ", "Ibis Pre EQ", ["OFF", "HALF", "FULL"], 0),
+    ("ibis.BRIGHT", "Ibis Bright 2", ["OFF", "HALF", "FULL"], 0),
+    ("ibis.BRIGHT 3", "Ibis Bright 3", ["OFF", "HALF", "FULL"], 0),
+    ("ibis.BRIGHT 4", "Ibis Bright 4", ["OFF", "HALF", "FULL"], 0),
+    ("ibis.MODE 3", "Ibis Mode 3", ["HOT", "MIDDLE", "PLEXI"], 1),
+    ("ibis.MODE 4", "Ibis Mode 4", ["HOT", "MIDDLE", "80S"], 1),
+];
 
 pub const CAB_KNOBS: [ParamSpec; 4] = [
     p("MIC POS", 0.3, |v| (if v < 0.15 { "CAP" } else if v < 0.6 { "CAP EDGE" } else { "CONE" }).into()),

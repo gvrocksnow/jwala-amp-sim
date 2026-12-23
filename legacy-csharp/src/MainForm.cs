@@ -61,7 +61,7 @@ static class PresetStore
     /// each. A port of rust/src/presets.rs FOLDERS.</summary>
     static readonly (string Name, string[] Starts)[] Folders =
     {
-        ("Myna", new[] { "Myna" }), ("Nightjar", new[] { "Nightjar" }), ("Silverbird", new[] { "Silverbird" }), ("Onyx", new[] { "Onyx" }),
+        ("Myna", new[] { "Myna" }), ("Nightjar", new[] { "Nightjar" }), ("Silverbird", new[] { "Silverbird" }), ("Onyx", new[] { "Onyx" }), ("Ibis", new[] { "Ibis" }),
         ("K-800", new[] { "K-800", "Kestrel" }), ("Wren", new[] { "Wren" }), ("Oriole-100", new[] { "Oriole" }),
     };
     static int FolderOf(string n) => Array.FindIndex(Folders, f => f.Starts.Any(s => n.StartsWith(s, StringComparison.OrdinalIgnoreCase) && (n.Length == s.Length || !char.IsLetterOrDigit(n[s.Length]))));
@@ -193,6 +193,8 @@ public sealed class MainForm : Form
     public void ShowNightjarForScreenshot() { model.Amp.Channel = Jwala.Dsp.Channel.NightjarLead; ShowPage(1); }
     /// <summary>Dev aid: the SILVERBIRD head on the amp page.</summary>
     public void ShowSilverbirdForScreenshot() { model.Amp.Channel = Jwala.Dsp.Channel.SilverbirdCh3; ShowPage(1); }
+    /// <summary>Dev aid: the IBIS head on the amp page, with a few of its switches on.</summary>
+    public void ShowIbisForScreenshot() { var a = model.Amp; a.Channel = Jwala.Dsp.Channel.IbisCh3; foreach (int i in new[] { 1, 2, 5 }) a.IbisSwitch[i] = true; a.IbisSelect[1] = 1; a.IbisSelect[2] = 2; a.IbisSelect[4] = 0; ShowPage("AMP"); }
     /// <summary>Dev aid: the ONYX head on the amp page, with a few of its pulls out.</summary>
     public void ShowOnyxForScreenshot() { var a = model.Amp; a.Channel = Jwala.Dsp.Channel.OnyxLead; a.OnyxDeep = a.OnyxTrebleShift = true; ShowPage(1); }
 

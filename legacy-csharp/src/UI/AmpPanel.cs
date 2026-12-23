@@ -175,11 +175,34 @@ sealed class AmpPanel : WidgetSurface
     const float SGroupW = 0.1949f, SHeaderY0 = 0.1710f, SHeaderY1 = 0.2035f, SLabelW = 0.0400f, SThrowH = 0.0350f;
     Channel silverbirdChannel = Channel.SilverbirdCh3;
 
-    const int HeadOnyx = 0, HeadK800 = 1, HeadWren = 2, HeadOriole = 3, HeadMyna = 4, HeadNightjar = 5, HeadSilverbird = 6;
+    // ---- IBIS (a port of the Rust amp page's ibis_page): an ivory four-channel head based on the Bogner Ecstasy 104BV, at the size of an Ecstasy 104BV and with its
+    // controls standing where that head's do. tools/cut_ibis.py builds its faceplate and sprites from concepts/ibis_E_9105.png and prints
+    // these positions as fractions of ibis_head.png.
+    /// <summary>The knobs (IbisKnob order, but for the last, PRESENCE, which is on the rear panel).</summary>
+    static readonly float[] IKnobX = { 0.4863f, 0.4352f, 0.3831f, 0.3326f, 0.2816f, 0.2305f, 0.1795f, 0.1220f, 0.8700f, 0.8119f, 0.7517f, 0.6996f, 0.6475f, 0.5965f, 0.5443f };
+    const float IKnobY = 0.8075f, INameY = 0.7147f, IKnobTexD = 0.0460f, IKnobD = 0.0333f;
+    /// <summary>Each channel's two lamps, under its VOLUME and its GAIN.</summary>
+    static readonly float[,] ILampX = { { 0.2305f, 0.4863f }, { 0.1795f, 0.4352f }, { 0.5965f, 0.8700f }, { 0.5443f, 0.8119f } };
+    const float ILampY = 0.8850f, ILampD = 0.0113f;
+    static readonly Color[] ILampGlow = { Color.FromArgb(60, 235, 70), Color.FromArgb(50, 140, 255), Color.FromArgb(255, 50, 45), Color.FromArgb(160, 60, 255) };
+    /// <summary>The slide switches: SCOOP, DEPTH and SHIFT (IbisSwitch index), PRE EQ and the BRIGHTs (IbisSelect index).</summary>
+    static readonly (float X, int I)[] ISlide2 = { (0.2569f, IbisKnob.Scoop), (0.6228f, IbisKnob.Depth), (0.6733f, IbisKnob.Shift) };
+    static readonly (float X, int I)[] ISlide3 = { (0.4605f, IbisKnob.PreEq), (0.4084f, IbisKnob.Bright2), (0.8404f, IbisKnob.Bright3), (0.7824f, IbisKnob.Bright4) };
+    const float ISlideY = 0.6925f, ISlideD = 0.0183f;
+    /// <summary>Channel 3's and 4's gain mode toggles, over their MODERNs.</summary>
+    static readonly float[] IModeX = { 0.8404f, 0.7824f };
+    const float IModeY = 0.7825f, IModernY = 0.8809f, IMiniD = 0.0244f, IStandbyD = 0.0334f;
+    static readonly PointF IJewel = new(0.0790f, 0.7133f), IStandby = new(0.0790f, 0.8199f), IButton = new(0.9156f, 0.7105f), IBoost = new(0.9156f, 0.7812f);
+    /// <summary>The head's width in cabinet widths: 27 in on a 30 3/4 in 4x12.</summary>
+    const float IWidth = 0.878f;
+    static readonly string[] IToggleImg = { "ibis_toggle_up.png", "ibis_toggle_mid.png", "ibis_toggle_down.png" };
+    Channel ibisChannel = Channel.IbisCh3;
+
+    const int HeadOnyx = 0, HeadK800 = 1, HeadWren = 2, HeadOriole = 3, HeadMyna = 4, HeadNightjar = 5, HeadSilverbird = 6, HeadIbis = 7;
     /// <summary>The order the HEAD dropdown lists the heads in.</summary>
-    static readonly int[] HeadOrder = { HeadMyna, HeadNightjar, HeadSilverbird, HeadOnyx, HeadK800, HeadWren, HeadOriole };
+    static readonly int[] HeadOrder = { HeadMyna, HeadNightjar, HeadSilverbird, HeadOnyx, HeadIbis, HeadK800, HeadWren, HeadOriole };
     /// <summary>The head that plays the current channel.</summary>
-    int CurHead => Channels.IsSilverbird(m.Amp.Channel) ? HeadSilverbird : Channels.IsNightjar(m.Amp.Channel) ? HeadNightjar : Channels.IsMyna(m.Amp.Channel) ? HeadMyna : Channels.IsOriole(m.Amp.Channel) ? HeadOriole : Channels.IsK800(m.Amp.Channel) ? HeadK800 : m.Amp.Channel == Channel.Acoustic ? HeadWren : HeadOnyx;
+    int CurHead => Channels.IsIbis(m.Amp.Channel) ? HeadIbis : Channels.IsSilverbird(m.Amp.Channel) ? HeadSilverbird : Channels.IsNightjar(m.Amp.Channel) ? HeadNightjar : Channels.IsMyna(m.Amp.Channel) ? HeadMyna : Channels.IsOriole(m.Amp.Channel) ? HeadOriole : Channels.IsK800(m.Amp.Channel) ? HeadK800 : m.Amp.Channel == Channel.Acoustic ? HeadWren : HeadOnyx;
     bool K800 => CurHead == HeadK800;
 
     public AmpPanel(RigModel m) { this.m = m; BackColor = Slate; }
@@ -203,6 +226,7 @@ sealed class AmpPanel : WidgetSurface
         ("MYNA", "2-channel lead, Soldano SLO-100", "myna_head.png"),
         ("NIGHTJAR", "Three-channel 100 W, EVH 5150III 6L6", "nightjar_head.png"),
         ("SILVERBIRD", "Three-channel 100 W, Mesa Dual Rectifier", "silverbird_head.png"),
+        ("IBIS", "4-channel, Bogner Ecstasy 104BV", "ibis_head.png"),
     };
     /// <summary>The HEAD dropdown is open.</summary>
     bool headMenu;
@@ -269,6 +293,15 @@ sealed class AmpPanel : WidgetSurface
             foreach (var f in SMode.Concat(SWatt).Append(SPower).Append(SStandby)) Put("silverbird_toggle_up.png", f, SToggleD);
             for (int i = 0; i < 3; i++) Put(i == 2 ? "silverbird_led_on.png" : "silverbird_led_off.png", SLed[i], SLedD);
             Put("silverbird_lamp_on.png", SLamp, SLampD);
+            return;
+        }
+        if (img == "ibis_head.png")
+        {
+            // the IBIS's panel is bare: its knobs, toggles and lamps, on channel 3
+            void I(string n, float fx, float fy, float d) => g.DrawImage(Assets.Image(n), Centered(new PointF(h.X + h.Width * fx, h.Y + h.Height * fy), h.Width * d, h.Width * d));
+            foreach (var fx in IKnobX) { I("ibis_knob.png", fx, IKnobY, IKnobTexD); I("ibis_pointer.png", fx, IKnobY, IKnobTexD); }
+            for (int j = 0; j < 2; j++) I("ibis_lamp3.png", ILampX[2, j], ILampY, ILampD);
+            I("ibis_lamp3.png", IJewel.X, IJewel.Y, ILampD * 1.75f);
             return;
         }
         if (img == "myna_head.png")
@@ -394,7 +427,8 @@ sealed class AmpPanel : WidgetSurface
         else if (cur == HeadMyna) mynaChannel = m.Amp.Channel;
         else if (cur == HeadNightjar) nightjarChannel = m.Amp.Channel;
         else if (cur == HeadSilverbird) silverbirdChannel = m.Amp.Channel;
-        m.Amp.Channel = to switch { HeadK800 => k800Channel, HeadWren => Channel.Acoustic, HeadOriole => orioleChannel, HeadMyna => mynaChannel, HeadNightjar => nightjarChannel, HeadSilverbird => silverbirdChannel, _ => onyxChannel };
+        else if (cur == HeadIbis) ibisChannel = m.Amp.Channel;
+        m.Amp.Channel = to switch { HeadK800 => k800Channel, HeadWren => Channel.Acoustic, HeadOriole => orioleChannel, HeadMyna => mynaChannel, HeadNightjar => nightjarChannel, HeadSilverbird => silverbirdChannel, HeadIbis => ibisChannel, _ => onyxChannel };
         Relayout();
     }
 
@@ -1230,6 +1264,152 @@ sealed class AmpPanel : WidgetSurface
         g.DrawImage(headImg, head);
     }
 
+    void ArrangeIbis(Rectangle r)
+    {
+        var headImg = Assets.Image("ibis_head.png");
+        var cabImg = Assets.Image("amp_cab.png");
+        var a = m.Amp;
+        float hw = Math.Max(600, Math.Min(1400, (r.Width - 100) / CabW));
+        float cw = hw * CabW, sw = cw * IWidth;
+        head = new RectangleF(r.X + (r.Width - sw) / 2, r.Y + 118, sw, sw * headImg.Height / headImg.Width);
+        cab = new RectangleF(r.X + (r.Width - cw) / 2, head.Bottom - head.Height * 0.004f, cw, cw * cabImg.Height / cabImg.Width);
+        var line = Color.FromArgb(150, 40, 34, 28);
+        void Ring(Graphics g, PointF c, float d) { using var pen = new Pen(line, 1.4f); g.DrawEllipse(pen, Centered(c, d, d)); }
+        void Frame(Graphics g, RectangleF b) { using var pen = new Pen(Color.FromArgb(130, line)); using var path = Gfx.Round(b, 2); g.DrawPath(pen, path); }
+        void Click(RectangleF b, Action<Graphics, RectangleF, bool> paint, Action act, RectangleF? hit = null) =>
+            W.Add(new CustomWidget { Bounds = b, Hit = hit ?? RectangleF.Empty, OnPaint = (g, q, hot, _) => paint(g, q, hot), OnDown = (_, s) => { act(); s.Invalidate(); } });
+
+        var face = Assets.Image("ibis_pointer.png");
+        var knobImg = Assets.Image("ibis_knob.png");
+        const float Tex = IKnobTexD / IKnobD;
+        void Dial(int i, PointF c, float d) => W.Add(new KnobWidget(a.Ibis[i], knobImg) { Bounds = Centered(c, d, d), ImgScale = Tex, Face = face, FaceScale = Tex, ShadowBaked = true });
+        for (int i = 0; i < IKnobX.Length; i++) Dial(i, At(IKnobX[i], IKnobY), sw * IKnobD);
+
+        // the channels: a click on either lamp, or the VOLUME or GAIN name over it, selects one
+        float ld = sw * ILampD;
+        for (int i = 0; i < 4; i++)
+            for (int j = 0; j < 2; j++)
+            {
+                int n = i;
+                var ch = Channel.IbisCh1 + i;
+                var c = At(ILampX[i, j], ILampY);
+                Click(Centered(c, ld * 3.2f, ld * 3.2f), (g, _, hot) =>
+                {
+                    bool on = a.Channel == ch;
+                    if (on) LampGlow(g, c, ld * 3.2f, Color.FromArgb(130, ILampGlow[n]));
+                    g.DrawImage(Assets.Image(on ? $"ibis_lamp{n + 1}.png" : $"ibis_lamp{n + 1}_off.png"), Centered(c, ld, ld));
+                    if (hot) Ring(g, c, ld * 1.25f);
+                }, () => a.Channel = ch, new RectangleF(c.X - ld * 1.3f, c.Y - ld * 0.6f, ld * 2.6f, ld * 1.5f));
+                Click(Centered(At(ILampX[i, j], INameY), sw * 0.030f, head.Height * 0.028f), (_, _, _) => { }, () => a.Channel = ch);
+            }
+
+        // the slides: a click moves one to its next position
+        float sd = sw * ISlideD;
+        void Slide(float fx, Func<int> pos, Action next)
+        {
+            var c = At(fx, ISlideY);
+            var b = new RectangleF(c.X - sd * 0.52f, c.Y - sd * 0.42f, sd * 1.04f, sd * 1.2f);
+            Click(RectangleF.Union(b, Centered(c, sd, sd)), (g, _, hot) =>
+            {
+                g.DrawImage(Assets.Image($"ibis_slide_{pos()}.png"), Centered(c, sd, sd));
+                if (hot) Frame(g, b);
+            }, next, b);
+        }
+        foreach (var (fx, i) in ISlide2) Slide(fx, () => a.IbisSwitch[i] ? 2 : 0, () => a.IbisSwitch[i] = !a.IbisSwitch[i]);
+        foreach (var (fx, i) in ISlide3) Slide(fx, () => a.IbisSelect[i], () => a.IbisSelect[i] = (a.IbisSelect[i] + 1) % 3);
+
+        // channel 3's and 4's stacks: a click on a gain mode's position or name throws the toggle there; MODERN is up for on
+        float td = sw * IMiniD;
+        for (int n = 0; n < 2; n++)
+        {
+            int mode = IbisKnob.Mode3 + n, modern = IbisKnob.Modern3 + n;
+            var c = At(IModeX[n], IModeY);
+            float th = td * 0.44f;
+            var area = new RectangleF(c.X - sd * 0.52f, c.Y - 1.5f * th - td * 0.05f, sd * 1.04f, th * 3);
+            // (painted under its three positions; it takes no clicks itself)
+            W.Add(new CustomWidget { Bounds = RectangleF.Union(area, Centered(c, td, td)), Hit = new RectangleF(-9, -9, 1, 1), OnPaint = (g, _, _, _) => g.DrawImage(Assets.Image(IToggleImg[a.IbisSelect[mode]]), Centered(c, td, td)) });
+            for (int k = 0; k < 3; k++)
+            {
+                int pos = k;
+                var b = new RectangleF(area.X, area.Y + k * th, area.Width, th);
+                Click(b, (g, q, hot) => { if (hot) Frame(g, q); }, () => a.IbisSelect[mode] = pos);
+            }
+            var mc = At(IModeX[n], IModernY);
+            Click(Centered(mc, td, td), (g, _, hot) =>
+            {
+                g.DrawImage(Assets.Image(IToggleImg[a.IbisSwitch[modern] ? 0 : 2]), Centered(mc, td, td));
+                if (hot) Ring(g, mc, td * 0.4f);
+            }, () => a.IbisSwitch[modern] = !a.IbisSwitch[modern], new RectangleF(mc.X - sd * 0.52f, mc.Y - td * 0.64f, sd * 1.04f, td * 1.1f));
+        }
+
+        // CHANNEL steps through the four; BOOST lights while it is on
+        float bd = ld * 1.25f;
+        RectangleF Area(PointF c) => new(c.X - sw * 0.016f, c.Y - bd * 1.45f, sw * 0.032f, bd * 2.1f);
+        var cc = At(IButton.X, IButton.Y);
+        Click(Centered(cc, bd * 1.3f, bd * 1.3f), (g, _, hot) => { g.DrawImage(Assets.Image("ibis_button.png"), Centered(cc, bd, bd)); if (hot) Ring(g, cc, bd * 1.2f); },
+            () => a.Channel = Channel.IbisCh1 + (a.Channel - Channel.IbisCh1 + 1) % 4, Area(cc));
+        var bc = At(IBoost.X, IBoost.Y);
+        Click(Centered(bc, bd * 3, bd * 3), (g, _, hot) =>
+        {
+            bool on = a.IbisSwitch[IbisKnob.Boost];
+            if (on) LampGlow(g, bc, bd * 3, Color.FromArgb(120, ILampGlow[2]));
+            g.DrawImage(Assets.Image(on ? "ibis_lamp3.png" : "ibis_lamp3_off.png"), Centered(bc, bd, bd));
+            if (hot) Ring(g, bc, bd * 1.2f);
+        }, () => a.IbisSwitch[IbisKnob.Boost] = !a.IbisSwitch[IbisKnob.Boost], Area(bc));
+
+        // the jewel is the power switch, lit while audio runs; STANDBY's toggle is up for PLAY
+        var jc = At(IJewel.X, IJewel.Y);
+        float jd = ld * 1.75f;
+        power = Centered(jc, jd, jd);
+        Click(Centered(jc, jd * 2.4f, jd * 2.4f), (g, _, hot) =>
+        {
+            bool on = PowerOn();
+            if (on) LampGlow(g, jc, jd * 2.4f, Color.FromArgb(110, ILampGlow[2]));
+            g.DrawImage(Assets.Image(on ? "ibis_lamp3.png" : "ibis_lamp3_off.png"), Centered(jc, jd, jd));
+            if (hot) Ring(g, jc, jd * 1.12f);
+        }, () => PowerClicked?.Invoke(), Centered(jc, jd * 1.2f, jd * 1.2f));
+        var sc = At(IStandby.X, IStandby.Y);
+        float std = sw * IStandbyD;
+        Click(Centered(sc, std, std), (g, _, hot) => { g.DrawImage(Assets.Image(IToggleImg[a.Standby ? 2 : 0]), Centered(sc, std, std)); if (hot) Ring(g, sc, std * 0.4f); },
+            () => a.Standby = !a.Standby, Centered(sc, sw * 0.034f, std * 1.5f));
+
+        // the rear panel's PRESENCE, on a strip above the head
+        using var f = Fonts.Get("Segoe UI", 7.5f, FontStyle.Bold);
+        float lw = TextRenderer.MeasureText(a.Ibis[IbisKnob.Presence].Name, f, Size.Empty, TextFormatFlags.NoPadding).Width + 8;
+        Dial(IbisKnob.Presence, new PointF(r.X + 33 + 84 + lw + 17, r.Y + 78 + 10), 32);
+    }
+
+    void PaintIbisStatic(Graphics g)
+    {
+        var r = View;
+        using (var bg = new SolidBrush(Slate)) g.FillRectangle(bg, r);
+        using (var tf = Fonts.Get("Segoe UI Semibold", 15f))
+        using (var tb = new SolidBrush(Color.FromArgb(240, 242, 245)))
+            g.DrawString("AMPLIFIER", tf, tb, 30, 20, Gfx.Typo);
+        using (var sf = Fonts.Get("Segoe UI", 9f))
+        using (var sbr = new SolidBrush(Color.FromArgb(150, 205, 210, 220)))
+            g.DrawString("IBIS: a four-channel 100 W EL34 head based on the Bogner Ecstasy 104BV — click a lamp, a VOLUME or a GAIN name for its channel, drag knobs (Shift = fine, double-click = reset)", sf, sbr, 33, 52, Gfx.Typo);
+        using (var rf = Fonts.Get("Segoe UI", 7.5f, FontStyle.Bold))
+        using (var rb = new SolidBrush(Gfx.Dim))
+            g.DrawString("REAR PANEL", rf, rb, new RectangleF(33, 78, 84, 20), Gfx.Format(StringAlignment.Near, StringAlignment.Center, true, StringTrimming.None));
+        using (var kf = Fonts.Get("Segoe UI", 7.5f, FontStyle.Bold))
+        using (var kb = new SolidBrush(Color.FromArgb(196, 200, 208)))
+            foreach (var k in W.OfType<KnobWidget>().Where(k => k.Bounds.Bottom < head.Y + head.Height * 0.1f))
+                g.DrawString(k.P.Name, kf, kb, new RectangleF(k.Bounds.X - 100, 78, 92, 20), Gfx.Format(StringAlignment.Far, StringAlignment.Center, true, StringTrimming.None));
+        HeadLabel(g, r);
+        var headImg = Assets.Image("ibis_head.png");
+        var cabImg = Assets.Image("amp_cab.png");
+        float u = head.Width / 1.6f;
+        SoftShadows.Cast(g, r.Size, og => { og.DrawImage(cabImg, cab); og.DrawImage(headImg, head); }, null, new[]
+        {
+            new SoftShadows.Term(u * 0.012f, u * 0.006f, u * 0.01f, 0.6f),
+            new SoftShadows.Term(u * 0.07f, u * 0.035f, u * 0.05f, 0.5f),
+            new SoftShadows.Term(u * 0.16f, u * 0.08f, u * 0.16f, 0.4f),
+        });
+        g.DrawImage(cabImg, cab);
+        g.DrawImage(headImg, head);
+    }
+
     /// <summary>The MYNA's tubes follow the power: the filaments take a little longer to come up than to fade.</summary>
     public override void Tick()
     {
@@ -1310,7 +1490,7 @@ sealed class AmpPanel : WidgetSurface
 
     /// <summary>"HEAD" beside the head dropdown.</summary>
     // The legal notice at the foot of the HEAD dropdown: the real amps the heads are based on are named only to describe them.
-    internal const string TrademarkNotice = "Marshall, JCM800, Orange, Rockerverb, Soldano, SLO-100, EVH, 5150III, Mesa/Boogie, Mark IIC+ and Dual Rectifier are trademarks or registered trademarks of their respective owners (e.g. Boutique Amps Distribution for Soldano and SLO-100). They are named only to identify the amps whose sound was studied. Jwala is not affiliated with or endorsed by them.";
+    internal const string TrademarkNotice = "Marshall, JCM800, Orange, Rockerverb, Soldano, SLO-100, EVH, 5150III, Mesa/Boogie, Mark IIC+, Dual Rectifier, Bogner and Ecstasy are trademarks or registered trademarks of their respective owners. They are named only to identify the amps whose sound or design was studied. Jwala is not affiliated with or endorsed by them.";
 
     // the notice's height wrapped to `width` at 7 pt
     static float NoticeHeight(float width)
@@ -1366,6 +1546,7 @@ sealed class AmpPanel : WidgetSurface
             case HeadMyna: ArrangeMyna(r); break;
             case HeadNightjar: ArrangeNightjar(r); break;
             case HeadSilverbird: ArrangeSilverbird(r); break;
+            case HeadIbis: ArrangeIbis(r); break;
             default: ArrangeOnyx(r); break;
         }
         ArrangeHeadSelect(r);
@@ -1498,6 +1679,7 @@ sealed class AmpPanel : WidgetSurface
         if (CurHead == HeadMyna) { PaintMynaStatic(g); return; }
         if (CurHead == HeadNightjar) { PaintNightjarStatic(g); return; }
         if (CurHead == HeadSilverbird) { PaintSilverbirdStatic(g); return; }
+        if (CurHead == HeadIbis) { PaintIbisStatic(g); return; }
         PaintOnyxStatic(g);
     }
 

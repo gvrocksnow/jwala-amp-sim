@@ -66,6 +66,9 @@ public sealed class RigModel
         d["onyx.LEAD BRIGHT"] = Amp.OnyxLeadBright ? 1 : 0;
         d["onyx.EQ"] = Amp.OnyxEq;
         d["onyx.CLASS A"] = Amp.OnyxClassA ? 1 : 0;
+        foreach (var p in Amp.Ibis) d["ibis." + p.Name] = p.Value;
+        for (int i = 0; i < IbisKnob.Switches.Length; i++) d["ibis." + IbisKnob.Switches[i]] = Amp.IbisSwitch[i] ? 1 : 0;
+        for (int i = 0; i < IbisKnob.Selects.Length; i++) d["ibis." + IbisKnob.Selects[i].Key] = Amp.IbisSelect[i];
         d["cab.ON"] = Cab.Enabled ? 1 : 0; d["cab.MODEL"] = Cab.Model;
         foreach (var p in Cab.Knobs) d["cab." + p.Name] = p.Value;
         d["eq.ON"] = Eq.Enabled ? 1 : 0;
@@ -116,6 +119,9 @@ public sealed class RigModel
         Amp.OnyxLeadBright = Get("onyx.LEAD BRIGHT", 0) > 0.5f;
         Amp.OnyxEq = Math.Clamp((int)Math.Round(Get("onyx.EQ", OnyxKnob.EqAuto)), 0, 2);
         Amp.OnyxClassA = Get("onyx.CLASS A", 0) > 0.5f;
+        foreach (var p in Amp.Ibis) p.Value = Get("ibis." + p.Name, p.Default);
+        for (int i = 0; i < IbisKnob.Switches.Length; i++) Amp.IbisSwitch[i] = Get("ibis." + IbisKnob.Switches[i], 0) > 0.5f;
+        for (int i = 0; i < IbisKnob.Selects.Length; i++) Amp.IbisSelect[i] = Math.Clamp((int)Math.Round(Get("ibis." + IbisKnob.Selects[i].Key, IbisKnob.Selects[i].Default)), 0, 2);
         Cab.Enabled = Get("cab.ON", 1) > 0.5f;
         int m = (int)Get("cab.MODEL", 0); Cab.Model = m == 3 && Cab.IrData == null ? 0 : m;
         foreach (var p in Cab.Knobs) p.Value = Get("cab." + p.Name, p.Default);
@@ -266,6 +272,10 @@ public static class FactoryPresets
         ("Onyx Clean", S("amp.CHANNEL=17 onyx.VOLUME 1=0.45 onyx.BRIGHT=1 onyx.TREBLE=0.55 onyx.BASS=0.45 onyx.MIDDLE=0.45 onyx.MASTER=0.6 onyx.PRESENCE=0.4 onyx.REVERB=0.35 chorus.MIX=0.25 chorus.ON=1")),
         ("Onyx Crunch Rhythm", S("amp.CHANNEL=18 onyx.VOLUME 1=0.75 onyx.TREBLE=0.7 onyx.BASS=0.2 onyx.MIDDLE=0.25 onyx.MASTER=0.45 onyx.LEAD DRIVE=0.6 onyx.LEAD MASTER=0.5 onyx.PRESENCE=0.4 onyx.TREBLE SHIFT=1 onyx.DEEP=1 onyx.EQ=0 onyx.EQ 80=0.72 onyx.EQ 240=0.55 onyx.EQ 750=0.25 onyx.EQ 2200=0.62 onyx.EQ 6600=0.66 doubler.ON=1")),
         ("Onyx Liquid Lead", S("amp.CHANNEL=18 onyx.VOLUME 1=0.75 onyx.TREBLE=0.6 onyx.BASS=0.3 onyx.MIDDLE=0.6 onyx.MASTER=0.5 onyx.LEAD DRIVE=0.75 onyx.LEAD MASTER=0.5 onyx.PRESENCE=0.35 onyx.REVERB=0.2 onyx.EQ=0 onyx.EQ 80=0.55 onyx.EQ 240=0.55 onyx.EQ 750=0.5 onyx.EQ 2200=0.58 onyx.EQ 6600=0.5 delay.FEEDBACK=0.35 delay.MIX=0.2 delay.ON=1")),
+        ("Ibis Clean", S("amp.CHANNEL=19 ibis.GAIN 1=0.35 ibis.BASS 1-2=0.5 ibis.MIDDLE 1-2=0.5 ibis.TREBLE 1-2=0.55 ibis.VOLUME 1=0.6 ibis.SCOOP 1=1 chorus.MIX=0.25 chorus.ON=1 reverb.MIX=0.25 reverb.ON=1")),
+        ("Ibis Crunch", S("amp.CHANNEL=20 ibis.GAIN 2=0.5 ibis.BASS 1-2=0.55 ibis.MIDDLE 1-2=0.6 ibis.TREBLE 1-2=0.55 ibis.VOLUME 2=0.5 reverb.DECAY=0.3 reverb.MIX=0.15 reverb.ON=1")),
+        ("Ibis Modern Rhythm", S("amp.CHANNEL=21 ibis.GAIN 3=0.5 ibis.BASS 3-4=0.55 ibis.MIDDLE 3-4=0.5 ibis.TREBLE 3-4=0.55 ibis.VOLUME 3=0.5 ibis.PRESENCE=0.55 ibis.MODERN 3=1 ibis.DEPTH=1 doubler.ON=1")),
+        ("Ibis Singing Lead", S("amp.CHANNEL=22 ibis.GAIN 4=0.6 ibis.BASS 3-4=0.5 ibis.MIDDLE 3-4=0.65 ibis.TREBLE 3-4=0.5 ibis.VOLUME 4=0.5 ibis.PRESENCE=0.45 ibis.SHIFT=1 delay.FEEDBACK=0.35 delay.MIX=0.2 delay.ON=1 reverb.MIX=0.2 reverb.ON=1")),
         ("Aggro Lush", S("amp.CHANNEL=10 cab.DISTANCE=0.12 cab.HIGH CUT=1 cab.LOW CUT=0 cab.MIC POS=0.24 delay.ON=1 eq.125=0.433 eq.16K=0.512 eq.1K=0.568 eq.250=0.458 eq.2K=0.596 eq.4K=0.604 eq.500=0.489 eq.63=0.447 eq.8K=0.578 eq.ON=1 myna.BASS=0.432 myna.DEPTH=0.853 myna.MASTER=0.75 myna.MIDDLE=0.532 myna.OD BRIGHT=1 myna.OVERDRIVE GAIN=0.275 myna.OVERDRIVE VOLUME=0.873 myna.PRESENCE=1 myna.TREBLE=1 reverb.DECAY=0.62 reverb.MIX=0.663 reverb.ON=1 reverb.PREDELAY=0.34 reverb.SHIMMER=1 reverb.TONE=0.7")),
         ("Fuzz Wall", S("amp.CHANNEL=17 onyx.VOLUME 1=0.6 onyx.TREBLE=0.55 onyx.BASS=0.45 onyx.MIDDLE=0.6 onyx.MASTER=0.5 fuzz.ON=1 fuzz.SUSTAIN=0.75 fuzz.TONE=0.45 phaser.MIX=0.4 phaser.ON=1 reverb.MIX=0.25 reverb.ON=1")),
         ("Rodent Grunge", S("amp.CHANNEL=17 onyx.VOLUME 1=0.65 onyx.TREBLE=0.55 onyx.BASS=0.45 onyx.MIDDLE=0.6 onyx.MASTER=0.5 onyx.DEEP=1 chorus.MIX=0.4 chorus.ON=1 chorus.RATE=0.25 dist.DIST=0.65 dist.FILTER=0.4 dist.ON=1 doubler.ON=1")),

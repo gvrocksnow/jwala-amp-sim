@@ -56,6 +56,10 @@ pub struct TubeParams {
     pub onyx: Vec<FloatParam>,
     pub onyx_switches: Vec<BoolParam>,
     pub onyx_eq: IntParam,
+    /// The IBIS's knobs (`spec::IBIS_KNOBS`) and switches (`spec::IBIS_SWITCHES`, `spec::IBIS_SELECTS`).
+    pub ibis: Vec<FloatParam>,
+    pub ibis_switches: Vec<BoolParam>,
+    pub ibis_selects: Vec<IntParam>,
     pub cab_on: BoolParam,
     pub cab_model: IntParam,
     pub cab: Vec<FloatParam>,
@@ -128,6 +132,9 @@ impl Default for TubeParams {
             onyx: spec::ONYX_KNOBS.iter().map(|p| knob("Onyx", p)).collect(),
             onyx_switches: spec::ONYX_SWITCHES.iter().map(|(_, n)| BoolParam::new(*n, false)).collect(),
             onyx_eq: IntParam::new("Onyx EQ Switch", spec::onyx::EQ_AUTO, IntRange::Linear { min: 0, max: 2 }).with_value_to_string(Arc::new(|v| spec::ONYX_EQ[v.clamp(0, 2) as usize].to_string())),
+            ibis: spec::IBIS_KNOBS.iter().map(|p| knob("Ibis", p)).collect(),
+            ibis_switches: spec::IBIS_SWITCHES.iter().map(|(_, n)| BoolParam::new(*n, false)).collect(),
+            ibis_selects: spec::IBIS_SELECTS.iter().map(|&(_, n, names, d)| IntParam::new(n, d, IntRange::Linear { min: 0, max: 2 }).with_value_to_string(Arc::new(move |v| names[v.clamp(0, 2) as usize].to_string()))).collect(),
             cab_on: BoolParam::new("Cab On", true),
             cab_model: IntParam::new("Cab Model", 0, IntRange::Linear { min: 0, max: 3 })
                 .with_value_to_string(Arc::new(|v| spec::CAB_MODELS[v.clamp(0, 3) as usize].to_string())),
@@ -156,6 +163,8 @@ pub enum Knob {
     Silverbird(usize),
     /// `spec::ONYX_KNOBS`
     Onyx(usize),
+    /// `spec::IBIS_KNOBS`
+    Ibis(usize),
     Cab(usize),
     Eq(usize),
     Pre(usize, usize),
@@ -172,6 +181,7 @@ impl TubeParams {
             Knob::Nightjar(i) => &self.nightjar[i],
             Knob::Silverbird(i) => &self.silverbird[i],
             Knob::Onyx(i) => &self.onyx[i],
+            Knob::Ibis(i) => &self.ibis[i],
             Knob::Cab(i) => &self.cab[i],
             Knob::Eq(i) => &self.eq[i],
             Knob::Pre(f, i) => &self.pre[f].knobs[i],
@@ -188,6 +198,7 @@ impl TubeParams {
             Knob::Nightjar(i) => &spec::NIGHTJAR_KNOBS[i],
             Knob::Silverbird(i) => &spec::SILVERBIRD_KNOBS[i],
             Knob::Onyx(i) => &spec::ONYX_KNOBS[i],
+            Knob::Ibis(i) => &spec::IBIS_KNOBS[i],
             Knob::Cab(i) => &spec::CAB_KNOBS[i],
             Knob::Eq(i) => &spec::EQ_KNOBS[i],
             Knob::Pre(f, i) => &spec::PRE[f].params[i],
@@ -241,6 +252,9 @@ impl TubeParams {
                 onyx: std::array::from_fn(|i| self.onyx[i].value()),
                 onyx_switches: std::array::from_fn(|i| self.onyx_switches[i].value()),
                 onyx_eq: self.onyx_eq.value() as u8,
+                ibis: std::array::from_fn(|i| self.ibis[i].value()),
+                ibis_switches: std::array::from_fn(|i| self.ibis_switches[i].value()),
+                ibis_selects: std::array::from_fn(|i| self.ibis_selects[i].value() as u8),
             },
             cab: CabState {
                 enabled: self.cab_on.value(),
@@ -311,6 +325,15 @@ impl TubeParams {
             d.insert(k.to_string(), p.value() as i32 as f32);
         }
         d.insert("onyx.EQ".into(), self.onyx_eq.value() as f32);
+        for (p, s) in self.ibis.iter().zip(&spec::IBIS_KNOBS) {
+            d.insert(format!("ibis.{}", s.name), p.value());
+        }
+        for (p, (k, ..)) in self.ibis_selects.iter().zip(&spec::IBIS_SELECTS) {
+            d.insert(k.to_string(), p.value() as f32);
+        }
+        for (p, (k, _)) in self.ibis_switches.iter().zip(&spec::IBIS_SWITCHES) {
+            d.insert(k.to_string(), p.value() as i32 as f32);
+        }
         d.insert("cab.ON".into(), self.cab_on.value() as i32 as f32);
         d.insert("cab.MODEL".into(), self.cab_model.value() as f32);
         for (p, s) in self.cab.iter().zip(&spec::CAB_KNOBS) {
@@ -376,6 +399,15 @@ impl TubeParams {
             v.push((k.to_string(), p.as_ptr(), "Onyx".into()));
         }
         v.push(("onyx.EQ".into(), self.onyx_eq.as_ptr(), "Onyx".into()));
+        for (p, s) in self.ibis.iter().zip(&spec::IBIS_KNOBS) {
+            v.push((format!("ibis.{}", s.name), p.as_ptr(), "Ibis".into()));
+        }
+        for (p, (k, ..)) in self.ibis_selects.iter().zip(&spec::IBIS_SELECTS) {
+            v.push((k.to_string(), p.as_ptr(), "Ibis".into()));
+        }
+        for (p, (k, _)) in self.ibis_switches.iter().zip(&spec::IBIS_SWITCHES) {
+            v.push((k.to_string(), p.as_ptr(), "Ibis".into()));
+        }
         v.push(("cab.ON".into(), self.cab_on.as_ptr(), "Cab".into()));
         v.push(("cab.MODEL".into(), self.cab_model.as_ptr(), "Cab".into()));
         for (p, s) in self.cab.iter().zip(&spec::CAB_KNOBS) {

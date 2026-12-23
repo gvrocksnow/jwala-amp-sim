@@ -43,6 +43,7 @@ static class Program
         else if (page == "nightjar") f.ShowNightjarForScreenshot();
         else if (page == "silverbird") f.ShowSilverbirdForScreenshot();
         else if (page == "onyx") f.ShowOnyxForScreenshot();
+        else if (page == "ibis") f.ShowIbisForScreenshot();
         else if (page != null) f.ShowPage(page);
         Application.DoEvents();
         using var bmp = new System.Drawing.Bitmap(f.Width, f.Height);

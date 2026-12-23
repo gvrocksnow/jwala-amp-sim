@@ -14,9 +14,11 @@
 //! amp whose valves, rectifier, supply and feedback are switched with the channel, at 8x.
 //! Channels 17 and 18 are the ONYX head's RHYTHM and LEAD: its own preamp and graphic EQ (`amp_onyx`), the spring tank and a SIMUL or
 //! CLASS A power amp, at 8x.
+//! Channels 19 to 22 are the IBIS head's four: its own preamp with two tone sections (`amp_ibis`) and four EL34s, at 8x.
 
 use super::acoustic::AcousticSim;
 use super::amp_hg;
+use super::amp_ibis::{self, Ibis};
 use super::amp_k800::K800;
 use super::amp_myna::{self, Myna};
 use super::amp_nightjar::{self, Nightjar};
@@ -90,6 +92,10 @@ pub struct AmpEngine {
     x_hp: Biquad,
     x_pa: [PowerAmp; 2],
     x_class_a: usize,
+    /// The IBIS: preamp (with its tone stacks), power amp input high-pass and power amp, at 8x.
+    ibis: Ibis,
+    i_hp: Biquad,
+    i_pa: PowerAmp,
 }
 
 /// Level out of the MYNA's (LEAD II's) tone stack into its power amp.
@@ -117,6 +123,8 @@ const ONYX_RHYTHM: u8 = 17;
 /// The ONYX's spring return level at REVERB 10, and its fixed depth: its DEEP is in the preamp.
 const ONYX_REVERB: f64 = 1.2;
 const ONYX_DEPTH: f64 = 0.2;
+/// The IBIS's channels (1 to 4).
+const IBIS_CH1: u8 = 19;
 /// Level out of the ORIOLE's dirty tone stack, and its clean channel, into the power amp.
 const ORIOLE_DIRTY_MAKEUP: f64 = 4.0;
 const ORIOLE_CLEAN_MAKEUP: f64 = 7.0;
@@ -194,6 +202,13 @@ impl AmpEngine {
             },
             x_pa: [PowerAmp::with_voicing(fs_os * 2.0, amp_onyx::SIMUL), PowerAmp::with_voicing(fs_os * 2.0, amp_onyx::CLASS_A)],
             x_class_a: 0,
+            ibis: Ibis::new(fs_os * 2.0),
+            i_hp: {
+                let mut b = Biquad::default();
+                b.high_pass(fs_os * 2.0, 30.0, 0.7);
+                b
+            },
+            i_pa: PowerAmp::with_voicing(fs_os * 2.0, amp_ibis::POWER),
         }
     }
 
@@ -233,10 +248,11 @@ impl AmpEngine {
         let my = (MYNA_NORMAL..=MYNA_NORMAL + 1).contains(&p.channel);
         let sb = (SILVERBIRD_CH1..=SILVERBIRD_CH1 + 2).contains(&p.channel);
         let nj = (NIGHTJAR_CLEAN..=NIGHTJAR_CLEAN + 2).contains(&p.channel);
+        let ib = (IBIS_CH1..=IBIS_CH1 + 3).contains(&p.channel);
         let orl = (ORIOLE_CLEAN..=ORIOLE_CLEAN + 1).contains(&p.channel);
         let k = (K800_HIGH..=K800_HIGH + 1).contains(&p.channel);
         // (everything else is the ONYX: the first one's channels, 0 to 2, have already been moved there too)
-        let on = !(sb || nj || my || orl || k);
+        let on = !(ib || sb || nj || my || orl || k);
         let ch = if on { p.channel.clamp(ONYX_RHYTHM, ONYX_RHYTHM + 1) } else { p.channel };
         // whether the last channel was another of this head's (switching between them, the amp keeps running)
         let same_head = |first: u8| (first as i32..=first as i32 + 1).contains(&self.last_ch);
@@ -248,6 +264,14 @@ impl AmpEngine {
                     self.x_pa.iter_mut().for_each(|a| a.reset());
                     self.x_hp.reset();
                     self.reset_tank();
+                    self.x2 = Doubler::new();
+                }
+            } else if ib {
+                // the four channels are the head's own relays
+                if !(IBIS_CH1 as i32..=IBIS_CH1 as i32 + 3).contains(&self.last_ch) {
+                    self.ibis.reset();
+                    self.i_pa.reset();
+                    self.i_hp.reset();
                     self.x2 = Doubler::new();
                 }
             } else if sb {
@@ -431,10 +455,36 @@ impl AmpEngine {
             t_vol = db(-16.0 + 26.0 * v) * (v * 8.0).min(1.0);
             t_rev = ONYX_REVERB * q(o::REVERB).powf(1.6);
         }
+        if ib {
+            use crate::spec::ibis as i;
+            let c = (ch - IBIS_CH1) as usize;
+            // the pair of channels, and which of the two
+            let (row, n) = (c / 2, c % 2);
+            let q = |k: usize| p.ibis[k] as f64;
+            let (sw, sel) = (&p.ibis_switches, &p.ibis_selects);
+            let k = amp_ibis::Knobs {
+                gain: q(row * i::ROW + i::GAIN + n),
+                bass: q(row * i::ROW + i::BASS),
+                middle: q(row * i::ROW + i::MIDDLE),
+                treble: q(row * i::ROW + i::TREBLE),
+                bright: if c == 0 { 0 } else { sel[i::BRIGHT + c - 1] },
+                scoop: sw[i::SCOOP],
+                pre_eq: sel[i::PRE_EQ],
+                modern: sw[i::MODERN + n],
+                shift: sw[i::SHIFT],
+                mode: sel[i::MODE + n],
+                boost: sw[i::BOOST],
+            };
+            self.ibis.set(c, &k, buf.len(), self.fs_os / FACTOR as f64);
+            self.i_pa.set(if row == 0 { amp_ibis::LOW_PRESENCE } else { q(i::PRESENCE) }, amp_ibis::DEPTH[sw[i::DEPTH] as usize]);
+            // the channel's VOLUME, then the MASTER over all four (0 dB at noon)
+            let (v, o) = (q(row * i::ROW + i::VOLUME + n), q(i::MASTER));
+            t_vol = db(-16.0 + 26.0 * v) * (v * 8.0).min(1.0) * db(30.0 * (o - 0.5)) * (o * 8.0).min(1.0);
+        }
         // every head takes real volts at its input jack
         let t_gain = amp_hg::INPUT_VOLTS;
         // power amp drive; the MYNA's is its channel VOLUME times its MASTER, ramped as one (as LEAD II's MASTER was)
-        let t_master = if my { t_vol * t_att } else if nj || sb || on { t_vol } else { db(-16.0 + 26.0 * p.master as f64) };
+        let t_master = if my { t_vol * t_att } else if nj || sb || on || ib { t_vol } else { db(-16.0 + 26.0 * p.master as f64) };
 
         let mut ob = [0.0f64; FACTOR];
         for s in buf.iter_mut() {
@@ -465,6 +515,11 @@ impl AmpEngine {
                         let t = t + (self.tank_prev + f * (self.tank_cur - self.tank_prev)) * self.s_rev;
                         let t = self.onyx.deepen(t) * self.s_master;
                         *w = pa.process(self.x_hp.process(self.onyx.equalise(t)));
+                    }
+                } else if ib {
+                    for w in pair.iter_mut() {
+                        let t = self.ibis.process(*w) * self.i_pa.rail();
+                        *w = self.i_pa.process(self.i_hp.process(t) * self.s_master);
                     }
                 } else if sb {
                     let pa = &mut self.s_pa[self.s_el34];

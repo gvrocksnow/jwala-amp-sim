@@ -106,7 +106,7 @@ pub enum Hit {
     StereoInput,
     Channel(u8),
     /// A head in the amp page's HEAD dropdown (`spec::HEAD_*`): 0 Onyx, 1 KESTREL K-800, 2 WREN, 3 ORIOLE, 4 MYNA,
-    /// 5 NIGHTJAR, 6 SILVERBIRD.
+    /// 5 NIGHTJAR, 6 SILVERBIRD, 7 IBIS.
     AmpModel(u8),
     /// Opens/closes the amp page's HEAD dropdown.
     HeadMenu,
@@ -118,6 +118,10 @@ pub enum Hit {
     /// One of the ONYX's pulls or its SIMUL / CLASS A switch (`spec::ONYX_SWITCHES` index), and its EQ toggle thrown to a position.
     OnyxSwitch(u8),
     OnyxEq(u8),
+    /// One of the IBIS's switches (`spec::IBIS_SWITCHES` index).
+    IbisSwitch(u8),
+    /// One of its three-way switches (`spec::IBIS_SELECTS` index) set to a position.
+    IbisSelect(u8, u8),
     Bright,
     /// The KESTREL K-800's STANDBY toggle.
     Standby,
@@ -257,6 +261,7 @@ pub struct App {
     myna_channel: i32,
     nightjar_channel: i32,
     silverbird_channel: i32,
+    ibis_channel: i32,
     pub tuner: Tuner,
     pub needle: f64,
     pub strobe_phase: f64,
@@ -349,6 +354,7 @@ impl App {
             myna_channel: crate::spec::MYNA_OVERDRIVE,
             nightjar_channel: crate::spec::NIGHTJAR_LEAD,
             silverbird_channel: crate::spec::SILVERBIRD_CH3,
+            ibis_channel: crate::spec::IBIS_CH3,
             tuner: Tuner::default(),
             needle: 0.0,
             strobe_phase: 0.0,
@@ -412,11 +418,11 @@ impl App {
             v.to_bits().hash(&mut h);
         }
         (st.stereo_input, st.amp.channel, st.amp.bright, st.cab.enabled, st.cab.model).hash(&mut h);
-        for v in st.amp.oriole.iter().chain(st.amp.myna.iter()).chain(st.amp.nightjar.iter()).chain(st.amp.silverbird.iter()).chain(st.amp.onyx.iter()) {
+        for v in st.amp.oriole.iter().chain(st.amp.myna.iter()).chain(st.amp.nightjar.iter()).chain(st.amp.silverbird.iter()).chain(st.amp.onyx.iter()).chain(st.amp.ibis.iter()) {
             v.to_bits().hash(&mut h);
         }
         (st.amp.standby, st.amp.half_power, st.amp.myna_bright, st.amp.myna_crunch, st.amp.myna_od_bright).hash(&mut h);
-        (st.amp.onyx_switches, st.amp.onyx_eq).hash(&mut h);
+        (st.amp.onyx_switches, st.amp.onyx_eq, st.amp.ibis_switches, st.amp.ibis_selects).hash(&mut h);
         (st.amp.sb_mode, st.amp.sb_half, st.amp.sb_tube, st.amp.sb_el34, st.amp.sb_spongy, st.amp.sb_solo).hash(&mut h);
         for v in [st.cab.mic_pos, st.cab.distance, st.cab.low_cut, st.cab.high_cut].iter().chain(st.eq.p.iter()) {
             v.to_bits().hash(&mut h);
@@ -978,7 +984,7 @@ impl App {
             Hit::HeadMenu => self.head_menu = !self.head_menu,
             Hit::AmpModel(m) => {
                 self.head_menu = false;
-                use crate::spec::{head_of, ACOUSTIC, HEAD_K800, HEAD_MYNA, HEAD_NIGHTJAR, HEAD_ONYX, HEAD_ORIOLE, HEAD_SILVERBIRD};
+                use crate::spec::{head_of, ACOUSTIC, HEAD_IBIS, HEAD_K800, HEAD_MYNA, HEAD_NIGHTJAR, HEAD_ONYX, HEAD_ORIOLE, HEAD_SILVERBIRD};
                 let cur = p.channel.value();
                 let head = head_of(cur);
                 if m as usize != head {
@@ -990,6 +996,7 @@ impl App {
                         HEAD_MYNA => self.myna_channel = cur,
                         HEAD_NIGHTJAR => self.nightjar_channel = cur,
                         HEAD_SILVERBIRD => self.silverbird_channel = cur,
+                        HEAD_IBIS => self.ibis_channel = cur,
                         _ => {}
                     }
                     let to = match m as usize {
@@ -999,6 +1006,7 @@ impl App {
                         HEAD_MYNA => self.myna_channel,
                         HEAD_NIGHTJAR => self.nightjar_channel,
                         HEAD_SILVERBIRD => self.silverbird_channel,
+                        HEAD_IBIS => self.ibis_channel,
                         _ => ACOUSTIC,
                     };
                     self.set_int(&p.channel, to);
@@ -1023,6 +1031,15 @@ impl App {
             }
             Hit::OnyxSwitch(i) => {
                 let sw = &p.onyx_switches[i as usize];
+                self.set_bool(sw, !sw.value());
+                self.changed();
+            }
+            Hit::IbisSelect(i, v) => {
+                self.set_int(&p.ibis_selects[i as usize], v as i32);
+                self.changed();
+            }
+            Hit::IbisSwitch(i) => {
+                let sw = &p.ibis_switches[i as usize];
                 self.set_bool(sw, !sw.value());
                 self.changed();
             }

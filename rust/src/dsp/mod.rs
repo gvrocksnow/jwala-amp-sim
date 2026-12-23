@@ -6,6 +6,7 @@ pub mod amp_hg;
 pub mod amp_k800;
 pub mod amp_myna;
 pub mod amp_nightjar;
+pub mod amp_ibis;
 pub mod amp_onyx;
 pub mod amp_oriole;
 pub mod amp_silverbird;

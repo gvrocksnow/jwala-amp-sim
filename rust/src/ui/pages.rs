@@ -295,7 +295,7 @@ fn header(app: &mut App, p: &mut Painter, w: f32) {
                 } else if c == spec::MYNA_OVERDRIVE {
                     app.params.myna_od_bright.value()
                 } else {
-                    if spec::is_onyx(c) { app.params.onyx_switches[0].value() } else { !spec::is_oriole(c) && !spec::is_nightjar(c) && !spec::is_silverbird(c) && app.params.bright.value() }
+                    if spec::is_onyx(c) { app.params.onyx_switches[0].value() } else if spec::is_ibis(c) { c > spec::IBIS_CH1 && app.params.ibis_selects[spec::ibis::BRIGHT + (c - spec::IBIS_CH1) as usize - 1].value() > 0 } else { !spec::is_oriole(c) && !spec::is_nightjar(c) && !spec::is_silverbird(c) && app.params.bright.value() }
                 };
                 if bright { format!("{ch} · BRIGHT") } else { ch.to_string() }
             } else if !app.params.cab_on.value() {
@@ -652,13 +652,14 @@ fn amp_page(app: &mut App, p: &mut Painter, r: Rect) {
         spec::HEAD_MYNA => myna_page(app, p, r),
         spec::HEAD_NIGHTJAR => nightjar_page(app, p, r),
         spec::HEAD_SILVERBIRD => silverbird_page(app, p, r),
+        spec::HEAD_IBIS => ibis_page(app, p, r),
         _ => onyx_page(app, p, r),
     }
     head_select(app, p, r, head);
 }
 
 /// The heads offered by the amp page's HEAD dropdown, in `spec::HEAD_*` order: (name, blurb, faceplate image).
-const HEADS: [(&str, &str, &str); 7] = [
+const HEADS: [(&str, &str, &str); 8] = [
     ("ONYX", "2-channel lead, Mesa/Boogie Mark IIC+", "onyx_head.png"),
     ("KESTREL K-800", "Lead head, Marshall JCM800 2203", "kestrel_head.png"),
     ("WREN", "Acoustic guitar simulator (original design)", "wren_head.png"),
@@ -666,6 +667,7 @@ const HEADS: [(&str, &str, &str); 7] = [
     ("MYNA", "2-channel lead, Soldano SLO-100", "myna_head.png"),
     ("NIGHTJAR", "Three-channel 100 W, EVH 5150III 6L6", "nightjar_head.png"),
     ("SILVERBIRD", "Three-channel 100 W, Mesa Dual Rectifier", "silverbird_head.png"),
+    ("IBIS", "4-channel, Bogner Ecstasy 104BV", "ibis_head.png"),
 ];
 
 /// A head's faceplate shrunk to fit `b` (aspect kept, centred), on a dark well.
@@ -739,6 +741,17 @@ fn head_thumb(app: &App, p: &mut Painter, b: Rect, img: &str) {
             put(if i == 2 { "silverbird_led_on.png" } else { "silverbird_led_off.png" }, f, S_LED_D);
         }
         put("silverbird_lamp_on.png", S_LAMP, S_LAMP_D);
+    } else if img == "ibis_head.png" {
+        // the IBIS's panel is bare: its knobs, toggles and lamps, on channel 3
+        let mut put = |img: &str, f: (f32, f32), d: f32| p.image(app.tex(img), Rect::centered(head.x + head.w * f.0, head.y + head.h * f.1, head.w * d, head.w * d));
+        for fx in I_KNOB_X {
+            put("ibis_knob.png", (fx, I_KNOB_Y), I_KNOB_TEX_D);
+            put("ibis_pointer.png", (fx, I_KNOB_Y), I_KNOB_TEX_D);
+        }
+        for fx in I_LAMP_X[2] {
+            put(I_LAMP_ON[2], (fx, I_LAMP_Y), I_LAMP_D);
+        }
+        put(I_LAMP_ON[2], I_JEWEL, I_LAMP_D * 1.75);
     }
 }
 
@@ -799,7 +812,7 @@ fn head_select(app: &mut App, p: &mut Painter, r: Rect, cur: usize) {
 }
 
 /// The legal notice at the foot of the HEAD dropdown: the real amps the heads are based on are named only to describe them.
-pub(crate) const TRADEMARK_NOTICE: &str = "Marshall, JCM800, Orange, Rockerverb, Soldano, SLO-100, EVH, 5150III, Mesa/Boogie, Mark IIC+ and Dual Rectifier are trademarks or registered trademarks of their respective owners (e.g. Boutique Amps Distribution for Soldano and SLO-100). They are named only to identify the amps whose sound was studied. Jwala is not affiliated with or endorsed by them.";
+pub(crate) const TRADEMARK_NOTICE: &str = "Marshall, JCM800, Orange, Rockerverb, Soldano, SLO-100, EVH, 5150III, Mesa/Boogie, Mark IIC+, Dual Rectifier, Bogner and Ecstasy are trademarks or registered trademarks of their respective owners. They are named only to identify the amps whose sound or design was studied. Jwala is not affiliated with or endorsed by them.";
 const NOTICE_PT: f32 = 7.0;
 const NOTICE_LINE: f32 = 11.0;
 
@@ -2013,6 +2026,212 @@ fn silverbird_page(app: &mut App, p: &mut Painter, r: Rect) {
     x = rear_switch(app, p, x, y, "BIAS", ["6L6", "EL34"], on, Hit::SbSwitch(6));
     let on = app.params.sb_spongy.value();
     rear_switch(app, p, x, y, "MAINS", ["BOLD", "SPONGY"], on, Hit::SbSwitch(7));
+}
+
+// ---------------------------------------------------------------------- IBIS
+
+// The IBIS: an ivory four-channel head based on the Bogner Ecstasy 104BV (dsp::amp_ibis), at the size of an Ecstasy 104BV and with its controls standing where
+// that head's do. tools/cut_ibis.py builds its faceplate and sprites from concepts/ibis_E_9105.png and prints these positions as
+// fractions of ibis_head.png.
+/// The knobs (`spec::IBIS_KNOBS` order, but for the last, PRESENCE, which is on the rear panel).
+const I_KNOB_X: [f32; 15] = [0.4863, 0.4352, 0.3831, 0.3326, 0.2816, 0.2305, 0.1795, 0.1220, 0.8700, 0.8119, 0.7517, 0.6996, 0.6475, 0.5965, 0.5443];
+const I_KNOB_Y: f32 = 0.8075;
+const I_NAME_Y: f32 = 0.7147;
+const I_KNOB_TEX_D: f32 = 0.0460;
+const I_KNOB_D: f32 = 0.0333;
+/// Each channel's two lamps, under its VOLUME and its GAIN.
+const I_LAMP_X: [[f32; 2]; 4] = [[0.2305, 0.4863], [0.1795, 0.4352], [0.5965, 0.8700], [0.5443, 0.8119]];
+const I_LAMP_Y: f32 = 0.8850;
+const I_LAMP_D: f32 = 0.0113;
+const I_LAMP_ON: [&str; 4] = ["ibis_lamp1.png", "ibis_lamp2.png", "ibis_lamp3.png", "ibis_lamp4.png"];
+const I_LAMP_OFF: [&str; 4] = ["ibis_lamp1_off.png", "ibis_lamp2_off.png", "ibis_lamp3_off.png", "ibis_lamp4_off.png"];
+const I_LAMP_GLOW: [[u8; 3]; 4] = [[60, 235, 70], [50, 140, 255], [255, 50, 45], [160, 60, 255]];
+/// The slide switches: SCOOP, DEPTH and SHIFT (`spec::IBIS_SWITCHES` index), PRE EQ and the BRIGHTs (`spec::IBIS_SELECTS` index).
+const I_SLIDE_2: [(f32, usize); 3] = [(0.2569, spec::ibis::SCOOP), (0.6228, spec::ibis::DEPTH), (0.6733, spec::ibis::SHIFT)];
+const I_SLIDE_3: [(f32, usize); 4] = [(0.4605, spec::ibis::PRE_EQ), (0.4084, spec::ibis::BRIGHT), (0.8404, spec::ibis::BRIGHT + 1), (0.7824, spec::ibis::BRIGHT + 2)];
+const I_SLIDE_IMG: [&str; 3] = ["ibis_slide_0.png", "ibis_slide_1.png", "ibis_slide_2.png"];
+const I_SLIDE_Y: f32 = 0.6925;
+const I_SLIDE_D: f32 = 0.0183;
+/// Channel 3's and 4's gain mode toggles, over their MODERNs.
+const I_MODE_X: [f32; 2] = [0.8404, 0.7824];
+const I_MODE_Y: f32 = 0.7825;
+const I_MODERN_Y: f32 = 0.8809;
+const I_MINI_D: f32 = 0.0244;
+const I_TOGGLE_IMG: [&str; 3] = ["ibis_toggle_up.png", "ibis_toggle_mid.png", "ibis_toggle_down.png"];
+const I_JEWEL: (f32, f32) = (0.0790, 0.7133);
+const I_STANDBY: (f32, f32) = (0.0790, 0.8199);
+const I_STANDBY_D: f32 = 0.0334;
+/// The CHANNEL button (steps to the next channel) and BOOST's lamp button.
+const I_BUTTON: (f32, f32) = (0.9156, 0.7105);
+const I_BOOST: (f32, f32) = (0.9156, 0.7812);
+/// The head's width in cabinet widths: 27 in on a 30 3/4 in 4x12.
+const I_WIDTH: f32 = 0.878;
+
+fn ibis_page(app: &mut App, p: &mut Painter, r: Rect) {
+    let (iw0, ih0) = app.tex_size("ibis_head.png");
+    let (cw0, ch0) = app.tex_size("amp_cab.png");
+    let hw = ((r.w - 100.0) / AMP_CAB_W).min(1400.0).max(600.0);
+    let cw = hw * AMP_CAB_W;
+    let iw = cw * I_WIDTH;
+    let head = Rect::new(r.x + (r.w - iw) / 2.0, r.y + 118.0, iw, iw * ih0 / iw0);
+    let cab = Rect::new(r.x + (r.w - cw) / 2.0, head.bottom() - head.h * 0.004, cw, cw * ch0 / cw0);
+    let at = |f: (f32, f32)| (head.x + head.w * f.0, head.y + head.h * f.1);
+
+    p.fill(r, SLATE);
+    p.text(Font::Semibold, 15.0, "AMPLIFIER", 30.0, r.y + 20.0, rgb(240, 242, 245));
+    p.text(Font::Regular, 9.0, "IBIS: a four-channel 100 W EL34 head based on the Bogner Ecstasy 104BV — click a lamp, a VOLUME or a GAIN name for its channel, drag knobs (Shift = fine, double-click = reset)", 33.0, r.y + 52.0, rgba(205, 210, 220, 150));
+
+    let u = iw / 1.6;
+    let key = layout_key(r, 15);
+    let (head_t, cab_t) = (app.tex("ibis_head.png"), app.tex("amp_cab.png"));
+    p.shadow(
+        2,
+        key,
+        [
+            ShadowTerm { dx: u * 0.012, dy: u * 0.006, blur: u * 0.01, strength: 0.6 },
+            ShadowTerm { dx: u * 0.07, dy: u * 0.035, blur: u * 0.05, strength: 0.5 },
+            ShadowTerm { dx: u * 0.16, dy: u * 0.08, blur: u * 0.16, strength: 0.4 },
+        ],
+        |op| {
+            op.image(cab_t, cab);
+            op.image(head_t, head);
+        },
+        None,
+    );
+    p.image(cab_t, cab);
+    p.image(head_t, head);
+
+    let ring = |p: &mut Painter, c: (f32, f32), d: f32| p.ellipse_stroke(Rect::centered(c.0, c.1, d, d), 1.4, rgba(40, 34, 28, 150));
+    for (i, &fx) in I_KNOB_X.iter().enumerate() {
+        ibis_knob(app, p, i, at((fx, I_KNOB_Y)), iw * I_KNOB_D, rgba(40, 34, 28, 150));
+    }
+
+    // the channels: a click on either lamp, or the VOLUME or GAIN name over it, selects one
+    let cur = app.params.channel.value() - spec::IBIS_CH1;
+    let ld = iw * I_LAMP_D;
+    for i in 0..4 {
+        let on = cur == i as i32;
+        let hit = Hit::Channel((spec::IBIS_CH1 + i as i32) as u8);
+        for fx in I_LAMP_X[i] {
+            let c = at((fx, I_LAMP_Y));
+            if on {
+                let [gr, gg, gb] = I_LAMP_GLOW[i];
+                p.glow(Rect::centered(c.0, c.1, ld * 3.2, ld * 3.2), rgba(gr, gg, gb, 130), rgba(gr, gg, gb, 0), 0.2);
+            }
+            p.image(app.tex(if on { I_LAMP_ON[i] } else { I_LAMP_OFF[i] }), Rect::centered(c.0, c.1, ld, ld));
+            if hot(app, hit) {
+                ring(p, c, ld * 1.25);
+            }
+            app.hits.push((Rect::centered(c.0, c.1 + ld * 0.15, ld * 2.6, ld * 1.5), hit));
+            let n = at((fx, I_NAME_Y));
+            app.hits.push((Rect::centered(n.0, n.1, iw * 0.030, head.h * 0.028), hit));
+        }
+    }
+
+    // the slides: a click moves one to its next position
+    let sd = iw * I_SLIDE_D;
+    let two = I_SLIDE_2.map(|(fx, i)| (fx, app.params.ibis_switches[i].value() as usize * 2, Hit::IbisSwitch(i as u8)));
+    let three = I_SLIDE_3.map(|(fx, i)| {
+        let v = app.params.ibis_selects[i].value().clamp(0, 2) as u8;
+        (fx, v as usize, Hit::IbisSelect(i as u8, (v + 1) % 3))
+    });
+    for (fx, pos, hit) in two.into_iter().chain(three) {
+        let c = at((fx, I_SLIDE_Y));
+        p.image(app.tex(I_SLIDE_IMG[pos]), Rect::centered(c.0, c.1, sd, sd));
+        let b = Rect::new(c.0 - sd * 0.52, c.1 - sd * 0.42, sd * 1.04, sd * 1.2);
+        if hot(app, hit) {
+            p.rrect_stroke(b, 2.0, 1.0, rgba(40, 34, 28, 130));
+        }
+        app.hits.push((b, hit));
+    }
+
+    // channel 3's and 4's stacks: a click on a gain mode's position or name throws the toggle there; MODERN is up for on
+    let td = iw * I_MINI_D;
+    for n in 0..2 {
+        let c = at((I_MODE_X[n], I_MODE_Y));
+        let k = spec::ibis::MODE + n;
+        p.image(app.tex(I_TOGGLE_IMG[app.params.ibis_selects[k].value().clamp(0, 2) as usize]), Rect::centered(c.0, c.1, td, td));
+        let th = td * 0.44;
+        for m in 0..3 {
+            let hit = Hit::IbisSelect(k as u8, m);
+            let b = Rect::new(c.0 - sd * 0.52, c.1 + (m as f32 - 1.5) * th - td * 0.05, sd * 1.04, th);
+            if hot(app, hit) {
+                p.rrect_stroke(b, 2.0, 1.0, rgba(40, 34, 28, 130));
+            }
+            app.hits.push((b, hit));
+        }
+        let c = at((I_MODE_X[n], I_MODERN_Y));
+        let k = spec::ibis::MODERN + n;
+        let hit = Hit::IbisSwitch(k as u8);
+        p.image(app.tex(I_TOGGLE_IMG[if app.params.ibis_switches[k].value() { 0 } else { 2 }]), Rect::centered(c.0, c.1, td, td));
+        if hot(app, hit) {
+            ring(p, c, td * 0.4);
+        }
+        app.hits.push((Rect::new(c.0 - sd * 0.52, c.1 - td * 0.64, sd * 1.04, td * 1.1), hit));
+    }
+
+    // CHANNEL steps through the four; BOOST lights while it is on
+    let c = at(I_BUTTON);
+    let bd = ld * 1.25;
+    let next = Hit::Channel((spec::IBIS_CH1 + (cur + 1).rem_euclid(4)) as u8);
+    p.image(app.tex("ibis_button.png"), Rect::centered(c.0, c.1, bd, bd));
+    let area = |c: (f32, f32)| Rect::new(c.0 - iw * 0.016, c.1 - bd * 1.45, iw * 0.032, bd * 2.1);
+    app.hits.push((area(c), next));
+    let c = at(I_BOOST);
+    let hit = Hit::IbisSwitch(spec::ibis::BOOST as u8);
+    let boost = app.params.ibis_switches[spec::ibis::BOOST].value();
+    if boost {
+        p.glow(Rect::centered(c.0, c.1, bd * 3.0, bd * 3.0), rgba(255, 50, 45, 120), rgba(255, 50, 45, 0), 0.2);
+    }
+    p.image(app.tex(if boost { I_LAMP_ON[2] } else { I_LAMP_OFF[2] }), Rect::centered(c.0, c.1, bd, bd));
+    if hot(app, hit) {
+        ring(p, c, bd * 1.2);
+    }
+    app.hits.push((area(c), hit));
+
+    // the jewel is the power switch, lit while audio runs; STANDBY's toggle is up for PLAY
+    let on = app.audio.is_none() || app.audio_running();
+    let c = at(I_JEWEL);
+    let jd = ld * 1.75;
+    if on {
+        p.glow(Rect::centered(c.0, c.1, jd * 2.4, jd * 2.4), rgba(255, 50, 45, 110), rgba(255, 50, 45, 0), 0.2);
+    }
+    p.image(app.tex(if on { I_LAMP_ON[2] } else { I_LAMP_OFF[2] }), Rect::centered(c.0, c.1, jd, jd));
+    if app.audio.is_some() {
+        if hot(app, Hit::Power) {
+            ring(p, c, jd * 1.12);
+        }
+        app.hits.push((Rect::centered(c.0, c.1, jd * 1.2, jd * 1.2), Hit::Power));
+    }
+    let c = at(I_STANDBY);
+    let td = iw * I_STANDBY_D;
+    p.image(app.tex(I_TOGGLE_IMG[if app.params.standby.value() { 2 } else { 0 }]), Rect::centered(c.0, c.1, td, td));
+    if hot(app, Hit::Standby) {
+        ring(p, c, td * 0.4);
+    }
+    app.hits.push((Rect::centered(c.0, c.1, iw * 0.034, td * 1.5), Hit::Standby));
+
+    // the rear panel's PRESENCE, on a strip above the head
+    let y = r.y + 78.0;
+    p.text_in(Font::Bold, 7.5, "REAR PANEL", Rect::new(33.0, y, 70.0, 20.0), 0.0, 0.5, DIM);
+    let name = spec::IBIS_KNOBS[spec::ibis::PRESENCE].name;
+    let lw = text::measure(Font::Bold, 7.5, name) + 8.0;
+    p.text_in(Font::Bold, 7.5, name, Rect::new(33.0 + 84.0, y, lw, 20.0), 0.0, 0.5, rgb(196, 200, 208));
+    ibis_knob(app, p, spec::ibis::PRESENCE, (33.0 + 84.0 + lw + 17.0, y + 10.0), 32.0, rgba(235, 238, 245, 150));
+}
+
+/// One of the IBIS's knobs, `d` across, with a ring in `line` while the mouse is on it.
+fn ibis_knob(app: &mut App, p: &mut Painter, i: usize, c: (f32, f32), d: f32, line: Color) {
+    let k = Knob::Ibis(i);
+    let v = app.params.knob(k).value();
+    let t = d * I_KNOB_TEX_D / I_KNOB_D;
+    let kr = Rect::centered(c.0, c.1, t, t);
+    p.image(app.tex("ibis_knob.png"), kr);
+    p.image_rotated(app.tex("ibis_pointer.png"), kr, (-150.0 + 300.0 * v).to_radians());
+    if hot(app, Hit::Knob(k)) {
+        p.ellipse_stroke(Rect::centered(c.0, c.1, d * 1.06, d * 1.06), 1.4, line);
+    }
+    app.hits.push((Rect::centered(c.0, c.1, d, d).inflate(4.0, 4.0), Hit::Knob(k)));
 }
 
 // ===================================================================== cab page
