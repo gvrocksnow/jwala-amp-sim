@@ -30,6 +30,8 @@ sealed class AmpPanel : WidgetSurface
     const float XEqThrow = 0.0200f, XEqW = 0.0328f, XToggleD = 0.0622f;
     static readonly float[] XFaderX = { 0.6453f, 0.6827f, 0.7202f, 0.7577f, 0.7951f };
     const float XFaderY0 = 0.2115f, XFaderY1 = 0.2929f, XThumbW = 0.0212f, XThumbH = 0.0319f;
+    /// <summary>The head's width relative to the cabinet's: a little over a real Mark IIC+ head's 0.61 (18.5 in on a 30 1/8 in 4x12), to keep the panel readable.</summary>
+    const float XWidth = 0.68f;
     /// <summary>Cabinet width relative to the head in the stack render.</summary>
     const float CabW = 1.15f;
 
@@ -1375,10 +1377,8 @@ sealed class AmpPanel : WidgetSurface
         var cabImg = Assets.Image("amp_cab.png");
         var a = m.Amp;
         float hw = Math.Max(600, Math.Min(1400, (r.Width - 100) / CabW));
-        // a tall box: as wide as leaves the top of its cab in sight
-        float sw = Math.Min(hw * 1.04f, Math.Max(600, (r.Height - 118 - 40) * headImg.Width / headImg.Height));
+        float cw = hw * CabW, sw = cw * XWidth;
         head = new RectangleF(r.X + (r.Width - sw) / 2, r.Y + 118, sw, sw * headImg.Height / headImg.Width);
-        float cw = hw * CabW;
         cab = new RectangleF(r.X + (r.Width - cw) / 2, head.Bottom - head.Height * 0.004f, cw, cw * cabImg.Height / cabImg.Width);
         void Ring(Graphics g, PointF c, float d)
         {

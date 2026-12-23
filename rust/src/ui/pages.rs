@@ -851,6 +851,9 @@ const X_FADER_X: [f32; 5] = [0.6453, 0.6827, 0.7202, 0.7577, 0.7951];
 const X_FADER_Y: (f32, f32) = (0.2115, 0.2929);
 const X_THUMB: (f32, f32) = (0.0212, 0.0319);
 
+/// The head's width relative to the cabinet's: a little over a real Mark IIC+ head's 0.61 (18.5 in on a 30 1/8 in 4x12), to keep the panel readable.
+const X_WIDTH: f32 = 0.68;
+
 /// How far from a fader's thumb centre a click still grabs it (px).
 pub fn fader_grab(k: Knob, track: Rect) -> f32 {
     if matches!(k, Knob::Onyx(_)) { track.h * 0.265 } else { FADER_THUMB_H / 2.0 + 2.0 }
@@ -860,10 +863,9 @@ fn onyx_page(app: &mut App, p: &mut Painter, r: Rect) {
     let (xw0, xh0) = app.tex_size("onyx_head.png");
     let (cw0, ch0) = app.tex_size("amp_cab.png");
     let hw = ((r.w - 100.0) / AMP_CAB_W).min(1400.0).max(600.0);
-    // a tall box: as wide as leaves the top of its cab in sight
-    let sw = (hw * 1.04).min(((r.h - 118.0 - 40.0) * xw0 / xh0).max(600.0));
-    let head = Rect::new(r.x + (r.w - sw) / 2.0, r.y + 118.0, sw, sw * xh0 / xw0);
     let cw = hw * AMP_CAB_W;
+    let sw = cw * X_WIDTH;
+    let head = Rect::new(r.x + (r.w - sw) / 2.0, r.y + 118.0, sw, sw * xh0 / xw0);
     let cab = Rect::new(r.x + (r.w - cw) / 2.0, head.bottom() - head.h * 0.004, cw, cw * ch0 / cw0);
     let at = |f: (f32, f32)| (head.x + head.w * f.0, head.y + head.h * f.1);
 
