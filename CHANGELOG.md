@@ -13,6 +13,7 @@ All notable changes to Jwala are recorded here, newest first.
 - **New parameters:** `amp.CHANNEL` 23 to 26 (FALCON CH1 to CH4); `falcon.GAIN`, `VOLUME`, `TREBLE`, `MIDDLE` and `BASS 1` to `4`, `MASTER`, `MIX`, `PRESENCE`, `DEEP`; switches `falcon.BRIGHT 1 / BRIGHT 2 / SEND 2 / MUTE`. Factory presets **Falcon Clean**, **Falcon Crunch**, **Falcon Heavy Rhythm** and **Falcon Lead** (41 in all).
 
 ### Changed
+- **Tuner (Rust and C#):** a click on the empty space around the tuner's screen and controls closes it, as **T**, **Esc** and **CLOSE TUNER** do. The glass screen and the row with the A4 reference and MUTE OUTPUT don't count, so a near miss there leaves it open.
 - **Trademark notice:** names Diezel and VH4.
 - **README screenshots:** retaken at 0.11.0, with a new one of the FALCON on the Falcon Heavy Rhythm preset.
 
