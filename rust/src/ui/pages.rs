@@ -295,7 +295,7 @@ fn header(app: &mut App, p: &mut Painter, w: f32) {
                 } else if c == spec::MYNA_OVERDRIVE {
                     app.params.myna_od_bright.value()
                 } else {
-                    if spec::is_onyx(c) { app.params.onyx_switches[0].value() } else if spec::is_ibis(c) { c > spec::IBIS_CH1 && app.params.ibis_selects[spec::ibis::BRIGHT + (c - spec::IBIS_CH1) as usize - 1].value() > 0 } else { !spec::is_oriole(c) && !spec::is_nightjar(c) && !spec::is_silverbird(c) && app.params.bright.value() }
+                    if spec::is_onyx(c) { app.params.onyx_switches[0].value() } else if spec::is_ibis(c) { c > spec::IBIS_CH1 && app.params.ibis_selects[spec::ibis::BRIGHT + (c - spec::IBIS_CH1) as usize - 1].value() > 0 } else if spec::is_falcon(c) { c <= spec::FALCON_CH2 && app.params.falcon_switches[spec::falcon::BRIGHT + (c - spec::FALCON_CH1) as usize].value() } else { !spec::is_oriole(c) && !spec::is_nightjar(c) && !spec::is_silverbird(c) && app.params.bright.value() }
                 };
                 if bright { format!("{ch} · BRIGHT") } else { ch.to_string() }
             } else if !app.params.cab_on.value() {
@@ -653,13 +653,14 @@ fn amp_page(app: &mut App, p: &mut Painter, r: Rect) {
         spec::HEAD_NIGHTJAR => nightjar_page(app, p, r),
         spec::HEAD_SILVERBIRD => silverbird_page(app, p, r),
         spec::HEAD_IBIS => ibis_page(app, p, r),
+        spec::HEAD_FALCON => falcon_page(app, p, r),
         _ => onyx_page(app, p, r),
     }
     head_select(app, p, r, head);
 }
 
 /// The heads offered by the amp page's HEAD dropdown, in `spec::HEAD_*` order: (name, blurb, faceplate image).
-const HEADS: [(&str, &str, &str); 8] = [
+const HEADS: [(&str, &str, &str); 9] = [
     ("ONYX", "2-channel lead, Mesa/Boogie Mark IIC+", "onyx_head.png"),
     ("KESTREL K-800", "Lead head, Marshall JCM800 2203", "kestrel_head.png"),
     ("WREN", "Acoustic guitar simulator (original design)", "wren_head.png"),
@@ -668,6 +669,7 @@ const HEADS: [(&str, &str, &str); 8] = [
     ("NIGHTJAR", "Three-channel 100 W, EVH 5150III 6L6", "nightjar_head.png"),
     ("SILVERBIRD", "Three-channel 100 W, Mesa Dual Rectifier", "silverbird_head.png"),
     ("IBIS", "4-channel, Bogner Ecstasy 104BV", "ibis_head.png"),
+    ("FALCON", "4-channel 100 W, Diezel VH4", "falcon_head.png"),
 ];
 
 /// A head's faceplate shrunk to fit `b` (aspect kept, centred), on a dark well.
@@ -752,6 +754,14 @@ fn head_thumb(app: &App, p: &mut Painter, b: Rect, img: &str) {
             put(I_LAMP_ON[2], (fx, I_LAMP_Y), I_LAMP_D);
         }
         put(I_LAMP_ON[2], I_JEWEL, I_LAMP_D * 1.75);
+    } else if img == "falcon_head.png" {
+        // the FALCON's knobs are in the render; their pointers and channel 3's lamp
+        let mut put = |img: &str, f: (f32, f32), d: f32| p.image(app.tex(img), Rect::centered(head.x + head.w * f.0, head.y + head.h * f.1, head.w * d, head.w * d));
+        for i in 0..spec::FALCON_KNOBS.len() {
+            let (f, d) = falcon_knob_at(i);
+            put("falcon_pointer.png", f, d);
+        }
+        put("falcon_lamp.png", (F_KNOB_0.0 + 2.0 * F_KNOB_DX, F_LAMP_Y), F_LAMP_D);
     }
 }
 
@@ -812,7 +822,7 @@ fn head_select(app: &mut App, p: &mut Painter, r: Rect, cur: usize) {
 }
 
 /// The legal notice at the foot of the HEAD dropdown: the real amps the heads are based on are named only to describe them.
-pub(crate) const TRADEMARK_NOTICE: &str = "Marshall, JCM800, Orange, Rockerverb, Soldano, SLO-100, EVH, 5150III, Mesa/Boogie, Mark IIC+, Dual Rectifier, Bogner and Ecstasy are trademarks or registered trademarks of their respective owners. They are named only to identify the amps whose sound or design was studied. Jwala is not affiliated with or endorsed by them.";
+pub(crate) const TRADEMARK_NOTICE: &str = "Marshall, JCM800, Orange, Rockerverb, Soldano, SLO-100, EVH, 5150III, Mesa/Boogie, Mark IIC+, Dual Rectifier, Bogner, Ecstasy, Diezel and VH4 are trademarks or registered trademarks of their respective owners. They are named only to identify the amps whose sound or design was studied. Jwala is not affiliated with or endorsed by them.";
 const NOTICE_PT: f32 = 7.0;
 const NOTICE_LINE: f32 = 11.0;
 
@@ -1579,20 +1589,7 @@ fn myna_page(app: &mut App, p: &mut Painter, r: Rect) {
     let (head_t, cab_t) = (app.tex("myna_head.png"), app.tex("amp_cab.png"));
     // the tubes glow while the power is on: they warm up and cool down over a moment (myna_head_off.png is the head
     // with them cold, from tools/myna_tubes_off.py; the lit head fades in over it)
-    let on = app.audio.is_none() || app.audio_running();
-    let target = if on { 1.0 } else { 0.0 };
-    let now = std::time::Instant::now();
-    let dt = now.duration_since(app.tube_at).as_secs_f32().min(0.1);
-    app.tube_at = now;
-    app.tube_glow = if app.tube_glow < 0.0 {
-        target
-    } else {
-        // filaments take a little longer to come up than to fade
-        let tau = if on { 0.8 } else { 0.5 };
-        let g = app.tube_glow + (target - app.tube_glow) * (1.0 - (-dt / tau).exp());
-        if (g - target).abs() < 0.003 { target } else { g }
-    };
-    let glow = app.tube_glow;
+    let glow = app.step_tubes();
     p.shadow(
         2,
         key,
@@ -2232,6 +2229,152 @@ fn ibis_knob(app: &mut App, p: &mut Painter, i: usize, c: (f32, f32), d: f32, li
         p.ellipse_stroke(Rect::centered(c.0, c.1, d * 1.06, d * 1.06), 1.4, line);
     }
     app.hits.push((Rect::centered(c.0, c.1, d, d).inflate(4.0, 4.0), Hit::Knob(k)));
+}
+
+// -------------------------------------------------------------------- FALCON
+
+// The FALCON: a black four-channel head based on the Diezel VH4 (dsp::amp_falcon), at the size of a VH4 and with its controls standing where
+// that head's do. tools/cut_falcon.py cuts it and its sprites from the drawing in tools/falcon_panel.py, and prints these positions as
+// fractions of falcon_head.png. The knobs are in the head's image; the page turns their pointers.
+/// Channel 1's GAIN, the step to the next channel, and the step to the next knob (down and to the left).
+const F_KNOB_0: (f32, f32) = (0.2735, 0.5811);
+const F_KNOB_DX: f32 = 0.1056;
+const F_KNOB_STEP: (f32, f32) = (-0.0289, 0.0756);
+const F_KNOB_D: f32 = 0.0233;
+/// The master section's: VOLUME, MIX, PRESENCE, DEEP.
+const F_MASTER: [(f32, f32); 4] = [(0.7727, 0.5895), (0.7404, 0.6699), (0.7082, 0.7503), (0.6759, 0.8308)];
+const F_MASTER_D: f32 = 0.0267;
+const F_LAMP_Y: f32 = 0.5062;
+const F_LAMP_D: f32 = 0.0178;
+const F_TOGGLE_X: [f32; 2] = [0.3224, 0.4280];
+const F_TOGGLE_D: f32 = 0.0300;
+/// SEND 2, MUTE, STORE, INSERT.
+const F_BUTTONS: [(f32, f32); 4] = [(0.8749, 0.7295), (0.9283, 0.7295), (0.8749, 0.8322), (0.9283, 0.8322)];
+const F_STANDBY: (f32, f32) = (0.8752, 0.5596);
+const F_POWER: (f32, f32) = (0.9286, 0.5596);
+const F_ROCKER_D: f32 = 0.0534;
+/// The head's width in cabinet widths: 29 in on a 30 3/4 in 4x12.
+const F_WIDTH: f32 = 0.943;
+/// The EFFECTS page, where INSERT goes.
+const EFFECTS_PAGE: usize = 4;
+
+/// Where a FALCON knob (`spec::FALCON_KNOBS` index) is, and how wide.
+fn falcon_knob_at(i: usize) -> ((f32, f32), f32) {
+    use spec::falcon::{MASTER, ROW};
+    if i >= MASTER {
+        return (F_MASTER[i - MASTER], F_MASTER_D);
+    }
+    let (c, k) = ((i / ROW) as f32, (i % ROW) as f32);
+    ((F_KNOB_0.0 + c * F_KNOB_DX + k * F_KNOB_STEP.0, F_KNOB_0.1 + k * F_KNOB_STEP.1), F_KNOB_D)
+}
+
+fn falcon_page(app: &mut App, p: &mut Painter, r: Rect) {
+    let (fw0, fh0) = app.tex_size("falcon_head.png");
+    let (cw0, ch0) = app.tex_size("amp_cab.png");
+    let hw = ((r.w - 100.0) / AMP_CAB_W).min(1400.0).max(600.0);
+    let cw = hw * AMP_CAB_W;
+    let fw = cw * F_WIDTH;
+    let head = Rect::new(r.x + (r.w - fw) / 2.0, r.y + 96.0, fw, fw * fh0 / fw0);
+    let cab = Rect::new(r.x + (r.w - cw) / 2.0, head.bottom() - head.h * 0.004, cw, cw * ch0 / cw0);
+    let at = |f: (f32, f32)| (head.x + head.w * f.0, head.y + head.h * f.1);
+
+    p.fill(r, SLATE);
+    p.text(Font::Semibold, 15.0, "AMPLIFIER", 30.0, r.y + 20.0, rgb(240, 242, 245));
+    p.text(Font::Regular, 9.0, "FALCON: a four-channel 100 W head based on the Diezel VH4 — click a CH lamp for its channel, drag knobs (Shift = fine, double-click = reset). SEND 2 adds MIX as a solo boost, STORE saves a preset, INSERT opens the effects", 33.0, r.y + 52.0, rgba(205, 210, 220, 150));
+
+    let u = fw / 1.6;
+    let key = layout_key(r, 16);
+    let (head_t, cab_t) = (app.tex("falcon_head.png"), app.tex("amp_cab.png"));
+    p.shadow(
+        2,
+        key,
+        [
+            ShadowTerm { dx: u * 0.012, dy: u * 0.006, blur: u * 0.01, strength: 0.6 },
+            ShadowTerm { dx: u * 0.07, dy: u * 0.035, blur: u * 0.05, strength: 0.5 },
+            ShadowTerm { dx: u * 0.16, dy: u * 0.08, blur: u * 0.16, strength: 0.4 },
+        ],
+        |op| {
+            op.image(cab_t, cab);
+            op.image(head_t, head);
+        },
+        None,
+    );
+    p.image(cab_t, cab);
+    // the valves behind the plate glow while the power is on, STANDBY or not (their heaters stay on), as the MYNA's do
+    let glow = app.step_tubes();
+    if glow < 1.0 {
+        p.image(app.tex("falcon_head_off.png"), head);
+    }
+    if glow > 0.0 {
+        p.image_tinted(head_t, head, [glow; 4]);
+    }
+
+    let ring = |p: &mut Painter, c: (f32, f32), d: f32| p.ellipse_stroke(Rect::centered(c.0, c.1, d, d), 1.4, rgba(30, 30, 34, 170));
+    for i in 0..spec::FALCON_KNOBS.len() {
+        let (f, d) = falcon_knob_at(i);
+        let (c, d) = (at(f), fw * d);
+        let k = Knob::Falcon(i);
+        let v = app.params.knob(k).value();
+        p.image_rotated(app.tex("falcon_pointer.png"), Rect::centered(c.0, c.1, d, d), (-150.0 + 300.0 * v).to_radians());
+        if hot(app, Hit::Knob(k)) {
+            ring(p, c, d * 1.16);
+        }
+        app.hits.push((Rect::centered(c.0, c.1, d, d).inflate(3.0, 3.0), Hit::Knob(k)));
+    }
+
+    // the buttons, lit while on: the channels', then SEND 2, MUTE, STORE (never lit) and INSERT (while a post effect is on)
+    let cur = app.params.channel.value() - spec::FALCON_CH1;
+    let ld = fw * F_LAMP_D;
+    let sw = |i: usize| (app.params.falcon_switches[i].value(), Hit::FalconSwitch(i as u8));
+    let inserted = app.params.post.iter().any(|f| f.on.value());
+    let mut buttons: Vec<((f32, f32), bool, Hit, bool)> = (0..4).map(|i| ((F_KNOB_0.0 + i as f32 * F_KNOB_DX, F_LAMP_Y), cur == i, Hit::Channel((spec::FALCON_CH1 + i) as u8), true)).collect();
+    for (f, (on, hit)) in F_BUTTONS.into_iter().zip([sw(spec::falcon::SEND_2), sw(spec::falcon::MUTE), (false, Hit::Save), (inserted, Hit::Tab(EFFECTS_PAGE))]) {
+        buttons.push((f, on, hit, false));
+    }
+    for (f, on, hit, channel) in buttons {
+        let c = at(f);
+        if on {
+            p.glow(Rect::centered(c.0, c.1, ld * 2.2, ld * 2.2), rgba(255, 40, 30, 100), rgba(255, 40, 30, 0), 0.2);
+            p.image(app.tex("falcon_lamp.png"), Rect::centered(c.0, c.1, ld, ld));
+        }
+        if hot(app, hit) {
+            ring(p, c, ld * 0.98);
+        }
+        // (with its name: beside a channel's, under the others)
+        app.hits.push((if channel { Rect::new(c.0 - ld * 0.6, c.1 - ld * 0.6, ld * 2.3, ld * 1.2) } else { Rect::new(c.0 - ld * 0.9, c.1 - ld * 0.6, ld * 1.8, ld * 1.7) }, hit));
+    }
+
+    // the BRIGHTs, up for on
+    let td = fw * F_TOGGLE_D;
+    for (i, fx) in F_TOGGLE_X.into_iter().enumerate() {
+        let c = at((fx, F_LAMP_Y));
+        let (on, hit) = sw(spec::falcon::BRIGHT + i);
+        if on {
+            p.image(app.tex("falcon_toggle_up.png"), Rect::centered(c.0, c.1, td, td));
+        }
+        if hot(app, hit) {
+            ring(p, c, td * 0.72);
+        }
+        app.hits.push((Rect::new(c.0 - td * 0.4, c.1 - td * 0.42, td * 1.5, td * 0.84), hit));
+    }
+
+    // the rockers: as the head's image has them while the amp plays; POWER only where the app owns the audio device
+    let rd = fw * F_ROCKER_D;
+    let off = !(app.audio.is_none() || app.audio_running());
+    for (f, off, hit) in [(F_STANDBY, app.params.standby.value(), Hit::Standby), (F_POWER, off, Hit::Power)] {
+        let c = at(f);
+        if off {
+            p.image(app.tex("falcon_rocker.png"), Rect::centered(c.0, c.1, rd, rd));
+        }
+        if hit == Hit::Power && app.audio.is_none() {
+            continue;
+        }
+        let b = Rect::centered(c.0, c.1, rd * 0.5, rd * 0.88);
+        if hot(app, hit) {
+            p.rrect_stroke(b, 3.0, 1.4, rgba(30, 30, 34, 170));
+        }
+        app.hits.push((b, hit));
+    }
 }
 
 // ===================================================================== cab page

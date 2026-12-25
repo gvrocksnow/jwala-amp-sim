@@ -7,7 +7,7 @@ use std::path::PathBuf;
 pub type State = HashMap<String, f32>;
 
 /// Factory presets: partial states; unspecified values use defaults, effects off.
-pub const FACTORY: [(&str, &str); 37] = [
+pub const FACTORY: [(&str, &str); 41] = [
     ("Init", "amp.CHANNEL=17 onyx.VOLUME 1=0.5 onyx.TREBLE=0.6 onyx.BASS=0.4 onyx.MIDDLE=0.5 onyx.MASTER=0.5"),
     ("Glass Clean", "amp.CHANNEL=17 onyx.VOLUME 1=0.42 onyx.BRIGHT=1 onyx.TREBLE=0.6 onyx.BASS=0.5 onyx.MIDDLE=0.45 onyx.MASTER=0.55 onyx.PRESENCE=0.45 cab.MODEL=1 chorus.MIX=0.35 chorus.ON=1 comp.ON=1 comp.SUSTAIN=0.45 delay.MIX=0.22 delay.ON=1 delay.TIME=0.62 reverb.ON=1 reverb.SHIMMER=0.595"),
     ("Ambient Shimmer", "amp.CHANNEL=17 onyx.VOLUME 1=0.4 onyx.TREBLE=0.6 onyx.BASS=0.6 onyx.MIDDLE=0.4 onyx.MASTER=0.65 onyx.PRESENCE=0.25 cab.MIC POS=0.731 cab.MODEL=1 comp.ON=1 delay.FEEDBACK=0.55 delay.MIX=0.35 delay.MOD=0.45 delay.SPREAD=1 delay.TIME=0.754 reverb.DECAY=0.51 reverb.MIX=0.55 reverb.ON=1 reverb.PREDELAY=0.3 reverb.SHIMMER=0.563 reverb.SIZE=0.9"),
@@ -27,6 +27,10 @@ pub const FACTORY: [(&str, &str); 37] = [
     ("Nightjar Crunch", "amp.CHANNEL=12 nightjar.CH2 GAIN=0.45 nightjar.CH2 LOW=0.55 nightjar.CH2 MID=0.6 nightjar.CH2 HIGH=0.55 nightjar.CH2 VOLUME=0.5 nightjar.CH2 PRESENCE=0.5 reverb.DECAY=0.3 reverb.MIX=0.15 reverb.ON=1"),
     ("Nightjar Rhythm", "amp.CHANNEL=13 nightjar.CH3 GAIN=0.5 nightjar.CH3 LOW=0.55 nightjar.CH3 MID=0.4 nightjar.CH3 HIGH=0.6 nightjar.CH3 VOLUME=0.5 nightjar.CH3 PRESENCE=0.55 doubler.ON=1 od.DRIVE=0 od.LEVEL=0.85 od.ON=1 od.TONE=0.6"),
     ("Nightjar Lead", "amp.CHANNEL=13 nightjar.CH3 GAIN=0.7 nightjar.CH3 LOW=0.5 nightjar.CH3 MID=0.65 nightjar.CH3 HIGH=0.55 nightjar.CH3 VOLUME=0.5 nightjar.CH3 PRESENCE=0.5 delay.FEEDBACK=0.35 delay.MIX=0.2 delay.ON=1 reverb.MIX=0.2 reverb.ON=1"),
+    ("Falcon Clean", "amp.CHANNEL=23 falcon.GAIN 1=0.45 falcon.BRIGHT 1=1 falcon.TREBLE 1=0.45 falcon.MIDDLE 1=0.55 falcon.BASS 1=0.45 falcon.VOLUME 1=0.65 falcon.DEEP=0.2 chorus.MIX=0.25 chorus.ON=1 reverb.MIX=0.25 reverb.ON=1"),
+    ("Falcon Crunch", "amp.CHANNEL=24 falcon.GAIN 2=0.45 falcon.TREBLE 2=0.55 falcon.MIDDLE 2=0.55 falcon.BASS 2=0.45 falcon.VOLUME 2=0.5 falcon.DEEP=0.25 reverb.DECAY=0.3 reverb.MIX=0.15 reverb.ON=1"),
+    ("Falcon Heavy Rhythm", "amp.CHANNEL=25 falcon.GAIN 3=0.5 falcon.TREBLE 3=0.5 falcon.MIDDLE 3=0.55 falcon.BASS 3=0.5 falcon.VOLUME 3=0.5 falcon.PRESENCE=0.55 falcon.DEEP=0.45 doubler.ON=1"),
+    ("Falcon Lead", "amp.CHANNEL=26 falcon.GAIN 4=0.55 falcon.TREBLE 4=0.5 falcon.MIDDLE 4=0.6 falcon.BASS 4=0.5 falcon.VOLUME 4=0.5 falcon.SEND 2=1 falcon.MIX=0.3 falcon.PRESENCE=0.45 falcon.DEEP=0.3 delay.FEEDBACK=0.35 delay.MIX=0.2 delay.ON=1 reverb.MIX=0.2 reverb.ON=1"),
     ("Silverbird Clean", "amp.CHANNEL=14 silverbird.CH1 GAIN=0.45 silverbird.CH1 TREBLE=0.5 silverbird.CH1 MID=0.4 silverbird.CH1 BASS=0.45 silverbird.CH1 PRESENCE=0.6 silverbird.CH1 MASTER=0.6 silverbird.CH1 MODE=0 chorus.MIX=0.3 chorus.ON=1 reverb.MIX=0.25 reverb.ON=1"),
     ("Silverbird Pushed", "amp.CHANNEL=14 silverbird.CH1 GAIN=0.55 silverbird.CH1 TREBLE=0.5 silverbird.CH1 MID=0.55 silverbird.CH1 BASS=0.35 silverbird.CH1 PRESENCE=0.45 silverbird.CH1 MASTER=0.5 silverbird.CH1 MODE=1 silverbird.CH1 50W=1 silverbird.CH1 TUBE=1 reverb.DECAY=0.3 reverb.MIX=0.15 reverb.ON=1"),
     ("Silverbird Liquid Lead", "amp.CHANNEL=15 silverbird.CH2 GAIN=0.6 silverbird.CH2 TREBLE=0.5 silverbird.CH2 MID=0.55 silverbird.CH2 BASS=0.45 silverbird.CH2 PRESENCE=0.35 silverbird.CH2 MASTER=0.5 silverbird.CH2 MODE=1 silverbird.CH2 TUBE=1 delay.FEEDBACK=0.35 delay.MIX=0.2 delay.ON=1 reverb.MIX=0.2 reverb.ON=1"),
@@ -148,8 +152,8 @@ pub fn delete_user(name: &str) {
 }
 
 /// The preset list's amp folders, in the HEAD dropdown's order, with what a preset's name starts with to go in each.
-const FOLDERS: [(&str, &[&str]); 8] =
-    [("Myna", &["Myna"]), ("Nightjar", &["Nightjar"]), ("Silverbird", &["Silverbird"]), ("Onyx", &["Onyx"]), ("Ibis", &["Ibis"]), ("K-800", &["K-800", "Kestrel"]), ("Wren", &["Wren"]), ("Oriole-100", &["Oriole"])];
+const FOLDERS: [(&str, &[&str]); 9] =
+    [("Myna", &["Myna"]), ("Nightjar", &["Nightjar"]), ("Falcon", &["Falcon"]), ("Silverbird", &["Silverbird"]), ("Onyx", &["Onyx"]), ("Ibis", &["Ibis"]), ("K-800", &["K-800", "Kestrel"]), ("Wren", &["Wren"]), ("Oriole-100", &["Oriole"])];
 
 /// The `FOLDERS` index of the amp `name` starts with, if it starts with one (as a whole word).
 fn folder_of(name: &str) -> Option<usize> {
@@ -208,7 +212,7 @@ mod tests {
         assert_eq!(l.user, ["Mynah Bird", "Gazebo Acoustic"]);
         assert!(l.factory.iter().all(|n| folder_of(n).is_none()) && l.factory[0] == "Init");
         let names: Vec<_> = l.folders.iter().map(|f| f.0).collect();
-        assert_eq!(names, ["Myna", "Nightjar", "Silverbird", "Onyx", "Ibis", "K-800", "Oriole-100"], "no empty WREN folder");
+        assert_eq!(names, ["Myna", "Nightjar", "Falcon", "Silverbird", "Onyx", "Ibis", "K-800", "Oriole-100"], "no empty WREN folder");
         assert_eq!(l.folders[0].1.last().unwrap(), "Myna Solo (mine)");
         assert_eq!(l.factory.len() + l.user.len() + l.folders.iter().map(|f| f.1.len()).sum::<usize>(), FACTORY.len() + 5);
     }

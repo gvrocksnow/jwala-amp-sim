@@ -8,14 +8,14 @@ namespace Jwala.Dsp;
 /// the KESTREL K-800 head's HIGH and LOW input jacks, a second amp on the amp page; OrioleClean and OrioleDirty
 /// the ORIOLE head's two channels, a third; MynaNormal and MynaOverdrive the MYNA head's; NightjarClean, NightjarCrunch
 /// and NightjarLead the NIGHTJAR head's; SilverbirdCh1 to 3 the SILVERBIRD head's; OnyxRhythm and OnyxLead the ONYX head's; IbisCh1 to 4
-/// the IBIS head's.
+/// the IBIS head's; FalconCh1 to 4 the FALCON head's.
 /// Clean, Crunch and Lead were the first ONYX, retired the same way as LEAD II (Channels.RetireOnyx).</summary>
-public enum Channel { Clean = 0, Crunch = 1, Lead = 2, Acoustic = 3, LeadII = 4, K800High = 5, K800Low = 6, OrioleClean = 7, OrioleDirty = 8, MynaNormal = 9, MynaOverdrive = 10, NightjarClean = 11, NightjarCrunch = 12, NightjarLead = 13, SilverbirdCh1 = 14, SilverbirdCh2 = 15, SilverbirdCh3 = 16, OnyxRhythm = 17, OnyxLead = 18, IbisCh1 = 19, IbisCh2 = 20, IbisCh3 = 21, IbisCh4 = 22 }
+public enum Channel { Clean = 0, Crunch = 1, Lead = 2, Acoustic = 3, LeadII = 4, K800High = 5, K800Low = 6, OrioleClean = 7, OrioleDirty = 8, MynaNormal = 9, MynaOverdrive = 10, NightjarClean = 11, NightjarCrunch = 12, NightjarLead = 13, SilverbirdCh1 = 14, SilverbirdCh2 = 15, SilverbirdCh3 = 16, OnyxRhythm = 17, OnyxLead = 18, IbisCh1 = 19, IbisCh2 = 20, IbisCh3 = 21, IbisCh4 = 22, FalconCh1 = 23, FalconCh2 = 24, FalconCh3 = 25, FalconCh4 = 26 }
 
 public static class Channels
 {
     /// <summary>Display names, by channel number.</summary>
-    public static readonly string[] Names = { "CLEAN (OLD)", "CRUNCH (OLD)", "LEAD (OLD)", "ACOUSTIC", "LEAD II (OLD)", "K-800 HIGH", "K-800 LOW", "ORIOLE-100 CLEAN", "ORIOLE-100 DIRTY", "MYNA NORMAL", "MYNA OVERDRIVE", "NIGHTJAR CLEAN", "NIGHTJAR CRUNCH", "NIGHTJAR LEAD", "SILVERBIRD CH1", "SILVERBIRD CH2", "SILVERBIRD CH3", "ONYX RHYTHM", "ONYX LEAD", "IBIS CH1", "IBIS CH2", "IBIS CH3", "IBIS CH4" };
+    public static readonly string[] Names = { "CLEAN (OLD)", "CRUNCH (OLD)", "LEAD (OLD)", "ACOUSTIC", "LEAD II (OLD)", "K-800 HIGH", "K-800 LOW", "ORIOLE-100 CLEAN", "ORIOLE-100 DIRTY", "MYNA NORMAL", "MYNA OVERDRIVE", "NIGHTJAR CLEAN", "NIGHTJAR CRUNCH", "NIGHTJAR LEAD", "SILVERBIRD CH1", "SILVERBIRD CH2", "SILVERBIRD CH3", "ONYX RHYTHM", "ONYX LEAD", "IBIS CH1", "IBIS CH2", "IBIS CH3", "IBIS CH4", "FALCON CH1", "FALCON CH2", "FALCON CH3", "FALCON CH4" };
     public static bool IsK800(Channel c) => c is Channel.K800High or Channel.K800Low;
     public static bool IsOriole(Channel c) => c is Channel.OrioleClean or Channel.OrioleDirty;
     public static bool IsMyna(Channel c) => c is Channel.MynaNormal or Channel.MynaOverdrive;
@@ -23,6 +23,7 @@ public static class Channels
     public static bool IsSilverbird(Channel c) => c is >= Channel.SilverbirdCh1 and <= Channel.SilverbirdCh3;
     public static bool IsOnyx(Channel c) => c is <= Channel.Lead or Channel.OnyxRhythm or Channel.OnyxLead;
     public static bool IsIbis(Channel c) => c is >= Channel.IbisCh1 and <= Channel.IbisCh4;
+    public static bool IsFalcon(Channel c) => c is >= Channel.FalconCh1 and <= Channel.FalconCh4;
     public static string Name(Channel c) => Names[Math.Clamp((int)c, 0, Names.Length - 1)];
 
     /// <summary>A state on the retired LEAD II becomes MYNA OVERDRIVE with the ONYX knobs it used: GAIN, BASS, MIDDLE,
@@ -123,6 +124,17 @@ public static class IbisKnob
     public static readonly (string Key, int Default)[] Selects = { ("PRE EQ", 0), ("BRIGHT", 0), ("BRIGHT 3", 0), ("BRIGHT 4", 0), ("MODE 3", 1), ("MODE 4", 1) };
 }
 
+/// <summary>Indices into AmpParams.Falcon (a channel's five knobs from Row * the channel, then the master section's) and
+/// AmpParams.FalconSwitch.</summary>
+public static class FalconKnob
+{
+    public const int Row = 5, Gain = 0, Volume = 1, Treble = 2, Middle = 3, Bass = 4, Master = 20, Mix = 21, Presence = 22, Deep = 23;
+    /// <summary>Channel 1's BRIGHT (channel 2's follows); SEND 2, which brings MIX in as a second master volume; MUTE.</summary>
+    public const int Bright = 0, Send2 = 2, Mute = 3;
+    /// <summary>The switches' preset keys ("falcon.NAME").</summary>
+    public static readonly string[] Switches = { "BRIGHT 1", "BRIGHT 2", "SEND 2", "MUTE" };
+}
+
 public sealed class AmpParams
 {
     public readonly Param Input = new("INPUT", 0.5f, v => ((-12 + 24 * v) >= 0 ? "+" : "") + (-12 + 24 * v).ToString("0.0") + " dB");
@@ -204,6 +216,18 @@ public sealed class AmpParams
     /// <summary>Its three-way switches (IbisKnob.Selects).</summary>
     public readonly int[] IbisSelect = { 0, 0, 0, 0, 1, 1 };
 
+    /// <summary>The FALCON's own knobs, in FalconKnob order (preset keys "falcon.NAME"), and its switches. A port of rust/src/spec.rs
+    /// FALCON_KNOBS and FALCON_SWITCHES.</summary>
+    public readonly Param[] Falcon =
+    {
+        new("GAIN 1", 0.45f), new("VOLUME 1", 0.5f), new("TREBLE 1", 0.5f), new("MIDDLE 1", 0.5f), new("BASS 1", 0.5f),
+        new("GAIN 2", 0.5f), new("VOLUME 2", 0.5f), new("TREBLE 2", 0.5f), new("MIDDLE 2", 0.5f), new("BASS 2", 0.5f),
+        new("GAIN 3", 0.5f), new("VOLUME 3", 0.5f), new("TREBLE 3", 0.5f), new("MIDDLE 3", 0.5f), new("BASS 3", 0.5f),
+        new("GAIN 4", 0.5f), new("VOLUME 4", 0.5f), new("TREBLE 4", 0.5f), new("MIDDLE 4", 0.5f), new("BASS 4", 0.5f),
+        new("MASTER", 0.5f), new("MIX", 0.5f), new("PRESENCE", 0.5f), new("DEEP", 0.4f),
+    };
+    public readonly bool[] FalconSwitch = new bool[4];
+
     public Param[] HeadKnobs => new[] { Gain, Bass, Middle, Treble, Presence, Depth, Master };
     public Param[] Globals => new[] { Input, Gate, Output };
 }
@@ -221,7 +245,8 @@ public sealed class AmpParams
 /// input stage (Nightjar), each with its own tone stack, VOLUME and PRESENCE, into LEAD II's power amp, at 8x.
 /// Channel.OnyxRhythm / OnyxLead are the ONYX head: its two-channel preamp and five-band EQ (Onyx), the spring tank and a
 /// SIMUL or CLASS A power amp, at 8x; the first ONYX's Clean, Crunch and Lead play as these too. Channel.IbisCh1 to 4 are the
-/// IBIS head: its four-channel preamp with two tone sections (Ibis) and four EL34s, at 8x.
+/// IBIS head: its four-channel preamp with two tone sections (Ibis) and four EL34s, at 8x; Channel.FalconCh1 to 4 the
+/// FALCON head: a preamp for each channel (Falcon) and a master section over them, at 8x.
 /// </summary>
 public sealed class AmpEngine
 {
@@ -302,6 +327,10 @@ public sealed class AmpEngine
     readonly Ibis ibis;
     Biquad iHp;
     readonly PowerAmp iPa;
+    /// <summary>The FALCON: preamp (with its tone stacks and DEEP), power amp input high-pass and power amp, at 8x.</summary>
+    readonly Falcon falcon;
+    Biquad fHp;
+    readonly PowerAmp fPa;
     /// <summary>The NIGHTJAR has no RESONANCE: the fixed depth its power amp's feedback network leaves.</summary>
     const double NightjarDepth = 0.4;
 
@@ -337,6 +366,9 @@ public sealed class AmpEngine
         ibis = new Ibis(fsOs * 2);
         iHp.HighPass(fsOs * 2, 30, 0.7);
         iPa = new PowerAmp(fsOs * 2, Ibis.Power);
+        falcon = new Falcon(fsOs * 2);
+        fHp.HighPass(fsOs * 2, 28, 0.7);
+        fPa = new PowerAmp(fsOs * 2, Falcon.Power);
         xPa = new[] { new PowerAmp(fsOs * 2, Onyx.Simul), new PowerAmp(fsOs * 2, Onyx.ClassA) };
     }
 
@@ -373,7 +405,7 @@ public sealed class AmpEngine
         // (a state on the retired LEAD II was moved to the MYNA when it was loaded; one left there plays as OVERDRIVE)
         if (chNow == Channel.LeadII) chNow = Channel.MynaOverdrive;
         // (and so for the first ONYX's channels)
-        if (chNow <= Channel.Lead || chNow > Channel.IbisCh4) chNow = chNow == Channel.Clean ? Channel.OnyxRhythm : Channel.OnyxLead;
+        if (chNow <= Channel.Lead || chNow > Channel.FalconCh4) chNow = chNow == Channel.Clean ? Channel.OnyxRhythm : Channel.OnyxLead;
         bool isK = Channels.IsK800(chNow);
         bool isO = Channels.IsOriole(chNow);
         bool isM = Channels.IsMyna(chNow);
@@ -381,6 +413,7 @@ public sealed class AmpEngine
         bool isS = Channels.IsSilverbird(chNow);
         bool isX = Channels.IsOnyx(chNow);
         bool isI = Channels.IsIbis(chNow);
+        bool isF = Channels.IsFalcon(chNow);
         if (chNow != lastCh)
         {
             if (isX)
@@ -392,6 +425,11 @@ public sealed class AmpEngine
             {
                 // the four channels are the head's own relays
                 if (!Channels.IsIbis(lastCh)) { ibis.Reset(); iPa.Reset(); iHp.Reset(); x2.Reset(); }
+            }
+            else if (isF)
+            {
+                // as are the FALCON's four
+                if (!Channels.IsFalcon(lastCh)) { falcon.Reset(); fPa.Reset(); fHp.Reset(); x2.Reset(); }
             }
             else if (isS)
             {
@@ -535,12 +573,26 @@ public sealed class AmpEngine
             double vol = K((low ? IbisKnob.Volume1 : IbisKnob.Volume3) + (c & 1)), o = K(IbisKnob.Master);
             tVol = Db(-16 + 26 * vol) * Math.Min(vol * 8, 1) * Db(30 * (o - 0.5)) * Math.Min(o * 8, 1);
         }
+        if (isF)
+        {
+            int c = chNow - Channel.FalconCh1;
+            var q = p.Falcon;
+            var sw = p.FalconSwitch;
+            double K(int k) => q[k].Value;
+            int row = c * FalconKnob.Row;
+            falcon.Set(c, new(K(row + FalconKnob.Gain), K(row + FalconKnob.Treble), K(row + FalconKnob.Middle), K(row + FalconKnob.Bass), K(FalconKnob.Deep), c < 2 && sw[FalconKnob.Bright + c]), buf.Length, SampleRate);
+            fPa.Set(K(FalconKnob.Presence), Falcon.Depth);
+            // the channel's VOLUME, then the MASTER over all four (0 dB at noon); SEND 2 brings MIX in on top of it
+            double vol = K(row + FalconKnob.Volume), o = K(FalconKnob.Master);
+            double send = sw[FalconKnob.Send2] ? Falcon.SendDb * K(FalconKnob.Mix) : 0;
+            tVol = sw[FalconKnob.Mute] ? 0 : Db(-16 + 26 * vol) * Math.Min(vol * 8, 1) * Db(30 * (o - 0.5) + send) * Math.Min(o * 8, 1);
+        }
         foreach (var e in osPedals) e.Update();
 
         // DI level (~0.1-0.3 peak) -> real volts at the heads' input jacks
         const double tGain = HiGain.InputVolts;
         // power amp drive; the MYNA's is its channel VOLUME times its MASTER, ramped as one (as LEAD II's MASTER was)
-        double tMaster = isM ? tVol * tAtt : isN || isS || isX || isI ? tVol : Db(-16 + 26 * p.Master.Value);
+        double tMaster = isM ? tVol * tAtt : isN || isS || isX || isI || isF ? tVol : Db(-16 + 26 * p.Master.Value);
 
         Span<double> ob = osBuf;
         for (int n = 0; n < buf.Length; n++)
@@ -570,6 +622,12 @@ public sealed class AmpEngine
                 {
                     var (i0, i1) = x2.Up(v);
                     ob[k] = x2.Down(ISample(i0), ISample(i1)) * kOperate;
+                    continue;
+                }
+                if (isF)
+                {
+                    var (f0, f1) = x2.Up(v);
+                    ob[k] = x2.Down(FSample(f0), FSample(f1)) * kOperate;
                     continue;
                 }
                 if (isS)
@@ -670,6 +728,13 @@ public sealed class AmpEngine
     {
         double t = ibis.Process(w) * iPa.Rail;
         return iPa.Process(iHp.Process(t) * sMaster);
+    }
+
+    /// <summary>One FALCON sample at its 8x rate: preamp with its tone stack and DEEP, the VOLUMEs, power amp.</summary>
+    double FSample(double w)
+    {
+        double t = falcon.Process(w) * fPa.Rail;
+        return fPa.Process(fHp.Process(t) * sMaster);
     }
 
     /// <summary>One K-800 sample at its 8x rate: preamp, tone stack, power amp.</summary>

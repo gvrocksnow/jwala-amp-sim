@@ -16,7 +16,7 @@ pub struct AmpState {
     /// 0 to 2 the first ONYX's (retired: read as the new one's, see `spec::retire_onyx`), 3 acoustic, 4 lead II (retired: read as MYNA OVERDRIVE, see `spec::retire_lead_ii`); 5 and 6 the KESTREL K-800's HIGH and LOW
     /// inputs; 7 and 8 the ORIOLE's CLEAN and DIRTY channels; 9 and 10 the MYNA's NORMAL and OVERDRIVE; 11, 12 and 13 the
     /// NIGHTJAR's CLEAN, CRUNCH and LEAD; 14, 15 and 16 the SILVERBIRD's channels 1 to 3; 17 and 18 the ONYX's
-    /// RHYTHM and LEAD; 19 to 22 the IBIS's channels 1 to 4.
+    /// RHYTHM and LEAD; 19 to 22 the IBIS's channels 1 to 4; 23 to 26 the FALCON's.
     pub channel: u8,
     pub bright: bool,
     /// Acoustic-channel switches (see `dsp::acoustic`).
@@ -54,6 +54,9 @@ pub struct AmpState {
     pub ibis: [f32; 16],
     pub ibis_switches: [bool; 6],
     pub ibis_selects: [u8; 6],
+    /// The FALCON's own knobs (`spec::FALCON_KNOBS`) and switches (`spec::FALCON_SWITCHES`).
+    pub falcon: [f32; 24],
+    pub falcon_switches: [bool; 4],
 }
 
 impl AmpState {
@@ -172,6 +175,8 @@ impl RigState {
             ibis: std::array::from_fn(|i| get(&format!("ibis.{}", spec::IBIS_KNOBS[i].name), spec::IBIS_KNOBS[i].default)),
             ibis_switches: spec::IBIS_SWITCHES.map(|(k, _)| get(k, 0.0) > 0.5),
             ibis_selects: spec::IBIS_SELECTS.map(|(k, _, _, d)| get(k, d as f32).round().clamp(0.0, 2.0) as u8),
+            falcon: std::array::from_fn(|i| get(&format!("falcon.{}", spec::FALCON_KNOBS[i].name), spec::FALCON_KNOBS[i].default)),
+            falcon_switches: spec::FALCON_SWITCHES.map(|(k, _)| get(k, 0.0) > 0.5),
         };
         s.amp.retire_lead_ii();
         s.amp.retire_onyx();

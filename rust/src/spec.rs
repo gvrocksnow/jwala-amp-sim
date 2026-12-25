@@ -90,7 +90,7 @@ pub const ACOUSTIC_KNOB_NAMES: [&str; 7] = ["BODY", "BASS", "MID", "TREBLE", "AI
 /// The acoustic channel's switches (see `dsp::acoustic`), as printed under their LEDs.
 pub const ACOUSTIC_SWITCHES: [&str; 3] = ["DECAY", "ATTACK", "DYNAMIC"];
 
-pub const CHANNELS: [&str; 23] = ["CLEAN (OLD)", "CRUNCH (OLD)", "LEAD (OLD)", "ACOUSTIC", "LEAD II (OLD)", "K-800 HIGH", "K-800 LOW", "ORIOLE-100 CLEAN", "ORIOLE-100 DIRTY", "MYNA NORMAL", "MYNA OVERDRIVE", "NIGHTJAR CLEAN", "NIGHTJAR CRUNCH", "NIGHTJAR LEAD", "SILVERBIRD CH1", "SILVERBIRD CH2", "SILVERBIRD CH3", "ONYX RHYTHM", "ONYX LEAD", "IBIS CH1", "IBIS CH2", "IBIS CH3", "IBIS CH4"];
+pub const CHANNELS: [&str; 27] = ["CLEAN (OLD)", "CRUNCH (OLD)", "LEAD (OLD)", "ACOUSTIC", "LEAD II (OLD)", "K-800 HIGH", "K-800 LOW", "ORIOLE-100 CLEAN", "ORIOLE-100 DIRTY", "MYNA NORMAL", "MYNA OVERDRIVE", "NIGHTJAR CLEAN", "NIGHTJAR CRUNCH", "NIGHTJAR LEAD", "SILVERBIRD CH1", "SILVERBIRD CH2", "SILVERBIRD CH3", "ONYX RHYTHM", "ONYX LEAD", "IBIS CH1", "IBIS CH2", "IBIS CH3", "IBIS CH4", "FALCON CH1", "FALCON CH2", "FALCON CH3", "FALCON CH4"];
 /// The highest channel number.
 pub const LAST_CHANNEL: i32 = CHANNELS.len() as i32 - 1;
 /// Index of the ACOUSTIC channel.
@@ -217,6 +217,17 @@ pub fn is_ibis(channel: i32) -> bool {
     (IBIS_CH1..=IBIS_CH4).contains(&channel)
 }
 
+/// The FALCON head (see `dsp::amp_falcon`): its four channels, after the IBIS's.
+pub const FALCON_CH1: i32 = 23;
+pub const FALCON_CH2: i32 = 24;
+pub const FALCON_CH3: i32 = 25;
+pub const FALCON_CH4: i32 = 26;
+
+/// Whether `channel` is one of the FALCON's.
+pub fn is_falcon(channel: i32) -> bool {
+    (FALCON_CH1..=FALCON_CH4).contains(&channel)
+}
+
 /// The amp page's heads (ids; the HEAD dropdown lists them in `HEAD_ORDER`).
 pub const HEAD_ONYX: usize = 0;
 pub const HEAD_K800: usize = 1;
@@ -227,8 +238,9 @@ pub const HEAD_MYNA: usize = 4;
 pub const HEAD_NIGHTJAR: usize = 5;
 pub const HEAD_SILVERBIRD: usize = 6;
 pub const HEAD_IBIS: usize = 7;
+pub const HEAD_FALCON: usize = 8;
 /// The order the HEAD dropdown lists the heads in.
-pub const HEAD_ORDER: [usize; 8] = [HEAD_MYNA, HEAD_NIGHTJAR, HEAD_SILVERBIRD, HEAD_ONYX, HEAD_IBIS, HEAD_K800, HEAD_WREN, HEAD_ORIOLE];
+pub const HEAD_ORDER: [usize; 9] = [HEAD_MYNA, HEAD_NIGHTJAR, HEAD_FALCON, HEAD_SILVERBIRD, HEAD_ONYX, HEAD_IBIS, HEAD_K800, HEAD_WREN, HEAD_ORIOLE];
 
 /// The head that plays `channel`.
 pub fn head_of(channel: i32) -> usize {
@@ -244,6 +256,8 @@ pub fn head_of(channel: i32) -> usize {
         HEAD_SILVERBIRD
     } else if is_ibis(channel) {
         HEAD_IBIS
+    } else if is_falcon(channel) {
+        HEAD_FALCON
     } else if channel == ACOUSTIC {
         HEAD_WREN
     } else {
@@ -497,6 +511,55 @@ pub const IBIS_SELECTS: [(&str, &str, [&str; 3], i32); 6] = [
     ("ibis.MODE 3", "Ibis Mode 3", ["HOT", "MIDDLE", "PLEXI"], 1),
     ("ibis.MODE 4", "Ibis Mode 4", ["HOT", "MIDDLE", "80S"], 1),
 ];
+
+/// The FALCON's own knobs (preset keys "falcon.<NAME>"): each channel's five in turn, then the master section's. Its STANDBY is
+/// "amp.STANDBY".
+pub const FALCON_KNOBS: [ParamSpec; 24] = [
+    p("GAIN 1", 0.45, ten),
+    p("VOLUME 1", 0.5, ten),
+    p("TREBLE 1", 0.5, ten),
+    p("MIDDLE 1", 0.5, ten),
+    p("BASS 1", 0.5, ten),
+    p("GAIN 2", 0.5, ten),
+    p("VOLUME 2", 0.5, ten),
+    p("TREBLE 2", 0.5, ten),
+    p("MIDDLE 2", 0.5, ten),
+    p("BASS 2", 0.5, ten),
+    p("GAIN 3", 0.5, ten),
+    p("VOLUME 3", 0.5, ten),
+    p("TREBLE 3", 0.5, ten),
+    p("MIDDLE 3", 0.5, ten),
+    p("BASS 3", 0.5, ten),
+    p("GAIN 4", 0.5, ten),
+    p("VOLUME 4", 0.5, ten),
+    p("TREBLE 4", 0.5, ten),
+    p("MIDDLE 4", 0.5, ten),
+    p("BASS 4", 0.5, ten),
+    p("MASTER", 0.5, ten),
+    p("MIX", 0.5, ten),
+    p("PRESENCE", 0.5, ten),
+    p("DEEP", 0.4, ten),
+];
+/// `FALCON_KNOBS` layout: a channel's knobs from `ROW` * the channel (0 to 3), then the master section; and `FALCON_SWITCHES` indices.
+pub mod falcon {
+    pub const ROW: usize = 5;
+    pub const GAIN: usize = 0;
+    pub const VOLUME: usize = 1;
+    pub const TREBLE: usize = 2;
+    pub const MIDDLE: usize = 3;
+    pub const BASS: usize = 4;
+    pub const MASTER: usize = 20;
+    pub const MIX: usize = 21;
+    pub const PRESENCE: usize = 22;
+    pub const DEEP: usize = 23;
+    /// Channel 1's; channel 2's follows.
+    pub const BRIGHT: usize = 0;
+    /// Brings MIX in as a second master volume, over the first.
+    pub const SEND_2: usize = 2;
+    pub const MUTE: usize = 3;
+}
+/// The FALCON's switches as (preset key, parameter name).
+pub const FALCON_SWITCHES: [(&str, &str); 4] = [("falcon.BRIGHT 1", "Falcon Bright 1"), ("falcon.BRIGHT 2", "Falcon Bright 2"), ("falcon.SEND 2", "Falcon Send 2"), ("falcon.MUTE", "Falcon Mute")];
 
 pub const CAB_KNOBS: [ParamSpec; 4] = [
     p("MIC POS", 0.3, |v| (if v < 0.15 { "CAP" } else if v < 0.6 { "CAP EDGE" } else { "CONE" }).into()),

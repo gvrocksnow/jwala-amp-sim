@@ -2,6 +2,7 @@
 
 pub mod acoustic;
 pub mod amp;
+pub mod amp_falcon;
 pub mod amp_hg;
 pub mod amp_k800;
 pub mod amp_myna;

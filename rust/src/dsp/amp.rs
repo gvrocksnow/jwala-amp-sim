@@ -15,8 +15,10 @@
 //! Channels 17 and 18 are the ONYX head's RHYTHM and LEAD: its own preamp and graphic EQ (`amp_onyx`), the spring tank and a SIMUL or
 //! CLASS A power amp, at 8x.
 //! Channels 19 to 22 are the IBIS head's four: its own preamp with two tone sections (`amp_ibis`) and four EL34s, at 8x.
+//! Channels 23 to 26 are the FALCON head's four: a preamp each (`amp_falcon`) and a master section over them, at 8x.
 
 use super::acoustic::AcousticSim;
+use super::amp_falcon::{self, Falcon};
 use super::amp_hg;
 use super::amp_ibis::{self, Ibis};
 use super::amp_k800::K800;
@@ -96,6 +98,10 @@ pub struct AmpEngine {
     ibis: Ibis,
     i_hp: Biquad,
     i_pa: PowerAmp,
+    /// The FALCON: preamp (with its tone stacks and DEEP), power amp input high-pass and power amp, at 8x.
+    falcon: Falcon,
+    f_hp: Biquad,
+    f_pa: PowerAmp,
 }
 
 /// Level out of the MYNA's (LEAD II's) tone stack into its power amp.
@@ -125,6 +131,8 @@ const ONYX_REVERB: f64 = 1.2;
 const ONYX_DEPTH: f64 = 0.2;
 /// The IBIS's channels (1 to 4).
 const IBIS_CH1: u8 = 19;
+/// The FALCON's channels (1 to 4).
+const FALCON_CH1: u8 = 23;
 /// Level out of the ORIOLE's dirty tone stack, and its clean channel, into the power amp.
 const ORIOLE_DIRTY_MAKEUP: f64 = 4.0;
 const ORIOLE_CLEAN_MAKEUP: f64 = 7.0;
@@ -209,6 +217,13 @@ impl AmpEngine {
                 b
             },
             i_pa: PowerAmp::with_voicing(fs_os * 2.0, amp_ibis::POWER),
+            falcon: Falcon::new(fs_os * 2.0),
+            f_hp: {
+                let mut b = Biquad::default();
+                b.high_pass(fs_os * 2.0, 28.0, 0.7);
+                b
+            },
+            f_pa: PowerAmp::with_voicing(fs_os * 2.0, amp_falcon::POWER),
         }
     }
 
@@ -249,10 +264,11 @@ impl AmpEngine {
         let sb = (SILVERBIRD_CH1..=SILVERBIRD_CH1 + 2).contains(&p.channel);
         let nj = (NIGHTJAR_CLEAN..=NIGHTJAR_CLEAN + 2).contains(&p.channel);
         let ib = (IBIS_CH1..=IBIS_CH1 + 3).contains(&p.channel);
+        let fa = (FALCON_CH1..=FALCON_CH1 + 3).contains(&p.channel);
         let orl = (ORIOLE_CLEAN..=ORIOLE_CLEAN + 1).contains(&p.channel);
         let k = (K800_HIGH..=K800_HIGH + 1).contains(&p.channel);
         // (everything else is the ONYX: the first one's channels, 0 to 2, have already been moved there too)
-        let on = !(ib || sb || nj || my || orl || k);
+        let on = !(fa || ib || sb || nj || my || orl || k);
         let ch = if on { p.channel.clamp(ONYX_RHYTHM, ONYX_RHYTHM + 1) } else { p.channel };
         // whether the last channel was another of this head's (switching between them, the amp keeps running)
         let same_head = |first: u8| (first as i32..=first as i32 + 1).contains(&self.last_ch);
@@ -272,6 +288,14 @@ impl AmpEngine {
                     self.ibis.reset();
                     self.i_pa.reset();
                     self.i_hp.reset();
+                    self.x2 = Doubler::new();
+                }
+            } else if fa {
+                // as are the FALCON's four
+                if !(FALCON_CH1 as i32..=FALCON_CH1 as i32 + 3).contains(&self.last_ch) {
+                    self.falcon.reset();
+                    self.f_pa.reset();
+                    self.f_hp.reset();
                     self.x2 = Doubler::new();
                 }
             } else if sb {
@@ -481,10 +505,24 @@ impl AmpEngine {
             let (v, o) = (q(row * i::ROW + i::VOLUME + n), q(i::MASTER));
             t_vol = db(-16.0 + 26.0 * v) * (v * 8.0).min(1.0) * db(30.0 * (o - 0.5)) * (o * 8.0).min(1.0);
         }
+        if fa {
+            use crate::spec::falcon as f;
+            let c = (ch - FALCON_CH1) as usize;
+            let q = |k: usize| p.falcon[k] as f64;
+            let row = |k: usize| q(c * f::ROW + k);
+            let sw = &p.falcon_switches;
+            let k = amp_falcon::Knobs { gain: row(f::GAIN), treble: row(f::TREBLE), middle: row(f::MIDDLE), bass: row(f::BASS), deep: q(f::DEEP), bright: c < 2 && sw[f::BRIGHT + c] };
+            self.falcon.set(c, &k, buf.len(), self.fs_os / FACTOR as f64);
+            self.f_pa.set(q(f::PRESENCE), amp_falcon::DEPTH);
+            // the channel's VOLUME, then the MASTER over all four (0 dB at noon); SEND 2 brings MIX in on top of it
+            let (v, o) = (row(f::VOLUME), q(f::MASTER));
+            let send = if sw[f::SEND_2] { amp_falcon::SEND_DB * q(f::MIX) } else { 0.0 };
+            t_vol = if sw[f::MUTE] { 0.0 } else { db(-16.0 + 26.0 * v) * (v * 8.0).min(1.0) * db(30.0 * (o - 0.5) + send) * (o * 8.0).min(1.0) };
+        }
         // every head takes real volts at its input jack
         let t_gain = amp_hg::INPUT_VOLTS;
         // power amp drive; the MYNA's is its channel VOLUME times its MASTER, ramped as one (as LEAD II's MASTER was)
-        let t_master = if my { t_vol * t_att } else if nj || sb || on || ib { t_vol } else { db(-16.0 + 26.0 * p.master as f64) };
+        let t_master = if my { t_vol * t_att } else if nj || sb || on || ib || fa { t_vol } else { db(-16.0 + 26.0 * p.master as f64) };
 
         let mut ob = [0.0f64; FACTOR];
         for s in buf.iter_mut() {
@@ -520,6 +558,11 @@ impl AmpEngine {
                     for w in pair.iter_mut() {
                         let t = self.ibis.process(*w) * self.i_pa.rail();
                         *w = self.i_pa.process(self.i_hp.process(t) * self.s_master);
+                    }
+                } else if fa {
+                    for w in pair.iter_mut() {
+                        let t = self.falcon.process(*w) * self.f_pa.rail();
+                        *w = self.f_pa.process(self.f_hp.process(t) * self.s_master);
                     }
                 } else if sb {
                     let pa = &mut self.s_pa[self.s_el34];

@@ -17,6 +17,7 @@ static FILES: &[(&str, &[u8])] = assets![
     "silverbird_head.png", "silverbird_knob.png", "silverbird_pointer.png", "silverbird_toggle_up.png", "silverbird_toggle_mid.png", "silverbird_toggle_down.png", "silverbird_led_on.png", "silverbird_led_off.png", "silverbird_lamp_on.png", "silverbird_lamp_off.png",
     "onyx_head.png", "onyx_knob.png", "onyx_pointer.png", "onyx_thumb.png", "onyx_toggle_up.png", "onyx_toggle_mid.png", "onyx_toggle_down.png", "onyx_led_on.png", "onyx_led_off.png", "onyx_lamp_on.png", "onyx_lamp_off.png",
     "ibis_head.png", "ibis_knob.png", "ibis_pointer.png", "ibis_toggle_up.png", "ibis_toggle_mid.png", "ibis_toggle_down.png", "ibis_slide_0.png", "ibis_slide_1.png", "ibis_slide_2.png", "ibis_button.png", "ibis_lamp1.png", "ibis_lamp2.png", "ibis_lamp3.png", "ibis_lamp4.png", "ibis_lamp1_off.png", "ibis_lamp2_off.png", "ibis_lamp3_off.png", "ibis_lamp4_off.png",
+    "falcon_head.png", "falcon_head_off.png", "falcon_pointer.png", "falcon_lamp.png", "falcon_toggle_up.png", "falcon_rocker.png",
     "cab_412.png", "cab_212.png", "cab_112.png", "cab_mic.png",
     "eq_panel.png", "eq_thumb.png",
     "tuner_glass.jpg", "tuner_sheen.jpg",

@@ -60,6 +60,9 @@ pub struct TubeParams {
     pub ibis: Vec<FloatParam>,
     pub ibis_switches: Vec<BoolParam>,
     pub ibis_selects: Vec<IntParam>,
+    /// The FALCON's knobs (`spec::FALCON_KNOBS`) and switches (`spec::FALCON_SWITCHES`).
+    pub falcon: Vec<FloatParam>,
+    pub falcon_switches: Vec<BoolParam>,
     pub cab_on: BoolParam,
     pub cab_model: IntParam,
     pub cab: Vec<FloatParam>,
@@ -135,6 +138,8 @@ impl Default for TubeParams {
             ibis: spec::IBIS_KNOBS.iter().map(|p| knob("Ibis", p)).collect(),
             ibis_switches: spec::IBIS_SWITCHES.iter().map(|(_, n)| BoolParam::new(*n, false)).collect(),
             ibis_selects: spec::IBIS_SELECTS.iter().map(|&(_, n, names, d)| IntParam::new(n, d, IntRange::Linear { min: 0, max: 2 }).with_value_to_string(Arc::new(move |v| names[v.clamp(0, 2) as usize].to_string()))).collect(),
+            falcon: spec::FALCON_KNOBS.iter().map(|p| knob("Falcon", p)).collect(),
+            falcon_switches: spec::FALCON_SWITCHES.iter().map(|(_, n)| BoolParam::new(*n, false)).collect(),
             cab_on: BoolParam::new("Cab On", true),
             cab_model: IntParam::new("Cab Model", 0, IntRange::Linear { min: 0, max: 3 })
                 .with_value_to_string(Arc::new(|v| spec::CAB_MODELS[v.clamp(0, 3) as usize].to_string())),
@@ -165,6 +170,8 @@ pub enum Knob {
     Onyx(usize),
     /// `spec::IBIS_KNOBS`
     Ibis(usize),
+    /// `spec::FALCON_KNOBS`
+    Falcon(usize),
     Cab(usize),
     Eq(usize),
     Pre(usize, usize),
@@ -182,6 +189,7 @@ impl TubeParams {
             Knob::Silverbird(i) => &self.silverbird[i],
             Knob::Onyx(i) => &self.onyx[i],
             Knob::Ibis(i) => &self.ibis[i],
+            Knob::Falcon(i) => &self.falcon[i],
             Knob::Cab(i) => &self.cab[i],
             Knob::Eq(i) => &self.eq[i],
             Knob::Pre(f, i) => &self.pre[f].knobs[i],
@@ -199,6 +207,7 @@ impl TubeParams {
             Knob::Silverbird(i) => &spec::SILVERBIRD_KNOBS[i],
             Knob::Onyx(i) => &spec::ONYX_KNOBS[i],
             Knob::Ibis(i) => &spec::IBIS_KNOBS[i],
+            Knob::Falcon(i) => &spec::FALCON_KNOBS[i],
             Knob::Cab(i) => &spec::CAB_KNOBS[i],
             Knob::Eq(i) => &spec::EQ_KNOBS[i],
             Knob::Pre(f, i) => &spec::PRE[f].params[i],
@@ -255,6 +264,8 @@ impl TubeParams {
                 ibis: std::array::from_fn(|i| self.ibis[i].value()),
                 ibis_switches: std::array::from_fn(|i| self.ibis_switches[i].value()),
                 ibis_selects: std::array::from_fn(|i| self.ibis_selects[i].value() as u8),
+                falcon: std::array::from_fn(|i| self.falcon[i].value()),
+                falcon_switches: std::array::from_fn(|i| self.falcon_switches[i].value()),
             },
             cab: CabState {
                 enabled: self.cab_on.value(),
@@ -334,6 +345,12 @@ impl TubeParams {
         for (p, (k, _)) in self.ibis_switches.iter().zip(&spec::IBIS_SWITCHES) {
             d.insert(k.to_string(), p.value() as i32 as f32);
         }
+        for (p, s) in self.falcon.iter().zip(&spec::FALCON_KNOBS) {
+            d.insert(format!("falcon.{}", s.name), p.value());
+        }
+        for (p, (k, _)) in self.falcon_switches.iter().zip(&spec::FALCON_SWITCHES) {
+            d.insert(k.to_string(), p.value() as i32 as f32);
+        }
         d.insert("cab.ON".into(), self.cab_on.value() as i32 as f32);
         d.insert("cab.MODEL".into(), self.cab_model.value() as f32);
         for (p, s) in self.cab.iter().zip(&spec::CAB_KNOBS) {
@@ -407,6 +424,12 @@ impl TubeParams {
         }
         for (p, (k, _)) in self.ibis_switches.iter().zip(&spec::IBIS_SWITCHES) {
             v.push((k.to_string(), p.as_ptr(), "Ibis".into()));
+        }
+        for (p, s) in self.falcon.iter().zip(&spec::FALCON_KNOBS) {
+            v.push((format!("falcon.{}", s.name), p.as_ptr(), "Falcon".into()));
+        }
+        for (p, (k, _)) in self.falcon_switches.iter().zip(&spec::FALCON_SWITCHES) {
+            v.push((k.to_string(), p.as_ptr(), "Falcon".into()));
         }
         v.push(("cab.ON".into(), self.cab_on.as_ptr(), "Cab".into()));
         v.push(("cab.MODEL".into(), self.cab_model.as_ptr(), "Cab".into()));

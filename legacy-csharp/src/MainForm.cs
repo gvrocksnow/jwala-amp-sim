@@ -61,7 +61,7 @@ static class PresetStore
     /// each. A port of rust/src/presets.rs FOLDERS.</summary>
     static readonly (string Name, string[] Starts)[] Folders =
     {
-        ("Myna", new[] { "Myna" }), ("Nightjar", new[] { "Nightjar" }), ("Silverbird", new[] { "Silverbird" }), ("Onyx", new[] { "Onyx" }), ("Ibis", new[] { "Ibis" }),
+        ("Myna", new[] { "Myna" }), ("Nightjar", new[] { "Nightjar" }), ("Falcon", new[] { "Falcon" }), ("Silverbird", new[] { "Silverbird" }), ("Onyx", new[] { "Onyx" }), ("Ibis", new[] { "Ibis" }),
         ("K-800", new[] { "K-800", "Kestrel" }), ("Wren", new[] { "Wren" }), ("Oriole-100", new[] { "Oriole" }),
     };
     static int FolderOf(string n) => Array.FindIndex(Folders, f => f.Starts.Any(s => n.StartsWith(s, StringComparison.OrdinalIgnoreCase) && (n.Length == s.Length || !char.IsLetterOrDigit(n[s.Length]))));
@@ -144,6 +144,8 @@ public sealed class MainForm : Form
         header.ParamsChanged += _ => OnParamsChanged();
 
         amp.PowerClicked += TogglePower;
+        amp.StoreClicked += SavePreset;
+        amp.InsertClicked += () => ShowPage("EFFECTS");
         cabPage.CabChanged += () => { host.RefreshCab(); OnParamsChanged(); };
         cabPage.LoadIrRequested += LoadIrDialog;
         header.TogglePower += TogglePower;
@@ -195,6 +197,8 @@ public sealed class MainForm : Form
     public void ShowSilverbirdForScreenshot() { model.Amp.Channel = Jwala.Dsp.Channel.SilverbirdCh3; ShowPage(1); }
     /// <summary>Dev aid: the IBIS head on the amp page, with a few of its switches on.</summary>
     public void ShowIbisForScreenshot() { var a = model.Amp; a.Channel = Jwala.Dsp.Channel.IbisCh3; foreach (int i in new[] { 1, 2, 5 }) a.IbisSwitch[i] = true; a.IbisSelect[1] = 1; a.IbisSelect[2] = 2; a.IbisSelect[4] = 0; ShowPage("AMP"); }
+    /// <summary>Dev aid: the FALCON head on the amp page, with a few of its switches on; the power on if `lit`.</summary>
+    public void ShowFalconForScreenshot(bool lit) { ((AmpPanel)pages[1]).PowerOn = () => lit; var a = model.Amp; a.Channel = Jwala.Dsp.Channel.FalconCh3; a.FalconSwitch[0] = a.FalconSwitch[2] = true; a.Falcon[0].Value = 0; a.Falcon[23].Value = 1; ShowPage("AMP"); }
     /// <summary>Dev aid: the ONYX head on the amp page, with a few of its pulls out.</summary>
     public void ShowOnyxForScreenshot() { var a = model.Amp; a.Channel = Jwala.Dsp.Channel.OnyxLead; a.OnyxDeep = a.OnyxTrebleShift = true; ShowPage(1); }
 

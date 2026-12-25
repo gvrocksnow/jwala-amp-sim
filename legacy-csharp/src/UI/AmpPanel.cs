@@ -14,6 +14,8 @@ sealed class AmpPanel : WidgetSurface
     RectangleF head, cab, power;
     public Func<bool> PowerOn = () => false;
     public event Action PowerClicked;
+    /// <summary>The FALCON's STORE (save a preset) and INSERT (go to the effects) buttons.</summary>
+    public event Action StoreClicked, InsertClicked;
 
     static readonly Color Slate = Color.FromArgb(42, 45, 50);
     static readonly Color Print = Color.FromArgb(235, 232, 230, 222);
@@ -198,11 +200,34 @@ sealed class AmpPanel : WidgetSurface
     static readonly string[] IToggleImg = { "ibis_toggle_up.png", "ibis_toggle_mid.png", "ibis_toggle_down.png" };
     Channel ibisChannel = Channel.IbisCh3;
 
-    const int HeadOnyx = 0, HeadK800 = 1, HeadWren = 2, HeadOriole = 3, HeadMyna = 4, HeadNightjar = 5, HeadSilverbird = 6, HeadIbis = 7;
+    // ---- FALCON (a port of the Rust amp page's falcon_page): a black four-channel head based on the Diezel VH4, at the size of a VH4 and
+    // with its controls standing where that head's do. tools/cut_falcon.py prints these positions as fractions of falcon_head.png.
+    /// <summary>Channel 1's GAIN, the step to the next channel, and the step to the next knob (down and to the left).</summary>
+    static readonly PointF FKnob0 = new(0.2735f, 0.5811f), FKnobStep = new(-0.0289f, 0.0756f);
+    const float FKnobDx = 0.1056f, FKnobD = 0.0233f, FMasterD = 0.0267f, FLampY = 0.5062f, FLampD = 0.0178f, FToggleD = 0.0300f, FRockerD = 0.0534f;
+    /// <summary>The master section's knobs: VOLUME, MIX, PRESENCE, DEEP; and its buttons: SEND 2, MUTE, STORE, INSERT.</summary>
+    static readonly PointF[] FMaster = { new(0.7727f, 0.5895f), new(0.7404f, 0.6699f), new(0.7082f, 0.7503f), new(0.6759f, 0.8308f) };
+    static readonly PointF[] FButtons = { new(0.8749f, 0.7295f), new(0.9283f, 0.7295f), new(0.8749f, 0.8322f), new(0.9283f, 0.8322f) };
+    static readonly float[] FToggleX = { 0.3224f, 0.4280f };
+    static readonly PointF FStandby = new(0.8752f, 0.5596f), FPower = new(0.9286f, 0.5596f);
+    /// <summary>The head's width in cabinet widths: 29 in on a 30 3/4 in 4x12.</summary>
+    const float FWidth = 0.943f;
+    /// <summary>Where a FALCON knob (FalconKnob index) is, and how wide.</summary>
+    static (PointF F, float D) FalconKnobAt(int i)
+    {
+        if (i >= FalconKnob.Master) return (FMaster[i - FalconKnob.Master], FMasterD);
+        int c = i / FalconKnob.Row, k = i % FalconKnob.Row;
+        return (new(FKnob0.X + c * FKnobDx + k * FKnobStep.X, FKnob0.Y + k * FKnobStep.Y), FKnobD);
+    }
+    Channel falconChannel = Channel.FalconCh3;
+    /// <summary>The slotted plate, in falcon_head.png pixels (tools/cut_falcon.py prints where the cold valves differ).</summary>
+    static readonly Rectangle FTubes = new(48, 82, 1748 - 48, 317 - 82);
+
+    const int HeadOnyx = 0, HeadK800 = 1, HeadWren = 2, HeadOriole = 3, HeadMyna = 4, HeadNightjar = 5, HeadSilverbird = 6, HeadIbis = 7, HeadFalcon = 8;
     /// <summary>The order the HEAD dropdown lists the heads in.</summary>
-    static readonly int[] HeadOrder = { HeadMyna, HeadNightjar, HeadSilverbird, HeadOnyx, HeadIbis, HeadK800, HeadWren, HeadOriole };
+    static readonly int[] HeadOrder = { HeadMyna, HeadNightjar, HeadFalcon, HeadSilverbird, HeadOnyx, HeadIbis, HeadK800, HeadWren, HeadOriole };
     /// <summary>The head that plays the current channel.</summary>
-    int CurHead => Channels.IsIbis(m.Amp.Channel) ? HeadIbis : Channels.IsSilverbird(m.Amp.Channel) ? HeadSilverbird : Channels.IsNightjar(m.Amp.Channel) ? HeadNightjar : Channels.IsMyna(m.Amp.Channel) ? HeadMyna : Channels.IsOriole(m.Amp.Channel) ? HeadOriole : Channels.IsK800(m.Amp.Channel) ? HeadK800 : m.Amp.Channel == Channel.Acoustic ? HeadWren : HeadOnyx;
+    int CurHead => Channels.IsFalcon(m.Amp.Channel) ? HeadFalcon : Channels.IsIbis(m.Amp.Channel) ? HeadIbis : Channels.IsSilverbird(m.Amp.Channel) ? HeadSilverbird : Channels.IsNightjar(m.Amp.Channel) ? HeadNightjar : Channels.IsMyna(m.Amp.Channel) ? HeadMyna : Channels.IsOriole(m.Amp.Channel) ? HeadOriole : Channels.IsK800(m.Amp.Channel) ? HeadK800 : m.Amp.Channel == Channel.Acoustic ? HeadWren : HeadOnyx;
     bool K800 => CurHead == HeadK800;
 
     public AmpPanel(RigModel m) { this.m = m; BackColor = Slate; }
@@ -227,6 +252,7 @@ sealed class AmpPanel : WidgetSurface
         ("NIGHTJAR", "Three-channel 100 W, EVH 5150III 6L6", "nightjar_head.png"),
         ("SILVERBIRD", "Three-channel 100 W, Mesa Dual Rectifier", "silverbird_head.png"),
         ("IBIS", "4-channel, Bogner Ecstasy 104BV", "ibis_head.png"),
+        ("FALCON", "4-channel 100 W, Diezel VH4", "falcon_head.png"),
     };
     /// <summary>The HEAD dropdown is open.</summary>
     bool headMenu;
@@ -302,6 +328,14 @@ sealed class AmpPanel : WidgetSurface
             foreach (var fx in IKnobX) { I("ibis_knob.png", fx, IKnobY, IKnobTexD); I("ibis_pointer.png", fx, IKnobY, IKnobTexD); }
             for (int j = 0; j < 2; j++) I("ibis_lamp3.png", ILampX[2, j], ILampY, ILampD);
             I("ibis_lamp3.png", IJewel.X, IJewel.Y, ILampD * 1.75f);
+            return;
+        }
+        if (img == "falcon_head.png")
+        {
+            // the FALCON's knobs are in the render; their pointers and channel 3's lamp
+            void F(string n, PointF f, float d) => g.DrawImage(Assets.Image(n), Centered(new PointF(h.X + h.Width * f.X, h.Y + h.Height * f.Y), h.Width * d, h.Width * d));
+            for (int i = 0; i < m.Amp.Falcon.Length; i++) { var (f, d) = FalconKnobAt(i); F("falcon_pointer.png", f, d); }
+            F("falcon_lamp.png", new(FKnob0.X + 2 * FKnobDx, FLampY), FLampD);
             return;
         }
         if (img == "myna_head.png")
@@ -428,7 +462,8 @@ sealed class AmpPanel : WidgetSurface
         else if (cur == HeadNightjar) nightjarChannel = m.Amp.Channel;
         else if (cur == HeadSilverbird) silverbirdChannel = m.Amp.Channel;
         else if (cur == HeadIbis) ibisChannel = m.Amp.Channel;
-        m.Amp.Channel = to switch { HeadK800 => k800Channel, HeadWren => Channel.Acoustic, HeadOriole => orioleChannel, HeadMyna => mynaChannel, HeadNightjar => nightjarChannel, HeadSilverbird => silverbirdChannel, HeadIbis => ibisChannel, _ => onyxChannel };
+        else if (cur == HeadFalcon) falconChannel = m.Amp.Channel;
+        m.Amp.Channel = to switch { HeadK800 => k800Channel, HeadWren => Channel.Acoustic, HeadOriole => orioleChannel, HeadMyna => mynaChannel, HeadNightjar => nightjarChannel, HeadSilverbird => silverbirdChannel, HeadIbis => ibisChannel, HeadFalcon => falconChannel, _ => onyxChannel };
         Relayout();
     }
 
@@ -841,26 +876,7 @@ sealed class AmpPanel : WidgetSurface
         }
 
         // the tubes: lit while the power is on, warming up and cooling down over a moment (see Tick)
-        {
-            var hi = Assets.Image("myna_head.png");
-            float sx = head.Width / hi.Width, sy = head.Height / hi.Height;
-            tubeRect = new RectangleF(head.X + MTubes.X * sx, head.Y + MTubes.Y * sy, MTubes.Width * sx, MTubes.Height * sy);
-            if (tubeGlow < 0) tubeGlow = PowerOn() ? 1 : 0;
-            W.Add(new CustomWidget
-            {
-                Bounds = tubeRect, Hit = RectangleF.Empty,
-                OnPaint = (g, b, _, _) =>
-                {
-                    if (tubeGlow >= 1) return; // the page's own head is lit
-                    g.DrawImage(Assets.Image("myna_head_off.png"), b, MTubes, GraphicsUnit.Pixel);
-                    if (tubeGlow <= 0) return;
-                    using var ia = new System.Drawing.Imaging.ImageAttributes();
-                    ia.SetColorMatrix(new System.Drawing.Imaging.ColorMatrix { Matrix33 = (float)tubeGlow });
-                    var lit = Assets.Image("myna_head.png");
-                    g.DrawImage(lit, Rectangle.Round(b), MTubes.X, MTubes.Y, MTubes.Width, MTubes.Height, GraphicsUnit.Pixel, ia);
-                },
-            });
-        }
+        AddTubes("myna_head.png", "myna_head_off.png", MTubes);
 
         // the render's knobs stay put; the white pointer turns on each
         var knobs = m.Amp.Myna;
@@ -1410,12 +1426,143 @@ sealed class AmpPanel : WidgetSurface
         g.DrawImage(headImg, head);
     }
 
-    /// <summary>The MYNA's tubes follow the power: the filaments take a little longer to come up than to fade.</summary>
+    void ArrangeFalcon(Rectangle r)
+    {
+        var headImg = Assets.Image("falcon_head.png");
+        var cabImg = Assets.Image("amp_cab.png");
+        var a = m.Amp;
+        float hw = Math.Max(600, Math.Min(1400, (r.Width - 100) / CabW));
+        float cw = hw * CabW, sw = cw * FWidth;
+        head = new RectangleF(r.X + (r.Width - sw) / 2, r.Y + 96, sw, sw * headImg.Height / headImg.Width);
+        cab = new RectangleF(r.X + (r.Width - cw) / 2, head.Bottom - head.Height * 0.004f, cw, cw * cabImg.Height / cabImg.Width);
+        var line = Color.FromArgb(170, 30, 30, 34);
+        void Ring(Graphics g, PointF c, float d) { using var pen = new Pen(line, 1.4f); g.DrawEllipse(pen, Centered(c, d, d)); }
+        void Click(RectangleF b, Action<Graphics, bool> paint, Action act, RectangleF hit) =>
+            W.Add(new CustomWidget { Bounds = b, Hit = hit, OnPaint = (g, _, hot, _) => paint(g, hot), OnDown = (_, s) => { act(); s.Invalidate(); } });
+
+        // the valves glow while the power is on, STANDBY or not (their heaters stay on)
+        AddTubes("falcon_head.png", "falcon_head_off.png", FTubes);
+
+        // the knobs are in the head's image: only their pointers turn
+        for (int i = 0; i < a.Falcon.Length; i++)
+        {
+            var (f, d) = FalconKnobAt(i);
+            W.Add(new KnobWidget(a.Falcon[i], null) { Bounds = Centered(At(f.X, f.Y), sw * d, sw * d), Face = Assets.Image("falcon_pointer.png"), ShadowBaked = true });
+        }
+
+        // the buttons, lit while on: the channels', then SEND 2, MUTE, STORE (never lit) and INSERT (while a post effect is on)
+        float ld = sw * FLampD;
+        void Button(PointF f, bool channel, Func<bool> on, Action act)
+        {
+            var c = At(f.X, f.Y);
+            // (with its name: beside a channel's, under the others)
+            var hit = channel ? new RectangleF(c.X - ld * 0.6f, c.Y - ld * 0.6f, ld * 2.3f, ld * 1.2f) : new RectangleF(c.X - ld * 0.9f, c.Y - ld * 0.6f, ld * 1.8f, ld * 1.7f);
+            Click(Centered(c, ld * 2.2f, ld * 2.2f), (g, hot) =>
+            {
+                if (on())
+                {
+                    LampGlow(g, c, ld * 2.2f, Color.FromArgb(100, 255, 40, 30));
+                    g.DrawImage(Assets.Image("falcon_lamp.png"), Centered(c, ld, ld));
+                }
+                if (hot) Ring(g, c, ld * 0.98f);
+            }, act, hit);
+        }
+        for (int i = 0; i < 4; i++)
+        {
+            var ch = Channel.FalconCh1 + i;
+            Button(new(FKnob0.X + i * FKnobDx, FLampY), true, () => a.Channel == ch, () => a.Channel = ch);
+        }
+        Button(FButtons[0], false, () => a.FalconSwitch[FalconKnob.Send2], () => a.FalconSwitch[FalconKnob.Send2] ^= true);
+        Button(FButtons[1], false, () => a.FalconSwitch[FalconKnob.Mute], () => a.FalconSwitch[FalconKnob.Mute] ^= true);
+        Button(FButtons[2], false, () => false, () => StoreClicked?.Invoke());
+        Button(FButtons[3], false, () => m.Post.Any(e => e.Enabled), () => InsertClicked?.Invoke());
+
+        // the BRIGHTs, up for on
+        float td = sw * FToggleD;
+        for (int i = 0; i < 2; i++)
+        {
+            int n = FalconKnob.Bright + i;
+            var c = At(FToggleX[i], FLampY);
+            Click(Centered(c, td, td), (g, hot) =>
+            {
+                if (a.FalconSwitch[n]) g.DrawImage(Assets.Image("falcon_toggle_up.png"), Centered(c, td, td));
+                if (hot) Ring(g, c, td * 0.72f);
+            }, () => a.FalconSwitch[n] ^= true, new RectangleF(c.X - td * 0.4f, c.Y - td * 0.42f, td * 1.5f, td * 0.84f));
+        }
+
+        // the rockers: as the head's image has them while the amp plays
+        float rd = sw * FRockerD;
+        void Rocker(PointF f, Func<bool> off, Action act)
+        {
+            var c = At(f.X, f.Y);
+            var b = Centered(c, rd * 0.5f, rd * 0.88f);
+            Click(Centered(c, rd, rd), (g, hot) =>
+            {
+                if (off()) g.DrawImage(Assets.Image("falcon_rocker.png"), Centered(c, rd, rd));
+                if (!hot) return;
+                using var pen = new Pen(line, 1.4f);
+                using var path = Gfx.Round(b, 3);
+                g.DrawPath(pen, path);
+            }, act, b);
+        }
+        Rocker(FStandby, () => a.Standby, () => a.Standby = !a.Standby);
+        power = Centered(At(FPower.X, FPower.Y), rd, rd);
+        Rocker(FPower, () => !PowerOn(), () => PowerClicked?.Invoke());
+    }
+
+    void PaintFalconStatic(Graphics g)
+    {
+        var r = View;
+        using (var bg = new SolidBrush(Slate)) g.FillRectangle(bg, r);
+        using (var tf = Fonts.Get("Segoe UI Semibold", 15f))
+        using (var tb = new SolidBrush(Color.FromArgb(240, 242, 245)))
+            g.DrawString("AMPLIFIER", tf, tb, 30, 20, Gfx.Typo);
+        using (var sf = Fonts.Get("Segoe UI", 9f))
+        using (var sbr = new SolidBrush(Color.FromArgb(150, 205, 210, 220)))
+            g.DrawString("FALCON: a four-channel 100 W head based on the Diezel VH4 — click a CH lamp for its channel, drag knobs (Shift = fine, double-click = reset). SEND 2 adds MIX as a solo boost, STORE saves a preset, INSERT opens the effects", sf, sbr, 33, 52, Gfx.Typo);
+        HeadLabel(g, r);
+        var headImg = Assets.Image("falcon_head.png");
+        var cabImg = Assets.Image("amp_cab.png");
+        float u = head.Width / 1.6f;
+        SoftShadows.Cast(g, r.Size, og => { og.DrawImage(cabImg, cab); og.DrawImage(headImg, head); }, null, new[]
+        {
+            new SoftShadows.Term(u * 0.012f, u * 0.006f, u * 0.01f, 0.6f),
+            new SoftShadows.Term(u * 0.07f, u * 0.035f, u * 0.05f, 0.5f),
+            new SoftShadows.Term(u * 0.16f, u * 0.08f, u * 0.16f, 0.4f),
+        });
+        g.DrawImage(cabImg, cab);
+        g.DrawImage(headImg, head);
+    }
+
+    /// <summary>The part of a head's image where its tubes show (`src`, in its pixels): the page's own head is lit, `off` is the head with them
+    /// cold, and the lit one fades in over it with the power.</summary>
+    void AddTubes(string litImg, string offImg, Rectangle src)
+    {
+        var hi = Assets.Image(litImg);
+        float sx = head.Width / hi.Width, sy = head.Height / hi.Height;
+        tubeRect = new RectangleF(head.X + src.X * sx, head.Y + src.Y * sy, src.Width * sx, src.Height * sy);
+        if (tubeGlow < 0) tubeGlow = PowerOn() ? 1 : 0;
+        W.Add(new CustomWidget
+        {
+            Bounds = tubeRect, Hit = RectangleF.Empty,
+            OnPaint = (g, b, _, _) =>
+            {
+                if (tubeGlow >= 1) return; // the page's own head is lit
+                g.DrawImage(Assets.Image(offImg), b, src, GraphicsUnit.Pixel);
+                if (tubeGlow <= 0) return;
+                using var ia = new System.Drawing.Imaging.ImageAttributes();
+                ia.SetColorMatrix(new System.Drawing.Imaging.ColorMatrix { Matrix33 = (float)tubeGlow });
+                g.DrawImage(hi, Rectangle.Round(b), src.X, src.Y, src.Width, src.Height, GraphicsUnit.Pixel, ia);
+            },
+        });
+    }
+
+    /// <summary>The MYNA's and the FALCON's tubes follow the power: the filaments take a little longer to come up than to fade.</summary>
     public override void Tick()
     {
         double dt = Math.Min(tubeClock.Elapsed.TotalSeconds, 0.1);
         tubeClock.Restart();
-        if (CurHead != HeadMyna || tubeGlow < 0) return;
+        if (CurHead != HeadMyna && CurHead != HeadFalcon || tubeGlow < 0) return;
         bool on = PowerOn();
         double target = on ? 1 : 0;
         if (tubeGlow == target) return;
@@ -1490,7 +1637,7 @@ sealed class AmpPanel : WidgetSurface
 
     /// <summary>"HEAD" beside the head dropdown.</summary>
     // The legal notice at the foot of the HEAD dropdown: the real amps the heads are based on are named only to describe them.
-    internal const string TrademarkNotice = "Marshall, JCM800, Orange, Rockerverb, Soldano, SLO-100, EVH, 5150III, Mesa/Boogie, Mark IIC+, Dual Rectifier, Bogner and Ecstasy are trademarks or registered trademarks of their respective owners. They are named only to identify the amps whose sound or design was studied. Jwala is not affiliated with or endorsed by them.";
+    internal const string TrademarkNotice = "Marshall, JCM800, Orange, Rockerverb, Soldano, SLO-100, EVH, 5150III, Mesa/Boogie, Mark IIC+, Dual Rectifier, Bogner, Ecstasy, Diezel and VH4 are trademarks or registered trademarks of their respective owners. They are named only to identify the amps whose sound or design was studied. Jwala is not affiliated with or endorsed by them.";
 
     // the notice's height wrapped to `width` at 7 pt
     static float NoticeHeight(float width)
@@ -1547,6 +1694,7 @@ sealed class AmpPanel : WidgetSurface
             case HeadNightjar: ArrangeNightjar(r); break;
             case HeadSilverbird: ArrangeSilverbird(r); break;
             case HeadIbis: ArrangeIbis(r); break;
+            case HeadFalcon: ArrangeFalcon(r); break;
             default: ArrangeOnyx(r); break;
         }
         ArrangeHeadSelect(r);
@@ -1680,6 +1828,7 @@ sealed class AmpPanel : WidgetSurface
         if (CurHead == HeadNightjar) { PaintNightjarStatic(g); return; }
         if (CurHead == HeadSilverbird) { PaintSilverbirdStatic(g); return; }
         if (CurHead == HeadIbis) { PaintIbisStatic(g); return; }
+        if (CurHead == HeadFalcon) { PaintFalconStatic(g); return; }
         PaintOnyxStatic(g);
     }
 
