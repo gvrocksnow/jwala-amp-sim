@@ -1339,7 +1339,7 @@ dependencies = [
 
 [[package]]
 name = "jwala"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "atomic_float",
  "baseview",

@@ -2,6 +2,23 @@
 
 All notable changes to Jwala are recorded here, newest first.
 
+## [0.11.0] - 2026-12-25
+
+### Added
+- **FALCON amp head (Rust and C#):** a ninth head in the **HEAD** dropdown, listed after the NIGHTJAR: a four-channel 100 W head based on the Diezel VH4, at 8x oversampling. It has that amp's size and control layout; the name and look are its own, and the circuit values are typical ones voiced by measuring the model against the VH4 manual's description of each channel, not taken from its schematic.
+  - Four complete channels, each with GAIN, VOLUME, TREBLE, MIDDLE and BASS: **CH 1** clean, **CH 2** crunch, **CH 3** heavy rhythm, **CH 4** lead, with a **BRIGHT** toggle on 1 and 2. Click a lamp to select one.
+  - **Master section:** VOLUME, PRESENCE, **DEEP** (80 Hz, up to 10 dB), and **MIX**, a second master volume brought in by **SEND 2** for solos. **MUTE** silences the head, **STORE** opens the Save Preset window and **INSERT** the effects page.
+  - The head stays muted for a few hundredths of a second when it or another of its channels is selected, so the high-gain stages don't thump as they settle.
+  - The valves behind the slotted plate glow while the power is on, STANDBY or not, warming up and fading over a moment.
+- **New parameters:** `amp.CHANNEL` 23 to 26 (FALCON CH1 to CH4); `falcon.GAIN`, `VOLUME`, `TREBLE`, `MIDDLE` and `BASS 1` to `4`, `MASTER`, `MIX`, `PRESENCE`, `DEEP`; switches `falcon.BRIGHT 1 / BRIGHT 2 / SEND 2 / MUTE`. Factory presets **Falcon Clean**, **Falcon Crunch**, **Falcon Heavy Rhythm** and **Falcon Lead** (41 in all).
+
+### Changed
+- **Trademark notice:** names Diezel and VH4.
+- **README screenshots:** retaken at 0.11.0, with a new one of the FALCON on the Falcon Heavy Rhythm preset.
+
+### Version
+- Bumped to 0.11.0 in `rust/Cargo.toml` and `legacy-csharp/src/Jwala.csproj`.
+
 ## [0.10.0] - 2026-12-23
 
 ### Added

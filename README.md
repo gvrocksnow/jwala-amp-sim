@@ -9,13 +9,13 @@ Jwala is a guitar amp simulator with a full signal chain: pedals, a tube amp, a 
 ## Features at a glance
 
 - **Signal chain:** Pedals → Amp → Cab → EQ → Effects, one page per stage.
-- **Amp:** eight heads. **ONYX** is a two-channel lead head with a five-band graphic EQ, based on the Mesa/Boogie Mark IIC+. The **SILVERBIRD** is a three-channel modern high-gain head with a switchable rectifier and bias, based on the Mesa/Boogie Dual Rectifier. The **KESTREL K-800** is a circuit-modelled single-channel British master-volume lead head with an EL34 power amp, based on the Marshall JCM800 2203. **WREN** is an original **acoustic-guitar simulator** for electric DI. The **ORIOLE-100** is a two-channel British head with spring reverb and a half-power switch, based on the Orange Rockerverb 100. The **MYNA** is a circuit-modelled two-channel high-gain lead head with tubes that glow behind its chrome bars, based on the Soldano SLO-100. The **NIGHTJAR** is a three-channel modern high-gain head with 6L6s, each channel with its own gain, EQ, volume and presence, based on the EVH 5150III 100W 6L6. The **IBIS** is a four-channel head, from clean to high-gain lead, with an EL34 power amp, based on the Bogner Ecstasy 104BV.
+- **Amp:** nine heads. **ONYX** is a two-channel lead head with a five-band graphic EQ, based on the Mesa/Boogie Mark IIC+. The **SILVERBIRD** is a three-channel modern high-gain head with a switchable rectifier and bias, based on the Mesa/Boogie Dual Rectifier. The **KESTREL K-800** is a circuit-modelled single-channel British master-volume lead head with an EL34 power amp, based on the Marshall JCM800 2203. **WREN** is an original **acoustic-guitar simulator** for electric DI. The **ORIOLE-100** is a two-channel British head with spring reverb and a half-power switch, based on the Orange Rockerverb 100. The **MYNA** is a circuit-modelled two-channel high-gain lead head with tubes that glow behind its chrome bars, based on the Soldano SLO-100. The **FALCON** is a four-channel high-gain head, each channel with its own full set of controls, based on the Diezel VH4. The **NIGHTJAR** is a three-channel modern high-gain head with 6L6s, each channel with its own gain, EQ, volume and presence, based on the EVH 5150III 100W 6L6. The **IBIS** is a four-channel head, from clean to high-gain lead, with an EL34 power amp, based on the Bogner Ecstasy 104BV.
 - **4 drive and dynamics pedals:** compressor, overdrive, distortion and fuzz.
 - **Cabinet:** 3 built-in speaker models or your own impulse response, with a mic you drag across the speaker.
 - **9-band graphic EQ** with analog-matched bands and a live response curve.
 - **5 stereo effects:** doubler, chorus, phaser, tape echo and a shimmer reverb. Delay and reverb tails keep ringing when switched off.
 - **Chromatic tuner** with strobe and adjustable A4 reference.
-- **37 factory presets**, user presets, and the last state restored on launch.
+- **41 factory presets**, user presets, and the last state restored on launch.
 - **In-app updates:** the standalone finds new releases and updates itself and your installed plugins.
 - **Plugin parameters are host-automatable**, and the DSP runs at **4x oversampling** for the drive stages (8x on every head but the WREN).
 - Builds for **Windows, macOS and Linux** (the macOS and Linux builds compile in CI but haven't been tested).
@@ -41,7 +41,7 @@ Click a footswitch to engage a pedal.
 
 ### Amplifier
 
-The **HEAD** dropdown at the top right of the amp page picks the head: **MYNA**, **NIGHTJAR**, **SILVERBIRD**, **ONYX**, **IBIS**, **KESTREL K-800**, **WREN** or **ORIOLE-100**. Each head's hint on the amp page names the amp it's based on (see [Trademarks](#trademarks-and-legal-notice)).
+The **HEAD** dropdown at the top right of the amp page picks the head: **MYNA**, **NIGHTJAR**, **FALCON**, **SILVERBIRD**, **ONYX**, **IBIS**, **KESTREL K-800**, **WREN** or **ORIOLE-100**. Each head's hint on the amp page names the amp it's based on (see [Trademarks](#trademarks-and-legal-notice)).
 
 #### MYNA
 
@@ -63,6 +63,17 @@ Based on the **EVH 5150III 100W 6L6**. A three-channel 100 W head with 6L6s: a r
 - Each of the three channels is complete: its own **GAIN, LOW, MID, HIGH, VOLUME** and **PRESENCE**. There is no master; each channel's VOLUME is its own. A **STANDBY** rocker and a **POWER** switch with a pilot lamp.
 - All three share the MYNA's circuit-level input stage. **CHANNEL 1** (clean) is a bright cap across its GAIN pot and one stage. **CHANNEL 2** (crunch) adds a cold clipper and a recovery stage, running from light crunch low down to high gain at the top. **CHANNEL 3** (lead) is the MYNA's high-gain stages with the bass cut ahead of them, so it stays tight, and restored after them.
 - The selected channel's PRESENCE acts on a 6L6 push-pull power amp. At noon the three channels sit within about 2 dB of each other. It runs at 8x oversampling.
+
+#### FALCON
+
+![The FALCON head on the Falcon Heavy Rhythm preset](docs/screenshots/falcon.png)
+
+Based on the **Diezel VH4**. A four-channel 100 W head in black, at the real head's size and with its control layout: a gloss face plate slotted to show the glow of the valves, over a pale control panel. The name and look are its own, and the circuit values are typical ones voiced by measuring the model, not taken from the VH4's schematic, which isn't published.
+
+- Every channel is a preamp of its own with **GAIN, VOLUME, TREBLE, MIDDLE** and **BASS**: **CH 1** (clean), **CH 2** (crunch), **CH 3** (heavy rhythm) and **CH 4** (lead, with more gain and more mids). Click a channel's lamp to select it. Channels 1 and 2 have a **BRIGHT** toggle.
+- The master section has **VOLUME** over all four channels, **PRESENCE** and **DEEP**, a boost at 80 Hz of up to 10 dB.
+- **SEND 2** brings **MIX** in as a second master volume for solos, up to 10 dB over the first. **MUTE** silences the head, **STORE** opens the Save Preset window, and **INSERT** opens the effects page and is lit while one of its effects is on.
+- The valves warm up and fade with the **POWER** rocker, and stay lit in **STANDBY**, as real heaters do. It runs at 8x oversampling.
 
 #### SILVERBIRD
 
@@ -169,7 +180,7 @@ Shows the note, a cents needle, a strobe and the nearest standard-tuning string.
 
 ## Presets
 
-37 factory presets: **Init, Glass Clean, Ambient Shimmer, Classic Crunch, Blues Lead, K-800 Crunch, K-800 Boosted Lead, Oriole-100 Clean, Oriole-100 Crunch, Oriole-100 Doom, Myna Clean, Myna Crunch, Myna Rhythm, Myna Lead, Myna Solo, Nightjar Clean, Nightjar Crunch, Nightjar Rhythm, Nightjar Lead, Silverbird Clean, Silverbird Pushed, Silverbird Liquid Lead, Silverbird Modern Rhythm, Onyx Clean, Onyx Crunch Rhythm, Onyx Liquid Lead, Ibis Clean, Ibis Crunch, Ibis Modern Rhythm, Ibis Singing Lead, Aggro Lush, Fuzz Wall, Rodent Grunge, Acoustic 1, Acoustic 2, Acoustic 3, Acoustic Lake**.
+41 factory presets: **Init, Glass Clean, Ambient Shimmer, Classic Crunch, Blues Lead, K-800 Crunch, K-800 Boosted Lead, Oriole-100 Clean, Oriole-100 Crunch, Oriole-100 Doom, Myna Clean, Myna Crunch, Myna Rhythm, Myna Lead, Myna Solo, Nightjar Clean, Nightjar Crunch, Nightjar Rhythm, Nightjar Lead, Falcon Clean, Falcon Crunch, Falcon Heavy Rhythm, Falcon Lead, Silverbird Clean, Silverbird Pushed, Silverbird Liquid Lead, Silverbird Modern Rhythm, Onyx Clean, Onyx Crunch Rhythm, Onyx Liquid Lead, Ibis Clean, Ibis Crunch, Ibis Modern Rhythm, Ibis Singing Lead, Aggro Lush, Fuzz Wall, Rodent Grunge, Acoustic 1, Acoustic 2, Acoustic 3, Acoustic Lake**.
 
 **SAVE** stores your own presets as JSON in `%AppData%\Jwala\presets\`. **Ctrl+←/→** steps through presets.
 
@@ -256,7 +267,7 @@ Jwala.exe --render in.wav out.wav "Classic Crunch" amp.GAIN=0.7 ir=my_cab.wav
 - **EQ:** the band gains are fitted with the Välimäki & Liski cascade graphic-EQ method.
 - **Cab:** a zero-latency partitioned convolver (direct head plus FFT partitions sharing one input FFT).
 - **Acoustic sim:** corrects the magnetic pickup's coil resonance, adds string sparkle with a level-independent 2nd-harmonic exciter, then convolves with a synthetic modal body IR plus air-cavity and top-plate resonators. Its tone was matched against a real acoustic recording.
-- `legacy-csharp/` holds the original C# / .NET 8 / NAudio version of the app. It's kept in step with the Rust version (the KESTREL K-800, the ORIOLE-100, the MYNA, the NIGHTJAR, the SILVERBIRD, the ONYX, the IBIS, the high-quality pedals, EQ and cab), and offline renders from the two match to float rounding for every factory preset.
+- `legacy-csharp/` holds the original C# / .NET 8 / NAudio version of the app. It's kept in step with the Rust version (the KESTREL K-800, the ORIOLE-100, the MYNA, the NIGHTJAR, the FALCON, the SILVERBIRD, the ONYX, the IBIS, the high-quality pedals, EQ and cab), and offline renders from the two match to float rounding for every factory preset.
 - See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 
 ## License
@@ -265,4 +276,4 @@ Code: [GPL-3.0](LICENSE). Artwork in `assets/`: [CC BY-SA 4.0](https://creativec
 
 ## Trademarks and legal notice
 
-Mesa/Boogie, Mark IIC+ and Dual Rectifier, Soldano and SLO-100, Marshall and JCM800, Orange and Rockerverb, EVH and 5150III, Bogner and Ecstasy, Fender, Ibanez and every other reference to a real amplifier, guitar or company in this project and in the app are likewise trademarks or registered trademarks of their respective owners. They are named only to identify the amps whose sound and circuits were studied in building Jwala's own models (or, for Bogner, whose size, control layout and features one head follows); the heads have their own names, artwork and panels. Jwala is not affiliated with, sponsored by or endorsed by any of these companies. The app shows the same notice at the foot of the amp page's **HEAD** dropdown.
+Mesa/Boogie, Mark IIC+ and Dual Rectifier, Soldano and SLO-100, Marshall and JCM800, Orange and Rockerverb, EVH and 5150III, Bogner and Ecstasy, Diezel and VH4, Fender, Ibanez and every other reference to a real amplifier, guitar or company in this project and in the app are likewise trademarks or registered trademarks of their respective owners. They are named only to identify the amps whose sound and circuits were studied in building Jwala's own models (or, for Bogner and Diezel, whose size, control layout and features a head follows); the heads have their own names, artwork and panels. Jwala is not affiliated with, sponsored by or endorsed by any of these companies. The app shows the same notice at the foot of the amp page's **HEAD** dropdown.
