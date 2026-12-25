@@ -63,6 +63,13 @@ sealed class TunerPanel : WidgetSurface
         W.Add(new ButtonWidget { Bounds = R(Cx - 60, ButtonsY + 52, 120, 34), Text = "CLOSE TUNER", FontSize = 8.5f * s, Click = (_, _) => CloseRequested?.Invoke() });
     }
 
+    /// <summary>A click on the empty space closes the tuner; the screen with its bezel and the row of controls don't count.</summary>
+    protected override void EmptyClick(Point p)
+    {
+        if (RectangleF.Inflate(screen, 6 * s, 6 * s).Contains(p) || R(Cx - 150, ButtonsY, 400, 32).Contains(p)) return;
+        CloseRequested?.Invoke();
+    }
+
     protected override void PaintStatic(Graphics g)
     {
         var r = View;
@@ -72,7 +79,7 @@ sealed class TunerPanel : WidgetSurface
         g.DrawString("TUNER", hf, title, 28, 18, Gfx.Typo);
         using var sf = Fonts.Get("Segoe UI", 9f);
         using var dim = new SolidBrush(Color.FromArgb(160, 230, 220, 200));
-        g.DrawString("Play a single string and let it ring.  T or Esc closes the tuner.", sf, dim, 31, 48, Gfx.Typo);
+        g.DrawString("Play a single string and let it ring.  T, Esc or a click on empty space closes the tuner.", sf, dim, 31, 48, Gfx.Typo);
 
         // glossy glass screen with a chrome bezel
         Gfx.Shadow(g, new RectangleF(screen.X, screen.Y + 8 * s, screen.Width, screen.Height), 16 * s, 120, 0, 6 * s);

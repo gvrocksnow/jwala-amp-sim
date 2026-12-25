@@ -141,6 +141,8 @@ pub enum Hit {
     RefUp,
     TunerMute,
     TunerClose,
+    /// The empty space around the tuner's screen and controls: closes it.
+    TunerBack,
     /// A row of the preset menu; a preset in its open folder.
     MenuItem(usize),
     MenuSub(usize),
@@ -1130,7 +1132,7 @@ impl App {
                 let m = &self.shared.tuner.mute_output;
                 m.store(!m.load(Ordering::Relaxed), Ordering::Relaxed);
             }
-            Hit::TunerClose => self.set_tuner(false),
+            Hit::TunerClose | Hit::TunerBack => self.set_tuner(false),
             Hit::MenuItem(i) => {
                 let Some(menu) = &mut self.menu else { return };
                 match menu.rows.get(i) {

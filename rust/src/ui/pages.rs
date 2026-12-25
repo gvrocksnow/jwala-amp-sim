@@ -2856,7 +2856,7 @@ impl TunerLayout {
 fn tuner(app: &mut App, p: &mut Painter, r: Rect, dt: f64) {
     p.fill(r, rgb(9, 9, 9));
     p.text(Font::Bold, 15.0, "TUNER", 28.0, r.y + 18.0, with_alpha(ACCENT, 220));
-    p.text(Font::Regular, 9.0, "Play a single string and let it ring.  T or Esc closes the tuner.", 31.0, r.y + 48.0, rgba(230, 220, 200, 160));
+    p.text(Font::Regular, 9.0, "Play a single string and let it ring.  T, Esc or a click on empty space closes the tuner.", 31.0, r.y + 48.0, rgba(230, 220, 200, 160));
 
     let l = TunerLayout::new(r);
     let s = l.s;
@@ -2865,6 +2865,10 @@ fn tuner(app: &mut App, p: &mut Painter, r: Rect, dt: f64) {
 
     // glossy glass screen behind the readout, meter and strobe
     let screen = l.r(-68.0, 44.0, 1036.0, 356.0);
+    // a click on the empty space closes the tuner; the screen with its bezel and the row of controls don't count
+    app.hits.push((r, Hit::TunerBack));
+    app.hits.push((screen.inflate(6.0 * s, 6.0 * s), Hit::Block));
+    app.hits.push((l.r(cx - 150.0, 460.0, 400.0, 32.0), Hit::Block));
     box_shadow(p, Rect::new(screen.x, screen.y + 8.0 * s, screen.w, screen.h), 16.0 * s, 120, 0.0, 6.0 * s);
     for (k, c) in [rgb(30, 30, 33), rgb(150, 150, 155), rgb(70, 70, 74), rgb(20, 20, 22)].into_iter().enumerate() {
         let i = k as f32 * 1.5 * s;

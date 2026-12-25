@@ -386,6 +386,8 @@ abstract class WidgetSurface : Control
     protected abstract void Arrange(Rectangle r);
     protected abstract void PaintStatic(Graphics g);
     protected virtual void PaintOverlay(Graphics g) { }
+    /// <summary>A left press that hit no widget (logical pixels).</summary>
+    protected virtual void EmptyClick(Point p) { }
 
     /// <summary>Repaints a logical-pixel area.</summary>
     public void InvalidateArea(RectangleF r)
@@ -453,7 +455,7 @@ abstract class WidgetSurface : Control
         if (e.Button != MouseButtons.Left) return;
         e = L(e);
         active = Hit(e.Location);
-        if (active == null) return;
+        if (active == null) { EmptyClick(e.Location); return; }
         Capture = true;
         active.Down(e, this);
         InvalidateArea(active?.Dirty ?? RectangleF.Empty);
